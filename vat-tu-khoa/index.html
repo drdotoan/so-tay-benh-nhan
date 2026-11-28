@@ -268,9 +268,9 @@ function dashHTML(){
   const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Hỏng</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td></tr>`).join('')}</table></div>`:'';
   const loanH=ol.map(l=>`<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${pname(l)} · ${esc(l.date)}</div></div>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('');
   const logH=logs.slice(0,15).map(l=>`<div class="muted" style="padding:3px 0">${fmt(l.at)} · <b>${esc(l.itemName)}</b> — ${esc(l.text)} (${esc(l.by)})</div>`).join('');
-  return `<div class="stats">${tile(need.length,'Thiếu','bad')}${tile(rest.length,'Cần lĩnh bù','warn')}${tile(exp.length,'Thuốc sắp / đã hết hạn','warn')}${tile(sum('broken'),'Máy hỏng / bảo trì','bad')}${tile(ol.length,'Đang cho / mượn')}</div>
+  return `<div class="stats">${tile(need.length,'Thiếu','bad')}${tile(rest.length,'Cần lĩnh bù','warn')}${tile(sum('broken'),'Máy hỏng / bảo trì','bad')}${tile(ol.length,'Đang cho / mượn')}</div>
     <p class="muted">Cập nhật tự động theo thời gian thực.</p>
-    ${seedBtn()}${sec('Thiếu (cần tìm lại)',needH)}${sec('Cần lĩnh bù',restH)}${sec('Thuốc sắp hết hạn (≤ 60 ngày)',expH)}${sec(MTL,ventBanner()+mtH)}${sec('Máy khác',ohH)}${sec('Đang cho / mượn',loanH)}${sec('Hoạt động gần đây',logH)}`;
+    ${seedBtn()}${sec('Thiếu (cần tìm lại)',needH)}${sec('Cần lĩnh bù',restH)}${sec(MTL,ventBanner()+mtH)}${sec('Máy khác',ohH)}${sec('Đang cho / mượn',loanH)}${sec('Hoạt động gần đây',logH)}`;
 }
 
 /* ---- Thao tác ---- */
@@ -432,16 +432,17 @@ function openHand(){
     <div class="form">
     <div><label>Người giao</label><input id="h_giao" value="${esc(me&&me.name||'')}"></div>
     <div><label>Người nhận</label><input id="h_nhan"></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${nowDT()}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note"></div></div>
-    <p class="muted">Lưu toàn bộ thuốc, vật tư, máy thở như hiện tại (không sửa được sau đó), gửi file lên Drive, rồi bắt đầu tua mới: tua giao bổ sung đủ phần thiếu nên <b>Nhận</b> quay về <b>Cơ số</b>, <b>Dùng</b> về trống. Mượn/cho mượn đang mở và tình trạng máy giữ nguyên.</p>
+    <p class="muted">Lưu các mục thuộc loại đã chọn như hiện tại (không sửa được sau đó), gửi file lên Drive. Với <b>Thuốc</b> hoặc <b>Vật tư</b>, sau khi lưu <b>Nhận</b> quay về <b>Cơ số</b>, <b>Dùng</b> về trống. Với <b>Máy</b>, số liệu máy giữ nguyên, mượn/cho mượn đang mở cũng giữ nguyên.</p>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveHand()">Bàn giao và sang tua mới</button></div></div>`);
 }
 async function saveHand(){
   const v=id=>document.getElementById(id).value.trim();
-  const cats=['drug','sup','mt'];
+  const kind=document.getElementById('h_kind').value; const cats=[kind];
   if(!v('h_giao')&&!v('h_nhan')) return alert('Nhập người giao hoặc người nhận.');
-  const snap=items.filter(x=>cats.some(c=>inCat(x,c))).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x)}));
+  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x)}));
   const tgBG=v('h_tg')||nowDT();
   /* Kết nối Drive ngay trong lúc bấm (lần đầu Google hỏi quyền); lỗi Drive không chặn việc ghi bàn giao */
   let driveErr=null;
@@ -450,16 +451,16 @@ async function saveHand(){
   await addLog({id:'',name:'Bàn giao',kind:'hand'},`${v('h_giao')||'—'} → ${v('h_nhan')||'—'} (${fmtDT(tgBG)}), ${snap.length} mục`);
   hdate=tgBG.slice(0,10); closeDlg();
   /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
-  for(const x of items){ if(x.kind==='equip') continue; const std=num(x.std); if(std===null&&num(x.used)===null) continue;
+  for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
     setTimeout(async()=>{ try{ for(const [n,t] of handFiles(hdate)) await driveSaveCsv(n,t); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
 }
-const HPARTS=[['thuoc','Thuốc',['Thuốc']],['vat-tu','Vật tư',['Vật tư']],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện']]];
-function handFiles(d){ const out=[]; for(const [key,,cs] of HPARTS){ const t=handCsv(d,cs); if(t) out.push([`ban-giao-${key}-${d}.csv`,t]); } return out; }
-function handCsv(d,only){
-  const list=handovers.filter(h=>tgOf(h).slice(0,10)===d).sort((a,b)=>tgOf(a)<tgOf(b)?-1:1);
+const HPARTS=[['thuoc','Thuốc',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện'],'mt']];
+function handFiles(d){ const out=[]; for(const [key,,cs,ck] of HPARTS){ const t=handCsv(d,cs,ck); if(t) out.push([`ban-giao-${key}-${d}.csv`,t]); } return out; }
+function handCsv(d,only,ck){
+  const list=handovers.filter(h=>tgOf(h).slice(0,10)===d&&(!ck||(h.cats||['drug','sup','mt']).includes(ck))).sort((a,b)=>tgOf(a)<tgOf(b)?-1:1);
   if(!list.length) return null;
   const L=[], row=a=>L.push(a.map(csvCell).join(','));
   list.forEach((h,n)=>{
