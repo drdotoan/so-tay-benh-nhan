@@ -210,8 +210,9 @@ function go(k){ tab=k; render(); }
 function setF(k,f){ F[k]=f; render(); }
 
 function addBtn(k){
-  if(k==='mt') return `<button class="btn" onclick="loanDialog(null,'out')">+ Mượn / cho mượn</button> <button class="ghost" onclick="openForm(null,'mt')">+ Máy mới</button>`;
-  return `<button class="btn" onclick="openForm(null,'${k}')">+ Thêm</button>`;
+  const adm=role==='admin';
+  if(k==='mt') return `<button class="btn" onclick="loanDialog(null,'out')">+ Mượn / cho mượn</button>${adm?` <button class="ghost" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}`;
+  return adm?`<button class="btn" onclick="openForm(null,'${k}')">+ Thêm</button>`:'';
 }
 function seedBtn(){ return (!items.length&&role==='admin')?'<p class="muted">Chưa có dữ liệu.</p><button class="btn" onclick="seedAll()">Nạp danh mục ban đầu</button>':''; }
 
@@ -303,7 +304,7 @@ function openItem(id){
   const info=[x.group,x.kind!=='equip'&&x.std!=null?'Cơ số '+x.std:'',x.kind==='drug'&&x.expiry?'HSD '+x.expiry:'',x.location,x.note].filter(Boolean).map(esc).join(' · ');
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><div class="muted">${info||'Chưa có thông tin thêm.'}</div>
     <h3>Đang cho / mượn</h3>${ls.map(l=>`<div class="card row"><span>${l.dir==='out'?'Cho':'Mượn của'} <b>${pname(l)}</b> · SL ${esc(l.qty)}</span>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('')||'<p class="muted">Không có.</p>'}
-    <div class="row" style="margin-top:12px"><div>${canWrite()?`${x.kind!=='equip'?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
+    <div class="row" style="margin-top:12px"><div>${canWrite()?`${x.kind!=='equip'?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}${role==='admin'?`<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
 function openRestock(id){
   const x=byId(id), u=num(x.used)||0;
@@ -364,6 +365,7 @@ async function returnLoan(id){
 }
 
 function openForm(id,kind){
+  if(role!=='admin') return;
   const x=id?byId(id):{kind:kind==='mt'?'equip':kind,group:kind==='mt'?'Máy thở':''}, k=x.kind;
   const f=(lab,name,type,val,cls='')=>`<div class="${cls}"><label>${lab}</label><input id="f_${name}" type="${type}" ${type==='number'?'min="0"':''} value="${esc(val??'')}"></div>`;
   let b=`<h3 style="margin-top:0">${id?'Sửa':'Thêm'} — ${KIND[k]}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+f('Nhóm phụ trách','group','text',x.group)+f('Đơn vị','unit','text',x.unit);
