@@ -55,6 +55,15 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .item.g4[style*="--n:6"] .lb2{display:none}
   .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
   .item.g4[style*="--n:6"] .cc{font-size:14px}
+  /* thuốc, vật tư: một hàng mỗi mục */
+  .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
+  .item.g4[style*="--n:4"]{grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;padding:5px 8px;margin-bottom:3px}
+  .item.g4[style*="--n:4"] .nm{grid-column:auto;font-size:13px}
+  .item.g4[style*="--n:4"] .nm b{font-size:14px;line-height:1.15}
+  .item.g4[style*="--n:4"] .nm .muted{font-size:11px}
+  .item.g4[style*="--n:4"] .lb2{display:none}
+  .item.g4[style*="--n:4"] input.c{padding:4px 0;font-size:14px}
+  .item.g4[style*="--n:4"] .cc{font-size:14px}
 }
 </style></head><body>
 <header><div><b>Vật tư &amp; Máy móc khoa</b><div id="who" class="muted" style="color:#dfe"></div></div>
@@ -219,7 +228,8 @@ function listHTML(k){
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const hint=k==='mt'?'Bấm tên máy để ghi mượn hoặc cho mượn.':k==='equip'?'Gõ trực tiếp số tổng và số hỏng.':'Gõ trực tiếp cột Nhận và Dùng. Thiếu = Cơ số − Nhận − Dùng.';
-  return `<div class="row" style="margin-bottom:8px"><div>${k==='mt'?'':chips}</div>${canWrite()?addBtn(k):''}</div>
+  const search=(k==='drug'||k==='sup')?`<input type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%;margin:6px 0 8px;padding:8px 10px">`:'';
+  return `<div class="row" style="margin-bottom:8px"><div>${k==='mt'?'':chips}</div>${canWrite()?addBtn(k):''}</div>${search}
     ${k==='mt'?ventBanner():''}${canWrite()?`<div class="muted" style="margin-bottom:6px">${hint}</div>`:''}
     ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
@@ -243,6 +253,8 @@ const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
 const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
+function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
 function rowHTML(x){
   const ex=expSoon(x)?` <span class="${days(x.expiry)<0?'bad':'warn'}" style="font-size:12px">${days(x.expiry)<0?'Hết hạn':'HSD '+days(x.expiry)+'n'}</span>`:'';
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
@@ -252,7 +264,7 @@ function rowHTML(x){
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
-  return `<div class="item g4" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
+  return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
 }
 
 function dashHTML(){
@@ -435,7 +447,7 @@ function openHand(){
     <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${nowDT()}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note"></div></div>
-    <p class="muted">Lưu các mục thuộc loại đã chọn như hiện tại (không sửa được sau đó), gửi file lên Drive. Với <b>Thuốc</b> hoặc <b>Vật tư</b>, sau khi lưu <b>Nhận</b> quay về <b>Cơ số</b>, <b>Dùng</b> về trống. Với <b>Máy</b>, số liệu máy giữ nguyên, mượn/cho mượn đang mở cũng giữ nguyên.</p>
+    <p class="muted">Lưu các mục thuộc loại đã chọn như hiện tại (không sửa được sau đó), gửi file Word lên Drive. Với <b>Thuốc</b> hoặc <b>Vật tư</b>, sau khi lưu <b>Nhận</b> quay về <b>Cơ số</b>, <b>Dùng</b> về trống. Với <b>Máy</b>, số liệu máy giữ nguyên, mượn/cho mượn đang mở cũng giữ nguyên.</p>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveHand()">Bàn giao và sang tua mới</button></div></div>`);
 }
 async function saveHand(){
@@ -454,32 +466,98 @@ async function saveHand(){
   for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
-    setTimeout(async()=>{ try{ for(const [n,t] of handFiles(hdate)) await driveSaveCsv(n,t); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
+    setTimeout(async()=>{ try{ for(const [n,bytes] of handFiles(hdate)) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
 }
 const HPARTS=[['thuoc','Thuốc',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện'],'mt']];
-function handFiles(d){ const out=[]; for(const [key,,cs,ck] of HPARTS){ const t=handCsv(d,cs,ck); if(t) out.push([`ban-giao-${key}-${d}.csv`,t]); } return out; }
-function handCsv(d,only,ck){
+const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+/* mỗi loại bàn giao ra một file Word: [tên file, nội dung] */
+function handFiles(d){
+  const out=[];
+  for(const [key,label,cs,ck] of HPARTS){
+    const blocks=handBlocks(d,cs,ck);
+    if(blocks) out.push([`ban-giao-${key}-${d}.docx`, makeDocx(`Bàn giao: ${label} · ${d}`, blocks)]);
+  }
+  return out;
+}
+function handBlocks(d,only,ck){
   const list=handovers.filter(h=>tgOf(h).slice(0,10)===d&&(!ck||(h.cats||['drug','sup','mt']).includes(ck))).sort((a,b)=>tgOf(a)<tgOf(b)?-1:1);
   if(!list.length) return null;
-  const L=[], row=a=>L.push(a.map(csvCell).join(','));
-  list.forEach((h,n)=>{
-    if(n) L.push('');
-    row(['BÀN GIAO',tgOf(h).slice(0,10),tgOf(h).slice(11),'Người giao',h.giao,'Người nhận',h.nhan,'Ghi chú',h.note]);
+  const B=[];
+  list.forEach(h=>{
+    B.push({t:'info',date:tgOf(h).slice(0,10),time:tgOf(h).slice(11),giao:h.giao||'',nhan:h.nhan||'',note:h.note||''});
     const its=[...(h.items||[])].sort((a,b)=>CORD(catOf(a))-CORD(catOf(b))||a.name.localeCompare(b.name,'vi'));
     const groups={}; for(const it of its) if(!only||only.includes(catOf(it))) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
     for(const c of Object.keys(groups)){
-      row([catLabel(c).toUpperCase()]); row(['Tên','Đơn vị',...handCols(groups[c][0])]);
-      for(const it of groups[c]) row([it.name,it.unit,...handRowVals(it)]);
-      if(c==='Máy thở'){ const t=ventStat(groups[c]); row(['Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện)','',t.free]); }
+      B.push({t:'cat',text:catLabel(c).toUpperCase()});
+      B.push({t:'head',cells:['Tên','Đơn vị',...handCols(groups[c][0])]});
+      for(const it of groups[c]) B.push({t:'row',cells:[it.name,it.unit,...handRowVals(it)].map(v=>v==null?'':String(v))});
+      if(c==='Máy thở'){ const t=ventStat(groups[c]); B.push({t:'sum',text:'Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện)',value:String(t.free)}); }
     }
   });
-  return L.join('\r\n');
+  return B;
+}
+/* ---- Tạo file .docx ngay trong trình duyệt (không cần thư viện ngoài) ---- */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC_T[(c^u8[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+const U16=v=>[v&255,(v>>>8)&255], U32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+function cat8(list){const n=list.reduce((a,b)=>a+b.length,0),r=new Uint8Array(n);let p=0;for(const b of list){r.set(b,p);p+=b.length;}return r;}
+function zipStore(files){
+  const enc=new TextEncoder(), locals=[], cds=[]; let off=0;
+  for(const [name,data] of files){
+    const nb=enc.encode(name), crc=crc32(data), n=data.length;
+    const lh=Uint8Array.from([0x50,0x4b,3,4,...U16(20),...U16(0),...U16(0),...U16(0),...U16(0x21),...U32(crc),...U32(n),...U32(n),...U16(nb.length),...U16(0)]);
+    locals.push(lh,nb,data);
+    const ch=Uint8Array.from([0x50,0x4b,1,2,...U16(20),...U16(20),...U16(0),...U16(0),...U16(0),...U16(0x21),...U32(crc),...U32(n),...U32(n),...U16(nb.length),...U16(0),...U16(0),...U16(0),...U16(0),...U32(0),...U32(off)]);
+    cds.push(ch,nb);
+    off+=lh.length+nb.length+n;
+  }
+  const cdBuf=cat8(cds);
+  const eocd=Uint8Array.from([0x50,0x4b,5,6,...U16(0),...U16(0),...U16(files.length),...U16(files.length),...U32(cdBuf.length),...U32(off),...U16(0)]);
+  return cat8([...locals,cdBuf,eocd]);
+}
+const xesc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const wrun=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b?'<w:b/>':''}<w:sz w:val="${o.sz||21}"/></w:rPr><w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
+const wpara=(t,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??60}"/></w:pPr>${t===''?'':wrun(t,o)}</w:p>`;
+const DOC_W=10080;
+function wtable(head,rows){
+  const n=head.length, first=3200, rest=Math.floor((DOC_W-first)/(n-1));
+  const w=[first,...Array(n-1).fill(rest)]; w[n-1]+=DOC_W-w.reduce((a,b)=>a+b,0);
+  const bd=['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
+  const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
+  const tr=(cells,hd)=>`<w:tr><w:trPr><w:cantSplit/>${hd?'<w:tblHeader/>':''}</w:trPr>${cells.map((c,i)=>cell(c,i,hd)).join('')}</w:tr>`;
+  return `<w:tbl><w:tblPr><w:tblW w:w="${DOC_W}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${tr(head,true)}${rows.map(r=>tr([...r,...Array(n).fill('')].slice(0,n),false)).join('')}</w:tbl>`;
+}
+function makeDocx(title,blocks){
+  const body=[wpara(title,{b:true,sz:30,after:160})];
+  let cur=null;
+  const flush=()=>{ if(cur){ body.push(wtable(cur.head,cur.rows)); cur=null; } };
+  for(const b of blocks){
+    if(b.t==='row'){ cur.rows.push(b.cells); continue; }
+    if(b.t==='head'){ flush(); cur={head:b.cells,rows:[]}; continue; }
+    flush();
+    if(b.t==='info'){
+      body.push(wpara(`Ngày ${b.date} lúc ${b.time}`,{before:200,after:40}));
+      body.push(wpara(`Người giao: ${b.giao||'—'}     Người nhận: ${b.nhan||'—'}`,{after:40}));
+      if(b.note) body.push(wpara(`Ghi chú: ${b.note}`,{after:60}));
+    } else if(b.t==='cat'){
+      body.push(wpara(b.text,{b:true,sz:24,before:240,after:100,keep:true}));
+    } else if(b.t==='sum'){
+      body.push(wpara(`${b.text}: ${b.value}`,{b:true,before:80,after:160}));
+    }
+  }
+  flush();
+  body.push(wpara('',{after:0}));
+  const enc=new TextEncoder();
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const ct=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  return zipStore([['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rels)],['word/document.xml',enc.encode(doc)]]);
 }
 function exportHand(){
   const d=hdate||today(), fs=handFiles(d);
   if(!fs.length) return alert('Chưa có bàn giao ngày '+d);
-  fs.forEach(([n,text],i)=>setTimeout(()=>{ const blob=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});
+  fs.forEach(([n,bytes],i)=>setTimeout(()=>{ const blob=new Blob([bytes],{type:DOCX_MIME});
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=n; document.body.appendChild(a); a.click(); a.remove(); },i*400));
 }
 
@@ -514,18 +592,19 @@ async function driveFolderId(){
     body:JSON.stringify({name:DRIVE_FOLDER,mimeType:'application/vnd.google-apps.folder'})})).json();
   return gFolder=c.id;
 }
-async function driveSaveCsv(name,text){
-  if(DRIVE_HOOK){ await fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,csv:'\ufeff'+text})}); return; }
+const b64=u8=>{let x='';for(let i=0;i<u8.length;i+=0x8000)x+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(x);};
+async function driveSaveFile(name,bytes,mime){
+  if(DRIVE_HOOK){ await fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,mime,b64:b64(bytes)})}); return; }
   const folder=await driveFolderId();
   const q=encodeURIComponent(`name='${name}' and '${folder}' in parents and trashed=false`);
   const j=await (await gfetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
-  const body=new Blob(['﻿'+text],{type:'text/csv'});
+  const body=new Blob([bytes],{type:mime});
   if(j.files&&j.files[0]){
-    await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${j.files[0].id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'text/csv'},body});
+    await gfetch(`https://www.googleapis.com/upload/drive/v3/files/${j.files[0].id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':mime},body});
   }else{
-    const b='vtk'+Date.now();
-    const multi=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,mimeType:'text/csv',parents:[folder]})}\r\n--${b}\r\nContent-Type: text/csv\r\n\r\n`,body,`\r\n--${b}--`]);
-    await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:multi});
+    const bd='vtk'+Date.now();
+    const multi=new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,mimeType:mime,parents:[folder]})}\r\n--${bd}\r\nContent-Type: ${mime}\r\n\r\n`,body,`\r\n--${bd}--`]);
+    await gfetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body:multi});
   }
 }
 async function saveDayToDrive(d){
@@ -533,8 +612,8 @@ async function saveDayToDrive(d){
   if(!fs.length) return alert('Chưa có bàn giao ngày '+d);
   try{
     if(!gTok) await driveConnect();
-    for(const [n,t] of fs) await driveSaveCsv(n,t);
-    alert(`Đã lưu ${fs.length} file bàn giao (thuốc, vật tư, máy) vào thư mục "${DRIVE_FOLDER}" trên Drive.`);
+    for(const [n,bytes] of fs) await driveSaveFile(n,bytes,DOCX_MIME);
+    alert(`Đã lưu ${fs.length} file Word bàn giao vào thư mục "${DRIVE_FOLDER}" trên Drive.`);
   }catch(e){ alert(e.message); }
 }
 
@@ -547,7 +626,7 @@ function histHTML(){
   const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
   const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả':'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div></div>`;
   return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render()">
-    <div><button class="ghost" onclick="exportHand()">Xuất 3 file bàn giao</button></div></div>
+    <div><button class="ghost" onclick="exportHand()">Xuất file Word bàn giao</button></div></div>
     <h3>Bàn giao tua</h3>${handHTML()}
     <h3>Mượn / cho mượn trong ngày</h3>${made.map(ln).join('')||'<p class="muted">Không có.</p>'}
     <h3>Trả trong ngày</h3>${back.map(ln).join('')||'<p class="muted">Không có.</p>'}
