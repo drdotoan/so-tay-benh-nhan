@@ -6,7 +6,7 @@ function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
     if (d.key !== KEY) return ContentService.createTextOutput('forbidden');
-    if (!/^ban-giao-\d{4}-\d{2}-\d{2}\.csv$/.test(d.name)) return ContentService.createTextOutput('bad name');
+    if (!/^ban-giao-(thuoc|vat-tu|may)-\d{4}-\d{2}-\d{2}\.csv$/.test(d.name)) return ContentService.createTextOutput('bad name');
     var it = DriveApp.getFoldersByName(FOLDER);
     var folder = it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER);
     var files = folder.getFilesByName(d.name);

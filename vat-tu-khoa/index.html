@@ -453,10 +453,12 @@ async function saveHand(){
   for(const x of items){ if(x.kind==='equip') continue; const std=num(x.std); if(std===null&&num(x.used)===null) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
-    setTimeout(async()=>{ try{ const t=handCsv(hdate); if(t) await driveSaveCsv(`ban-giao-${hdate}.csv`,t); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
+    setTimeout(async()=>{ try{ for(const [n,t] of handFiles(hdate)) await driveSaveCsv(n,t); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
 }
-function handCsv(d){
+const HPARTS=[['thuoc','Thuốc',['Thuốc']],['vat-tu','Vật tư',['Vật tư']],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện']]];
+function handFiles(d){ const out=[]; for(const [key,,cs] of HPARTS){ const t=handCsv(d,cs); if(t) out.push([`ban-giao-${key}-${d}.csv`,t]); } return out; }
+function handCsv(d,only){
   const list=handovers.filter(h=>tgOf(h).slice(0,10)===d).sort((a,b)=>tgOf(a)<tgOf(b)?-1:1);
   if(!list.length) return null;
   const L=[], row=a=>L.push(a.map(csvCell).join(','));
@@ -464,7 +466,7 @@ function handCsv(d){
     if(n) L.push('');
     row(['BÀN GIAO',tgOf(h).slice(0,10),tgOf(h).slice(11),'Người giao',h.giao,'Người nhận',h.nhan,'Ghi chú',h.note]);
     const its=[...(h.items||[])].sort((a,b)=>CORD(catOf(a))-CORD(catOf(b))||a.name.localeCompare(b.name,'vi'));
-    const groups={}; for(const it of its) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
+    const groups={}; for(const it of its) if(!only||only.includes(catOf(it))) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
     for(const c of Object.keys(groups)){
       row([catLabel(c).toUpperCase()]); row(['Tên','Đơn vị',...handCols(groups[c][0])]);
       for(const it of groups[c]) row([it.name,it.unit,...handRowVals(it)]);
@@ -474,10 +476,10 @@ function handCsv(d){
   return L.join('\r\n');
 }
 function exportHand(){
-  const d=hdate||today(), text=handCsv(d);
-  if(text==null) return alert('Chưa có bàn giao ngày '+d);
-  const blob=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`ban-giao-${d}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  const d=hdate||today(), fs=handFiles(d);
+  if(!fs.length) return alert('Chưa có bàn giao ngày '+d);
+  fs.forEach(([n,text],i)=>setTimeout(()=>{ const blob=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=n; document.body.appendChild(a); a.click(); a.remove(); },i*400));
 }
 
 /* ---- Google Drive: lưu CSV theo ngày vào thư mục "Bàn giao khoa" ---- */
@@ -526,12 +528,12 @@ async function driveSaveCsv(name,text){
   }
 }
 async function saveDayToDrive(d){
-  const text=handCsv(d);
-  if(text==null) return alert('Chưa có bàn giao ngày '+d);
+  const fs=handFiles(d);
+  if(!fs.length) return alert('Chưa có bàn giao ngày '+d);
   try{
     if(!gTok) await driveConnect();
-    await driveSaveCsv(`ban-giao-${d}.csv`,text);
-    alert(`Đã lưu ban-giao-${d}.csv vào thư mục "${DRIVE_FOLDER}" trên Drive.`);
+    for(const [n,t] of fs) await driveSaveCsv(n,t);
+    alert(`Đã lưu ${fs.length} file bàn giao (thuốc, vật tư, máy) vào thư mục "${DRIVE_FOLDER}" trên Drive.`);
   }catch(e){ alert(e.message); }
 }
 
@@ -544,7 +546,7 @@ function histHTML(){
   const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
   const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả':'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div></div>`;
   return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render()">
-    <div><button class="ghost" onclick="exportHand()">Xuất CSV bàn giao</button></div></div>
+    <div><button class="ghost" onclick="exportHand()">Xuất 3 file bàn giao</button></div></div>
     <h3>Bàn giao tua</h3>${handHTML()}
     <h3>Mượn / cho mượn trong ngày</h3>${made.map(ln).join('')||'<p class="muted">Không có.</p>'}
     <h3>Trả trong ngày</h3>${back.map(ln).join('')||'<p class="muted">Không có.</p>'}
