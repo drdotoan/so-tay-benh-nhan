@@ -359,10 +359,20 @@ async function saveLoan2(presetId){
   await addLog({id,name,kind:'equip'},dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`);
   closeDlg();
 }
-async function returnLoan(id){
+function returnLoan(id){
   const l=loans.find(z=>z.id===id); if(!l||!canWrite()) return;
-  await db.collection('loans').doc(id).update({returned:true,returnedAt:serverTs(),returnedBy:me.name});
-  await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${l.qty}`);
+  openDlg(`<h3 style="margin-top:0">${l.dir==='out'?'Khoa bạn trả máy':'Trả máy cho khoa bạn'}</h3>
+    <div class="muted">${esc(l.itemName)} · SL ${esc(l.qty)} · ${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} (${esc(l.date)})</div>
+    <div class="form"><div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
+    <div class="full"><label>Ảnh xác nhận (tối đa 2)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturn('${id}')">Xác nhận đã trả</button></div></div>`);
+}
+async function saveReturn(id){
+  const l=loans.find(z=>z.id===id); if(!l||!canWrite()) return;
+  const note=document.getElementById('r_note').value.trim();
+  const photos=await uploadPhotos(document.getElementById('r_ph'),'tra');
+  await db.collection('loans').doc(id).update({returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos});
+  await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${l.qty}${note?' — '+note:''}`);
   closeDlg();
 }
 
@@ -605,10 +615,16 @@ function shrinkImg(file,max=800){
       c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg',0.55)); };
     im.onerror=()=>rej(new Error('Không đọc được ảnh')); im.src=u; });
 }
-/* Ảnh xác nhận mượn/trả: thu nhỏ rồi lưu thẳng trong phiếu (xem trong app, không đưa vào file bàn giao) */
-async function uploadPhotos(inp){
+/* Ảnh xác nhận mượn/trả: thu nhỏ, lưu trong phiếu (xem trong app) và, nếu đã nối Apps Script, gửi thêm bản sao vào Drive chủ khoa: "Bàn giao khoa/Ảnh mượn trả" */
+async function uploadPhotos(inp,tag='muon'){
   const files=inp&&inp.files?[...inp.files].slice(0,2):[]; const out=[];
-  for(const f of files){ try{ out.push(await shrinkImg(f)); }catch(e){ alert('Chưa xử lý được một ảnh: '+e.message); } }
+  for(let i=0;i<files.length;i++){
+    try{
+      const url=await shrinkImg(files[i]); out.push(url);
+      if(DRIVE_HOOK&&!DEMO){ const name=`${tag}-${Date.now()}-${i+1}.jpg`;
+        fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,mime:'image/jpeg',b64:url.split(',')[1]})}).catch(()=>{}); }
+    }catch(e){ alert('Chưa xử lý được một ảnh: '+e.message); }
+  }
   return out;
 }
 async function driveSaveFile(name,bytes,mime){
@@ -642,7 +658,7 @@ function histHTML(){
   const dayLogs=logs.filter(l=>l.at&&ymdOf(tmOf(l.at))===d).sort((a,b)=>tmOf(a.at)-tmOf(b.at));
   const made=loans.filter(l=>l.date===d);
   const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
-  const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả':'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div>${photoLinks(l)}</div>`;
+  const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả '+esc(l.returnDate||''):'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div>${photoLinks(l)}${l.returned&&(l.returnNote||(l.returnPhotos||[]).length)?`<div class="muted" style="margin-top:4px">${l.dir==='out'?'Nhận lại':'Trả'}: ${esc(l.returnNote||'')}</div>${photoLinks({photos:l.returnPhotos})}`:''}</div>`;
   return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render()">
     <div><button class="ghost" onclick="exportHand()">Xuất file Word bàn giao</button></div></div>
     <h3>Bàn giao tua</h3>${handHTML()}
