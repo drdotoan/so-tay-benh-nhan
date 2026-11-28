@@ -303,7 +303,7 @@ function openItem(id){
   const ls=openLoans().filter(l=>l.itemId===id);
   const info=[x.group,x.kind!=='equip'&&x.std!=null?'Cơ số '+x.std:'',x.kind==='drug'&&x.expiry?'HSD '+x.expiry:'',x.location,x.note].filter(Boolean).map(esc).join(' · ');
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><div class="muted">${info||'Chưa có thông tin thêm.'}</div>
-    <h3>Đang cho / mượn</h3>${ls.map(l=>`<div class="card row"><span>${l.dir==='out'?'Cho':'Mượn của'} <b>${pname(l)}</b> · SL ${esc(l.qty)}</span>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('')||'<p class="muted">Không có.</p>'}
+    <h3>Đang cho / mượn</h3>${ls.map(l=>`<div class="card row"><span>${l.dir==='out'?'Cho':'Mượn của'} <b>${pname(l)}</b> · SL ${esc(l.qty)}${photoLinks(l)}</span>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('')||'<p class="muted">Không có.</p>'}
     <div class="row" style="margin-top:12px"><div>${canWrite()?`${x.kind!=='equip'?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}${role==='admin'?`<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
 function openRestock(id){
@@ -333,7 +333,8 @@ function loanDialog(presetId,dir){
     ${pick}
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
-    <div class="full"><label>Ghi chú</label><input id="l_note"></div></div>
+    <div class="full"><label>Ghi chú</label><input id="l_note"></div>
+    <div class="full"><label>Ảnh đính kèm (lưu vào Drive của chủ khoa)</label>${PHOTO_OK()?`<input id="l_ph" type="file" accept="image/*" multiple>`:'<div class="muted">Chưa bật lưu ảnh (cần nối Drive của chủ khoa).</div>'}<div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
@@ -352,7 +353,8 @@ async function saveLoan2(presetId){
   const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note');
   if(!(qty>0)) return alert('Nhập số lượng.');
   if(!dept&&!who) return alert('Nhập khoa hoặc người.');
-  await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,date:today(),returned:false,by:me.name,at:serverTs()});
+  const photos=await uploadPhotos(document.getElementById('l_ph'));
+  await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:today(),returned:false,by:me.name,at:serverTs()});
   const L=[dept,who].filter(Boolean).join(' – ');
   await addLog({id,name,kind:'equip'},dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`);
   closeDlg();
@@ -595,6 +597,29 @@ async function driveFolderId(){
   return gFolder=c.id;
 }
 const b64=u8=>{let x='';for(let i=0;i<u8.length;i+=0x8000)x+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(x);};
+const PHOTO_OK=()=>!!DRIVE_HOOK&&!DEMO;
+const photoLinks=l=>(l.photos&&l.photos.length)?' <span class="muted">'+l.photos.map((p,i)=>p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Ảnh ${i+1}</a>`:`Ảnh ${i+1} (${esc(p.name)})`).join(' · ')+'</span>':'';
+function shrinkImg(file,max=1280){
+  return new Promise((res,rej)=>{ const im=new Image(), u=URL.createObjectURL(file);
+    im.onload=()=>{ const k=Math.min(1,max/Math.max(im.width,im.height)), c=document.createElement('canvas'); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(u);
+      c.toBlob(b=>b?b.arrayBuffer().then(a=>res(new Uint8Array(a))):rej(new Error('Không xử lý được ảnh')),'image/jpeg',0.72); };
+    im.onerror=()=>rej(new Error('Không đọc được ảnh')); im.src=u; });
+}
+/* Ảnh mượn/trả: gửi qua Apps Script, lưu vào Drive của chủ khoa (thư mục "Ảnh mượn trả"); trả về [{name,url}] */
+async function uploadPhotos(inp){
+  const files=inp&&inp.files?[...inp.files].slice(0,3):[]; const out=[];
+  for(let i=0;i<files.length;i++){
+    const name=`muon-${Date.now()}-${i+1}.jpg`;
+    try{
+      const bytes=await shrinkImg(files[i]);
+      const r=await fetch(DRIVE_HOOK,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,mime:'image/jpeg',b64:b64(bytes)})});
+      let url=''; try{ const j=JSON.parse(await r.text()); if(j.ok) url=j.url||''; else throw new Error(j.error||'lỗi'); }catch(e){ if(e.message&&!/JSON|Unexpected/.test(e.message)) throw e; }
+      out.push({name,url});
+    }catch(e){ alert('Chưa lưu được ảnh '+(i+1)+': '+e.message); }
+  }
+  return out;
+}
 async function driveSaveFile(name,bytes,mime){
   if(DRIVE_HOOK){ await fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,mime,b64:b64(bytes)})}); return; }
   const folder=await driveFolderId();
@@ -626,7 +651,7 @@ function histHTML(){
   const dayLogs=logs.filter(l=>l.at&&ymdOf(tmOf(l.at))===d).sort((a,b)=>tmOf(a.at)-tmOf(b.at));
   const made=loans.filter(l=>l.date===d);
   const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
-  const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả':'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div></div>`;
+  const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả':'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div>${photoLinks(l)}</div>`;
   return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render()">
     <div><button class="ghost" onclick="exportHand()">Xuất file Word bàn giao</button></div></div>
     <h3>Bàn giao tua</h3>${handHTML()}
