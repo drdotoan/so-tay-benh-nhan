@@ -759,7 +759,14 @@ function formPairs(words){
   return out.join('\n');
 }
 function ocrCanvas(c,prog=()=>{}){ // xếp hàng: mỗi lần nhận dạng một ảnh
-  const job=ocrQueue.then(async()=>{ ocrProg=prog; const w=await getOcr(); const {data}=await w.recognize(c); let t=data.text||''; try{ const ws=data.words||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[]))); const f=formPairs(ws); if(f) t+='\n'+f; }catch(e){} return t; });
+  const job=ocrQueue.then(async()=>{ ocrProg=prog; const w=await getOcr();
+    const pass=async()=>{ let d; try{ d=(await w.recognize(c,{},{text:true,blocks:true})).data; }catch(e){ d=(await w.recognize(c)).data; }
+      let t=d.text||''; try{ const ws=(d.words&&d.words.length)?d.words:(d.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[]))); const f=formPairs(ws); if(f) t+='\n'+f; }catch(e){}
+      return t; };
+    let t=await pass();
+    /* biểu mẫu nhiều ô: nếu thấy nhãn "Họ và tên" mà chưa lấy được tên thì đọc lại theo kiểu văn bản rải rác */
+    try{ if(/ho\s*va\s*ten/.test(strip(t)) && !extractInfo(t).name){ await w.setParameters({tessedit_pageseg_mode:'11'}); t+='\n'+await pass(); await w.setParameters({tessedit_pageseg_mode:'6'}); } }catch(e){ try{ await w.setParameters({tessedit_pageseg_mode:'6'}); }catch(_){} }
+    return t; });
   ocrQueue=job.catch(()=>{}); return job;
 }
 async function pdfText(file,prog=()=>{}){
