@@ -730,8 +730,36 @@ function getOcr(){
   })().catch(e=>{ ocrWorkerP=null; throw e; });
 }
 let ocrQueue=Promise.resolve();
+/* Biểu mẫu dạng cột (nhãn ở trên, giá trị ở dưới): ghép theo vị trí chữ thành các dòng "Nhãn: giá trị" */
+function formPairs(words){
+  const W=(words||[]).filter(w=>w&&w.text&&w.text.trim()&&w.bbox).map(w=>({t:w.text.trim(),x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1}));
+  if(W.length<6) return '';
+  const hs=W.map(w=>w.y1-w.y0).sort((a,b)=>a-b), mh=hs[hs.length>>1]||10;
+  W.sort((a,b)=>(a.y0+a.y1)-(b.y0+b.y1));
+  const rows=[];
+  for(const w of W){ const cy=(w.y0+w.y1)/2; let r=rows.find(r=>Math.abs(r.cy-cy)<mh*0.6); if(!r){ r={cy,w:[]}; rows.push(r); } r.w.push(w); }
+  rows.sort((a,b)=>a.cy-b.cy);
+  const cells=rows.map(r=>{ r.w.sort((a,b)=>a.x0-b.x0); const cs=[]; let c=null;
+    for(const w of r.w){ if(c&&w.x0-c.x1<mh*1.6){ c.t+=' '+w.t; c.x1=w.x1; } else { c={t:w.t,x0:w.x0,x1:w.x1}; cs.push(c); } }
+    return {cy:r.cy,cs}; });
+  const out=[];
+  for(let i=0;i<cells.length-1;i++){
+    const A=cells[i], B=cells[i+1]; if(B.cy-A.cy>mh*3.2) continue;
+    for(const a of A.cs){
+      const cand=B.cs.filter(b=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>mh*0.5).sort((p,q)=>Math.abs(p.x0-a.x0)-Math.abs(q.x0-a.x0))[0];
+      if(cand) out.push(a.t.replace(/\s*\*\s*$/,'')+': '+cand.t);
+    }
+  }
+  if(!out.some(l=>/^h[oọ]\s*v[aà]\s*t[eê]n/i.test(l))){
+    const BAD=/\b(BHYT|BHXH|QR|CCCD|NB|ICD|RFID|HSTC\d*|CMND|KCB|SKTQ|COVID|BMI|HIS)\b/;
+    for(const r of cells){ const c=r.cs.find(c=>{ const t=c.t.replace(/[^A-Za-zÀ-ỹ\s]/g,' ').replace(/\s+/g,' ').trim(); const n=t.split(' ');
+        return n.length>=2&&n.length<=5&&n.every(x=>x.length>=2)&&t===t.toUpperCase()&&!BAD.test(t); });
+      if(c){ out.push('Họ và tên: '+c.t.replace(/\s*[.,]+$/,'')); break; } }
+  }
+  return out.join('\n');
+}
 function ocrCanvas(c,prog=()=>{}){ // xếp hàng: mỗi lần nhận dạng một ảnh
-  const job=ocrQueue.then(async()=>{ ocrProg=prog; const w=await getOcr(); const {data}=await w.recognize(c); return data.text||''; });
+  const job=ocrQueue.then(async()=>{ ocrProg=prog; const w=await getOcr(); const {data}=await w.recognize(c); let t=data.text||''; try{ const ws=data.words||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[]))); const f=formPairs(ws); if(f) t+='\n'+f; }catch(e){} return t; });
   ocrQueue=job.catch(()=>{}); return job;
 }
 async function pdfText(file,prog=()=>{}){
@@ -787,12 +815,12 @@ function findDate(N){
 }
 /* --- Thông tin hành chính --- */
 const LABEL_STOP=/\s{2,}|\b(?:nam\s*sinh|ngay\s*sinh|tuoi|gioi(?:\s*tinh)?|ma\s*(?:so\s*)?(?:bn|benh\s*nhan|nguoi\s*benh|y\s*te|hsba|ho\s*so|luu\s*tru|dieu\s*tri|ba)|so\s*(?:hsba|benh\s*an|vao\s*vien|luu\s*tru)|khoa|giuong|buong|dia\s*chi|dien\s*thoai|sdt|so\s*the|bhyt|the\s*bhyt|dan\s*toc|nghe\s*nghiep|chan\s*doan|doi\s*tuong|quoc\s*tich|cccd|cmnd)\b/;
-function grab(lines, re){
+function grab(lines, re, ok){
   for(const L of lines){ const N=strip(L); const m=re.exec(N); if(!m) continue;
     const start=m.index+m[0].length, restN=N.slice(start), lead=restN.match(/^[\s:.\-–]*(?:\([^)]{0,30}\)[\s:.\-–]*)?/)[0].length, body=restN.slice(lead);
     const s=body.search(LABEL_STOP);
     const v=L.slice(start+lead, start+lead+(s>=0?s:body.length)).trim().replace(/[,;.]+$/,'').trim();
-    if(v) return v; }
+    if(v && (!ok||ok(v))) return v; }
   return '';
 }
 const titleCase = s => s.toLowerCase().replace(/(^|\s)(\S)/g,(m,a,b)=>a+b.toUpperCase());
@@ -800,14 +828,19 @@ const alnum = s => strip(s||'').replace(/[^a-z0-9]/g,'');
 function extractInfo(text){
   const lines=text.split(/\r?\n/), N=strip(text), cy=new Date().getFullYear();
   const info={name:'',code:'',yob:'',sex:'',setting:'',ward:'',dx:'',admitDate:'',phone:'',address:''};
-  let nm=grab(lines,/ho\s*(?:va\s*)?ten(?:\s*(?:nguoi\s*benh|benh\s*nhan))?(?!\s*(?:nguoi\s*nha|bac\s*si|bo\b|me\b|cha\b|nguoi\s*(?:than|giam\s*ho|dai\s*dien|lien\s*he)))/)
-       || grab(lines,/^\s*(?:nguoi\s*benh|benh\s*nhan)\s*(?=:)/);
+  const okName=v=>{ const t=v.replace(/[^A-Za-zÀ-ỹ\s]/g,' ').replace(/\s+/g,' ').trim(), n=t.split(' ').length; return n>=2&&n<=6&&!/^(so\s*dien|ngay|tuoi|gioi|nghe|dan\s*toc|nguoi|ma\b)/.test(strip(t)); };
+  let nm=grab(lines,/ho\s*(?:va\s*)?ten(?:\s*(?:nguoi\s*benh|benh\s*nhan))?(?!\s*(?:nguoi\s*nha|bac\s*si|bo\b|me\b|cha\b|nguoi\s*(?:than|giam\s*ho|dai\s*dien|lien\s*he|bao\s*lanh)))/, okName)
+       || grab(lines,/^\s*(?:nguoi\s*benh|benh\s*nhan)\s*(?=:)/, okName);
   nm=nm.replace(/[^A-Za-zÀ-ỹ\s]/g,' ').replace(/\s+/g,' ').trim();
   if(nm && nm.split(' ').length>=2 && nm.split(' ').length<=6) info.name=titleCase(nm);
   let y=grab(lines,/nam\s*sinh/).match(/\b(19|20)\d{2}\b/);
   if(!y) y=grab(lines,/ngay\s*sinh/).match(/\b(19|20)\d{2}\b/);
   if(y) info.yob=y[0];
   else { const a=grab(lines,/\btuoi\b/).match(/^\d{1,3}/); if(a && +a[0]<120) info.yob=String(cy-(+a[0])); }
+  if(!info.yob){
+    for(let i=0;i<lines.length-1;i++){ const Ls=strip(lines[i]); if(!/ngay\s*thang\s*nam\s*sinh|ngay\s*sinh/.test(Ls)||/bao\s*lanh|nguoi\s*than/.test(Ls)) continue;
+      const nx=lines.slice(i+1,i+4).find(l=>l.trim())||'', m=nx.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*((?:19|20)\d{2})/); if(m && +m[3]<=cy){ info.yob=m[3]; break; } }
+  }
   const g=strip(grab(lines,/\bgioi(?:\s*tinh)?/));
   if(/^nam/.test(g)) info.sex='Nam'; else if(/^nu/.test(g)) info.sex='Nữ';
   for(const re of [/ma\s*(?:so\s*)?(?:bn|benh\s*nhan|nguoi\s*benh|y\s*te)\b|\bpid\b/, /ma\s*(?:hsba|ho\s*so|benh\s*an|dieu\s*tri)\b|so\s*(?:hsba|benh\s*an|vao\s*vien)\b/, /(?:ma|so)\s*luu\s*tru\b/]){
@@ -815,12 +848,17 @@ function extractInfo(text){
   const khoa=grab(lines,/\bkhoa(?:\s*(?:dieu\s*tri|phong))?\s*(?=:)/), giuong=grab(lines,/\bgiuong(?:\s*so)?\b/).match(/^[A-Za-z0-9\-]+/), buong=grab(lines,/\bbuong(?:\s*so)?\b/).match(/^[A-Za-z0-9\-]+/);
   info.ward=[khoa, buong?'buồng '+buong[0]:'', giuong?'giường '+giuong[0]:''].filter(Boolean).join(' – ');
   info.address=grab(lines,/dia\s*chi(?:\s*(?:lien\s*he|thuong\s*tru|hien\s*tai|nha))?/).slice(0,150);
+  if(!info.address){
+    const sn=grab(lines,/^\s*so\s*nha\s*[\/,]\s*thon\s*[\/,]\s*xom\s*\*?\s*(?=:)/), px=grab(lines,/^\s*phuong\s*\/\s*xa[^:\n]{0,20}(?=:)/);
+    info.address=(px&&alnum(px).includes(alnum(sn))?[px]:[sn,px]).filter(Boolean).join(', ').replace(/,?\s*Vi[eệ]t\s*Nam\s*$/i,'').slice(0,150);
+  }
   info.dx=grab(lines,/chan\s*doan(?!\s*hinh\s*anh)(?:\s*(?:vao\s*vien|chinh|xac\s*dinh|so\s*bo|khi\s*vao(?:\s*vien)?|ra\s*vien|benh\s*chinh|noi\s*chuyen\s*den|tuyen\s*duoi))?/).slice(0,300);
   const ad=N.match(/(?:vao\s*vien|nhap\s*vien|ngay\s*vao|vao\s*luc|ngay\s*kham|thoi\s*gian\s*vao)[^\n]{0,30}?(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/)
         || N.match(/(?:vao\s*vien|nhap\s*vien)[^\n]{0,30}?ngay\s*(\d{1,2})\s*thang\s*(\d{1,2})\s*nam\s*(\d{4})/);
   if(ad) info.admitDate=mkDate(ad[1],ad[2],ad[3]);
   const ph=N.match(/(?:dien\s*thoai|\bdt\b|\bsdt\b)[^\d+\n]{0,5}((?:\+?84|0)\d[\d .]{7,13})/);
   if(ph){ const d=ph[1].replace(/\D/g,''); if(d.length>=10&&d.length<=12) info.phone=d; }
+  if(!info.phone){ const m=N.match(/so\s*dien\s*thoai[^\n]{0,40}?(?<!\d)(0\d{9})(?!\d)/); if(m) info.phone=m[1]; }
   if(info.ward || /vao\s*vien|nhap\s*vien|noi\s*tru/.test(N)) info.setting='NT';
   else if(/phong\s*kham|ngoai\s*tru/.test(N)) info.setting='PK';
   info.count=['name','yob','sex','code','ward','dx','admitDate'].filter(k=>info[k]).length;
