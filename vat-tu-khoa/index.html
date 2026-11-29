@@ -26,9 +26,7 @@ input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .stat{text-align:center;margin:0;padding:6px 4px;font-size:12px;color:#555;line-height:1.2}.stat b{font-size:20px;display:block}
 .bar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
-.bar .grow{flex:1}
-.chips{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
-.chips .fbtn{margin:0;padding:4px 10px;font-size:12px;flex-shrink:0}
+.bar .grow{flex:1;min-width:0}
 .btn.sm,.ghost.sm{padding:6px 10px;font-size:13px;white-space:nowrap}
 .srch{padding:6px 10px;margin-bottom:4px}
 .hint{font-size:12px;color:#777;margin:2px 0 6px}
@@ -254,14 +252,12 @@ function listHTML(k){
   const f=F[k], all=itemsOf(k);
   const gOf=x=>k==='mt'?subOf(x):x.group;
   const groups=k==='mt'?SUBS.filter(g=>all.some(x=>subOf(x)===g)):[...new Set(all.map(x=>x.group).filter(Boolean))].sort();
-  const chip=(v,l)=>`<button class="fbtn ${f===v?'on':''}" onclick="setF('${k}',decodeURIComponent('${encodeURIComponent(v)}'))">${esc(l)}</button>`;
-  const nWarn=all.filter(attention).length;
-  const chips=[chip('all','Tất cả'),...groups.map(g=>chip('g:'+g,g)),chip('warn','Cần chú ý'+(nWarn?` (${nWarn})`:''))].join(' ');
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const search=(k==='drug'||k==='sup')?`<input class="srch" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%">`:'';
-  const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar"><div class="chips">${chips}</div>${canWrite()?addBtn(k):''}</div>`;
-  return `${bar}${search}    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
+  const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
+  const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
+  return `${bar}
+    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
 function tags(x){
