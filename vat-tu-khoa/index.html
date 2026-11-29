@@ -23,8 +23,17 @@ main{padding:10px 12px;max-width:820px;margin:auto}
 .ghost{border:1px solid #999;background:#fff;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:14px}
 input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;width:100%;box-sizing:border-box}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form label{font-size:13px;color:#555;display:block}.full{grid-column:1/-1}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
-.stat{text-align:center;margin:0}.stat b{font-size:26px;display:block}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{text-align:center;margin:0;padding:6px 4px;font-size:12px;color:#555;line-height:1.2}.stat b{font-size:20px;display:block}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.bar .grow{flex:1}
+.chips{display:flex;gap:4px;overflow-x:auto;flex:1;min-width:0;scrollbar-width:none}
+.chips .fbtn{margin:0;padding:4px 10px;font-size:12px;flex-shrink:0}
+.btn.sm,.ghost.sm{padding:6px 10px;font-size:13px;white-space:nowrap}
+.srch{padding:6px 10px;margin-bottom:4px}
+.hint{font-size:12px;color:#777;margin:2px 0 6px}
+.vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:14px;box-shadow:0 1px 2px #0001}
+.vstrip b{font-size:18px}
 .tb{width:100%;border-collapse:collapse}.tb td{padding:4px 6px;border-bottom:1px solid #eee;text-align:center}.tb td:first-child{text-align:left}
 #dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:5}
 #dlg>div{background:#fff;border-radius:10px;padding:14px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
@@ -140,8 +149,8 @@ const free=x=>(num(x.qty)||0)+loanSum(x.id,'in')-loanSum(x.id,'out')-(num(x.inUs
 const isVent=x=>x.kind==='equip'&&x.group==='Máy thở'&&!/HFNC|bơm tiêm điện/i.test(x.name||'');
 const ventStat=(src)=>{ const v=(src||items).filter(isVent); const f=y=>(src?(num(y.free)??0):free(y));
   return {free:v.reduce((a,x)=>a+f(x),0),total:v.reduce((a,x)=>a+(num(x.qty)||0),0),inUse:v.reduce((a,x)=>a+(num(x.inUse)||0),0),broken:v.reduce((a,x)=>a+(num(x.broken)||0),0)}; };
-const ventBanner=()=>{ const t=ventStat(); return `<div class="card" style="border-left:5px solid ${t.free>0?'#2e7d32':'#c62828'};margin-bottom:8px"><b style="font-size:22px">${t.free}</b> máy thở còn lại
-    <div class="muted">Tổng ${t.total} · đang dùng ${t.inUse} · hỏng ${t.broken} · không tính HFNC và bơm tiêm điện</div></div>`; };
+const ventBanner=()=>{ const t=ventStat(), c=t.free>0?'#2e7d32':'#c62828';
+  return `<div class="vstrip" style="border-left-color:${c}"><b style="color:${c}">${t.free}</b> máy thở còn lại <span class="muted">· tổng ${t.total} · đang dùng ${t.inUse} · hỏng ${t.broken}</span></div>`; };
 const attention=x=>short(x)>0||expSoon(x)||(x.kind==='equip'&&(num(x.broken)||0)>0);
 const pname=l=>esc(lname(l));
 
@@ -229,8 +238,8 @@ function setF(k,f){ F[k]=f; render(); }
 
 function addBtn(k){
   const adm=role==='admin';
-  if(k==='mt') return `<button class="btn" onclick="loanDialog(null,'out')">+ Mượn / cho mượn</button>${adm?` <button class="ghost" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}`;
-  return adm?`<button class="btn" onclick="openForm(null,'${k}')">+ Thêm</button>`:'';
+  if(k==='mt') return `<button class="btn sm" onclick="loanDialog(null,'out')">+ Mượn / cho mượn</button>${adm?` <button class="ghost sm" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}`;
+  return adm?`<button class="btn sm" onclick="openForm(null,'${k}')">+ Thêm</button>`:'';
 }
 function seedBtn(){ return (!items.length&&role==='admin')?'<p class="muted">Chưa có dữ liệu.</p><button class="btn" onclick="seedAll()">Nạp danh mục ban đầu</button>':''; }
 
@@ -246,10 +255,10 @@ function listHTML(k){
   const chips=[chip('all','Tất cả'),...groups.map(g=>chip('g:'+g,g)),chip('warn','Cần chú ý'+(nWarn?` (${nWarn})`:''))].join(' ');
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const hint=k==='mt'?'Bấm tên máy để ghi mượn hoặc cho mượn.':k==='equip'?'Gõ trực tiếp số tổng và số hỏng.':'Gõ trực tiếp cột Nhận và Dùng. Thiếu = Cơ số − Nhận − Dùng.';
-  const search=(k==='drug'||k==='sup')?`<input type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%;margin:6px 0 8px;padding:8px 10px">`:'';
-  return `<div class="row" style="margin-bottom:8px"><div>${k==='mt'?'':chips}</div>${canWrite()?addBtn(k):''}</div>${search}
-    ${k==='mt'?ventBanner():''}${canWrite()?`<div class="muted" style="margin-bottom:6px">${hint}</div>`:''}
+  const hint=k==='mt'?'Bấm tên máy để ghi mượn hoặc cho mượn. Không tính HFNC và bơm tiêm điện.':k==='equip'?'Nhập trực tiếp tổng và hỏng.':'Nhập trực tiếp Nhận và Dùng · Thiếu = Cơ số − Nhận − Dùng.';
+  const search=(k==='drug'||k==='sup')?`<input class="srch" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%">`:'';
+  const bar=k==='mt'?`<div class="bar"><span class="grow"></span>${canWrite()?addBtn(k):''}</div>`:`<div class="bar"><div class="chips">${chips}</div>${canWrite()?addBtn(k):''}</div>`;
+  return `${bar}${search}${k==='mt'?ventBanner():''}${canWrite()?`<div class="hint">${hint}</div>`:''}
     ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
@@ -333,7 +342,6 @@ function dashHTML(){
   const eq=items.filter(x=>x.kind==='equip'), rest=items.filter(x=>x.kind!=='equip'&&num(x.used)>0), need=items.filter(x=>short(x)>0), exp=items.filter(expSoon), ol=openLoans();
   const sum=f=>eq.reduce((a,x)=>a+(num(x[f])||0),0);
   const tile=(n,l,c)=>`<div class="card stat"><b class="${n&&c?c:''}">${n}</b>${l}</div>`;
-  const sec=(t,h)=>`<h3>${t}</h3>${h||'<p class="muted">Không có.</p>'}`;
   const needH=need.map(x=>`<div class="card row"><span>${esc(x.name)} <span class="muted">(${KIND[x.kind]})</span></span><span class="bad">thiếu ${short(x)} ${esc(x.unit||'')}</span></div>`).join('');
   const restH=rest.map(x=>`<div class="card row"><span>${esc(x.name)} <span class="muted">(${KIND[x.kind]})</span></span><span class="warn">đã dùng ${x.used} ${esc(x.unit||'')}</span></div>`).join('');
   const expH=exp.map(x=>`<div class="card row"><span>${esc(x.name)}</span><span class="${days(x.expiry)<0?'bad':'warn'}">HSD ${esc(x.expiry)}</span></div>`).join('');
@@ -342,9 +350,11 @@ function dashHTML(){
   const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Hỏng</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td></tr>`).join('')}</table></div>`:'';
   const loanH=ol.map(l=>`<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${pname(l)} · ${esc(l.date)}</div></div>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('');
   const logH=logs.slice(0,15).map(l=>`<div class="muted" style="padding:3px 0">${fmt(l.at)} · <b>${esc(l.itemName)}</b> — ${esc(l.text)} (${esc(l.by)})</div>`).join('');
-  return `<div class="stats">${tile(need.length,'Thiếu','bad')}${tile(rest.length,'Cần lĩnh bù','warn')}${tile(sum('broken'),'Máy hỏng / bảo trì','bad')}${tile(ol.length,'Đang cho / mượn')}</div>
-    <p class="muted">Cập nhật tự động theo thời gian thực.</p>
-    ${seedBtn()}${sec('Thiếu (cần tìm lại)',needH)}${sec('Cần lĩnh bù',restH)}${sec(MTL,ventBanner()+mtH)}${sec('Máy khác',ohH)}${sec('Đang cho / mượn',loanH)}${sec('Hoạt động gần đây',logH)}`;
+  const parts=[['Thiếu (cần tìm lại)',needH],['Cần lĩnh bù',restH],[MTL,mtL.length?ventBanner()+mtH:''],['Máy khác',ohH],['Đang cho / mượn',loanH],['Hoạt động gần đây',logH]]
+    .filter(p=>p[1]).map(([t,h])=>`<h3>${t}</h3>${h}`).join('');
+  return `<div class="stats">${tile(need.length,'Thiếu','bad')}${tile(rest.length,'Cần lĩnh bù','warn')}${tile(sum('broken'),'Máy hỏng','bad')}${tile(ol.length,'Đang cho / mượn')}</div>
+    <p class="hint">Cập nhật tự động theo thời gian thực.</p>
+    ${seedBtn()}${parts||'<p class="muted">Không có việc cần xử lý.</p>'}`;
 }
 
 /* ---- Thao tác ---- */
