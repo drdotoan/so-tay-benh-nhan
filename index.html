@@ -659,6 +659,49 @@ function pickFiles(pid){ // pid = null: nhập chung, tự nhận bệnh nhân
   inp.onchange=()=>{ if(inp.files.length) processFiles(pid,[...inp.files]); };
   inp.click();
 }
+/* ---- Đọc thông tin hành chính bằng Gemini (có suy luận), khóa API lưu riêng trong trình duyệt này ---- */
+const GEM_MODEL='gemini-2.5-flash';
+const gemKey=()=>{ try{ return localStorage.getItem('sotay_gemini_key')||''; }catch(e){ return ''; } };
+const GEM_PROMPT=`Bạn đọc một tài liệu y tế tiếng Việt (ảnh chụp màn hình phần mềm bệnh viện, phiếu, giấy tờ hoặc PDF) để điền hồ sơ BỆNH NHÂN. Trả về JSON đúng các khóa sau, giá trị là chuỗi, để "" nếu tài liệu không có hoặc không chắc:
+- name: họ tên BỆNH NHÂN (viết hoa chữ cái đầu mỗi từ, đúng dấu tiếng Việt). Không lấy tên người bảo lãnh, người nhà, bác sĩ, người đo.
+- yob: năm sinh của bệnh nhân (4 chữ số). Nếu chỉ có tuổi thì tính từ năm hiện tại ${new Date().getFullYear()}.
+- phone: số điện thoại của bệnh nhân (chỉ chữ số). Bỏ qua số của người bảo lãnh/người nhà và số bị che bằng x.
+- address: địa chỉ thường trú/liên lạc của bệnh nhân, ghép số nhà/thôn/xóm với phường/xã, tỉnh/thành, bỏ "Việt Nam". Không dùng địa chỉ tạm trú nếu để trống.
+- sex: "Nam" hoặc "Nữ".
+- code: mã bệnh nhân hoặc mã hồ sơ bệnh án nếu có.
+- dx: chẩn đoán nếu có.
+- admitDate: ngày vào viện/tiếp đón dạng YYYY-MM-DD nếu có.
+Chỉ dùng thông tin thực sự có trong tài liệu, không bịa. Phân biệt đúng nhãn và giá trị khi bố cục theo cột (nhãn nằm trên, giá trị nằm dưới).`;
+async function geminiInfo(blob){
+  const key=gemKey(); if(!key) return null;
+  const b64=await blobToB64(blob), mime=blob.type||'image/jpeg';
+  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEM_MODEL}:generateContent`,{method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':key},
+    body:JSON.stringify({contents:[{parts:[{text:GEM_PROMPT},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
+  if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(`Gemini ${r.status}${m?': '+m:''}`); }
+  const j=await r.json(), t=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts.map(x=>x.text||'').join('');
+  if(!t) throw new Error('Gemini không trả kết quả');
+  return JSON.parse(t.replace(/^```json|```$/g,'').trim());
+}
+async function geminiMerge(a, blob){
+  if(!gemKey()) return;
+  try{
+    const g=await geminiInfo(blob); if(!g) return;
+    const clean=v=>String(v==null?'':v).trim();
+    const I=a.info;
+    if(clean(g.name)) I.name=clean(g.name);
+    if(/^(19|20)\d{2}$/.test(clean(g.yob))) I.yob=clean(g.yob);
+    const ph=clean(g.phone).replace(/\D/g,''); if(ph.length>=10&&ph.length<=11) I.phone=ph;
+    if(clean(g.address)) I.address=clean(g.address).slice(0,150);
+    if(/^(nam|nữ)$/i.test(clean(g.sex))) I.sex=/^nam$/i.test(clean(g.sex))?'Nam':'Nữ';
+    if(clean(g.code)) I.code=clean(g.code);
+    if(clean(g.dx)) I.dx=clean(g.dx).slice(0,300);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(clean(g.admitDate))) I.admitDate=clean(g.admitDate);
+    I.count=['name','yob','sex','code','ward','dx','admitDate'].filter(k=>I[k]).length;
+    if(a.kind==='other' && I.name) a.kind='info';
+    a.gemini=true;
+  }catch(e){ a.geminiErr=e.message; }
+}
 let reviewQueue=[];
 function nextReview(){ const n=reviewQueue.shift(); if(n) startReview(n.a, n.extra); else pending=null; }
 async function processFiles(pid, files){
@@ -671,6 +714,7 @@ async function processFiles(pid, files){
       setProgress(pre+f.name);
       const r=await extractFromFile(f, m=>setProgress(pre+m));
       const a=analyze(r.text); if(r.qr && a.kind==='img') a.img.link=r.qr;
+      if(gemKey()){ setProgress(pre+'Gemini đang đọc và suy luận…'); await geminiMerge(a, r.blob); }
       items.push({a, extra:{files:[{name:r.name,type:r.type,blob:r.blob,text:r.text}], source:r.src, preview:r.type.startsWith('image/')?r.blob:null, ctxPid:pid, qrFound:!!r.qr}});
     }
     reviewQueue=items.slice(1);
@@ -975,6 +1019,7 @@ function renderReview(){
   openModal(`<h3>Xem lại trước khi lưu</h3>
     <div class="mut">Nguồn: ${esc(R.source)}</div>
     ${/nhận dạng/.test(R.source)?'<div class="alert">Đọc từ ảnh có thể sai số. Đối chiếu với tài liệu gốc trước khi lưu.</div>':''}
+    ${R.gemini?'<div class="alert ok">✓ Thông tin hành chính do Gemini đọc. Vẫn nên đối chiếu tài liệu gốc.</div>':R.geminiErr?`<div class="alert">Gemini lỗi (${esc(R.geminiErr)}), đã dùng OCR trên máy.</div>`:''}
     ${R.qrFound?'<div class="alert ok">✓ Đã đọc mã QR và điền vào “Đường dẫn xem ảnh”.</div>':''}
     ${prevUrl?`<img class="thumb" src="${prevUrl}" onclick="window.open(this.src)">`:''}
     <label>Bệnh nhân</label><select id="rp" onchange="rerender()"><option value="new" ${R.target==='new'?'selected':''}>➕ Tạo bệnh nhân mới</option>${opts}</select>
@@ -1211,12 +1256,24 @@ function openSettings(){
       <div id="syncmsg" class="mut"></div>
       <button class="pri" onclick="backup()">💾 Sao lưu (có mật khẩu, kèm tệp đính kèm)</button>
       <button onclick="restore()">📂 Khôi phục từ file sao lưu</button>
+      <div style="border:1px solid #dde;border-radius:10px;padding:10px">
+        <b>🤖 Gemini đọc ảnh/PDF</b>
+        <div class="mut" style="margin:4px 0 6px">Dán khóa API Gemini của bạn. Khóa chỉ lưu trong trình duyệt này, không đồng bộ và không nằm trong file sao lưu. Ảnh được gửi sang Google để đọc; nên dùng khóa gói trả phí vì ảnh có thông tin bệnh nhân. Để trống = chỉ dùng OCR trên máy.</div>
+        <input id="gemkey" type="password" autocomplete="off" placeholder="Khóa API Gemini" value="${esc(gemKey())}" style="width:100%">
+        <div style="display:flex;gap:8px;margin-top:6px"><button class="pri" onclick="saveGemKey()">Lưu khóa</button><button onclick="testGemKey()">Thử kết nối</button></div>
+        <div id="gemmsg" class="mut"></div>
+      </div>
       <button onclick="exportCSV()">📄 Xuất danh sách bệnh nhân (CSV)</button>
       <button onclick="loadDemo()">🧪 Thêm 3 bệnh nhân giả để dùng thử</button>
       <button class="danger" onclick="wipeAll()">🗑 Xóa toàn bộ dữ liệu trên máy này</button>
     </div>
     <div class="actions"><button onclick="closeModal()">Đóng</button></div>`);
 }
+function saveGemKey(){ const v=document.getElementById('gemkey').value.trim(); try{ if(v) localStorage.setItem('sotay_gemini_key',v); else localStorage.removeItem('sotay_gemini_key'); document.getElementById('gemmsg').textContent=v?'Đã lưu khóa.':'Đã xóa khóa, chỉ dùng OCR trên máy.'; }catch(e){ document.getElementById('gemmsg').textContent='Không lưu được: '+e.message; } }
+async function testGemKey(){ const m=document.getElementById('gemmsg'); saveGemKey(); if(!gemKey()){ m.textContent='Chưa có khóa.'; return; }
+  m.textContent='Đang thử…';
+  try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEM_MODEL}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey()},body:JSON.stringify({contents:[{parts:[{text:'Trả lời đúng một từ: OK'}]}]})});
+    m.textContent=r.ok?'Kết nối được.':'Lỗi '+r.status+': '+((await r.json().catch(()=>({}))).error||{}).message; }catch(e){ m.textContent='Lỗi: '+e.message; } }
 const blobToB64=b=>new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(String(r.result).split(',')[1]); r.onerror=rej; r.readAsDataURL(b); });
 function b64ToBlob(s,type){ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Blob([u],{type}); }
 /* --- Mã hóa file sao lưu: AES-GCM, khóa từ mật khẩu qua PBKDF2 --- */
