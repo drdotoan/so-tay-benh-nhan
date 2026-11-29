@@ -55,6 +55,7 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .item.g4[style*="--n:6"] .lb2{display:none}
   .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
   .item.g4[style*="--n:6"] .cc{font-size:14px}
+  .tnote{grid-column:1/-1;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:2px 6px;margin-top:2px;cursor:pointer}
   /* thuốc, vật tư: một hàng mỗi mục */
   .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
   .item.g4[style*="--n:4"]{grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;padding:5px 8px;margin-bottom:3px}
@@ -282,9 +283,24 @@ function rowHTML(x){
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
-  return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
+  const nt=x.tuaNote?`<div class="tnote" onclick="event.stopPropagation();editTuaNote('${x.id}')">📝 ${esc(x.tuaNote)}</div>`:(canWrite()?`<span style="cursor:pointer;opacity:.55;padding:0 4px" title="Ghi chú" onclick="event.stopPropagation();editTuaNote('${x.id}')">📝</span>`:'');
+  const name2=name.replace(/<\/div>$/,' '+(x.tuaNote?'':nt)+'</div>')+(x.tuaNote?nt:'');
+  return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name2}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
 }
 
+function editTuaNote(id){
+  const x=byId(id); if(!x||!canWrite()) return;
+  openDlg(`<h3 style="margin-top:0">Ghi chú — ${esc(x.name)}</h3><p class="muted">Ví dụ: cho khoa X vay 5 ống; khoa Dược chưa cấp được, hẹn ngày mai. Ghi chú đi cùng bản bàn giao rồi tự xóa khi sang tua mới.</p>
+    <textarea id="tn_t" rows="3" style="width:100%">${esc(x.tuaNote||'')}</textarea>
+    <div class="row" style="margin-top:12px"><div>${x.tuaNote?`<button class="ghost" style="color:#b00020" onclick="saveTuaNote('${id}',true)">Xóa ghi chú</button>`:''}</div><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveTuaNote('${id}')">Lưu</button></div></div>`);
+}
+async function saveTuaNote(id,clear){
+  const x=byId(id); if(!x) return;
+  const t=clear?'':document.getElementById('tn_t').value.trim();
+  await db.collection('items').doc(id).update({tuaNote:t,updatedBy:me.name,updatedAt:serverTs()});
+  await addLog(x,t?'Ghi chú: '+t:'Xóa ghi chú');
+  closeDlg();
+}
 function dashHTML(){
   const eq=items.filter(x=>x.kind==='equip'), rest=items.filter(x=>x.kind!=='equip'&&num(x.used)>0), need=items.filter(x=>short(x)>0), exp=items.filter(expSoon), ol=openLoans();
   const sum=f=>eq.reduce((a,x)=>a+(num(x[f])||0),0);
@@ -460,7 +476,7 @@ function handHTML(){
     for(const c of Object.keys(groups)){
       const cols=handCols(groups[c][0]);
       const rows=groups[c].map(it=>{ const v=handRowVals(it); const bi=cols.indexOf('Thiếu');
-        return `<tr><td>${esc(it.name)}</td>${v.map((x,i)=>`<td class="${i===bi&&x?'bad':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('');
+        return `<tr><td>${esc(it.name)}${it.note?`<div class="muted" style="color:#8a5a00">📝 ${esc(it.note)}</div>`:''}</td>${v.map((x,i)=>`<td class="${i===bi&&x?'bad':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('');
       tables+=`<h4 style="margin:10px 0 4px">${catLabel(c)}</h4><div style="overflow-x:auto"><table class="tb"><tr class="muted"><td>Tên</td>${cols.map(x=>`<td>${x}</td>`).join('')}</tr>${rows}</table></div>${c==='Máy thở'?`<div class="muted" style="margin-top:4px">Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện): <b>${ventStat(groups[c]).free}</b></div>`:''}`;
     }
     const chips=(h.cats||[]).map(c=>`<span class="tag">${CATS[c]||c}</span>`).join(' ');
@@ -485,7 +501,7 @@ async function saveHand(){
   const v=id=>document.getElementById(id).value.trim();
   const kind=document.getElementById('h_kind').value; const cats=[kind];
   if(!v('h_giao')&&!v('h_nhan')) return alert('Nhập người giao hoặc người nhận.');
-  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x)}));
+  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:x.tuaNote||''}));
   const tgBG=v('h_tg')||nowDT();
   /* Kết nối Drive ngay trong lúc bấm (lần đầu Google hỏi quyền); lỗi Drive không chặn việc ghi bàn giao */
   let driveErr=null;
@@ -494,8 +510,8 @@ async function saveHand(){
   await addLog({id:'',name:'Bàn giao',kind:'hand'},`${v('h_giao')||'—'} → ${v('h_nhan')||'—'} (${fmtDT(tgBG)}), ${snap.length} mục`);
   hdate=tgBG.slice(0,10); closeDlg();
   /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
-  for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null) continue;
-    try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
+  for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote) continue;
+    try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,tuaNote:'',updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
     setTimeout(async()=>{ try{ for(const [n,bytes] of handFiles(hdate)) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
@@ -521,8 +537,9 @@ function handBlocks(d,only,ck){
     const groups={}; for(const it of its) if(!only||only.includes(catOf(it))) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
     for(const c of Object.keys(groups)){
       B.push({t:'cat',text:catLabel(c).toUpperCase()});
-      B.push({t:'head',cells:['Tên','Đơn vị',...handCols(groups[c][0])]});
-      for(const it of groups[c]) B.push({t:'row',cells:[it.name,it.unit,...handRowVals(it)].map(v=>v==null?'':String(v))});
+      const hasN=groups[c].some(it=>it.note);
+      B.push({t:'head',cells:['Tên','Đơn vị',...handCols(groups[c][0]),...(hasN?['Ghi chú']:[])]});
+      for(const it of groups[c]) B.push({t:'row',cells:[it.name,it.unit,...handRowVals(it),...(hasN?[it.note||'']:[])].map(v=>v==null?'':String(v))});
       if(c==='Máy thở'){ const t=ventStat(groups[c]); B.push({t:'sum',text:'Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện)',value:String(t.free)}); }
     }
   });
@@ -555,7 +572,7 @@ function wtable(head,rows){
   const n=head.length, first=3200, rest=Math.floor((DOC_W-first)/(n-1));
   const w=[first,...Array(n-1).fill(rest)]; w[n-1]+=DOC_W-w.reduce((a,b)=>a+b,0);
   const bd=['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
-  const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
+  const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1&&head[i]!=='Ghi chú'?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
   const tr=(cells,hd)=>`<w:tr><w:trPr><w:cantSplit/>${hd?'<w:tblHeader/>':''}</w:trPr>${cells.map((c,i)=>cell(c,i,hd)).join('')}</w:tr>`;
   return `<w:tbl><w:tblPr><w:tblW w:w="${DOC_W}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${tr(head,true)}${rows.map(r=>tr([...r,...Array(n).fill('')].slice(0,n),false)).join('')}</w:tbl>`;
 }
