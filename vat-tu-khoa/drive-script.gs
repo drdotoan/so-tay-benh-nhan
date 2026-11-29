@@ -1,19 +1,18 @@
-// Google Apps Script: nhận file Word bàn giao và ảnh mượn/trả từ app và lưu vào Drive của chủ script.
-// Triển khai: Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
-var FOLDER = 'Bàn giao khoa';
+// Google Apps Script: nhận file Word bàn giao và ảnh từ app, lưu vào Drive của chủ script.
+// Triển khai: Deploy > Manage deployments > sửa > New version > Deploy (giữ nguyên địa chỉ /exec).
+// Không có mật khẩu: script chỉ nhận đúng định dạng tên file bên dưới.
 var DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
-    var it = DriveApp.getFoldersByName(FOLDER);
-    var folder = it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER);
-    var blob;
-    if (d.mime === DOCX && /^ban-giao-(thuoc|vat-tu|may)-\d{4}-\d{2}-\d{2}\.docx$/.test(d.name)) {
-      var old = folder.getFilesByName(d.name);
-      while (old.hasNext()) old.next().setTrashed(true);   // thay file cùng tên của ngày đó
-    } else if (d.mime === 'image/jpeg' && /^(muon|tra)-\d+-\d\.jpg$/.test(d.name)) {
-      var sub = folder.getFoldersByName('Ảnh mượn trả');
-      folder = sub.hasNext() ? sub.next() : folder.createFolder('Ảnh mượn trả');   // thư mục con của dữ liệu app
+    var root = DriveApp.getFoldersByName('Bàn giao khoa');
+    var folder = root.hasNext() ? root.next() : DriveApp.createFolder('Bàn giao khoa');
+    if (d.mime === DOCX && /^ban-giao-(thuoc|vat-tu|may)-\d{4}-\d{2}-\d{2}-\d{4}\.docx$/.test(d.name)) {
+      // mỗi lần bàn giao là một file riêng (tên có giờ), không ghi đè
+    } else if (d.mime === 'image/jpeg' && /^(muon|tra|tua)-\d+-\d+\.jpg$/.test(d.name)) {
+      var sub = d.name.indexOf('tua-') === 0 ? 'Ảnh ghi chú' : 'Ảnh mượn trả';
+      var s = folder.getFoldersByName(sub);
+      folder = s.hasNext() ? s.next() : folder.createFolder(sub);
     } else return ContentService.createTextOutput('bad name or type');
     folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.b64), d.mime, d.name));
     return ContentService.createTextOutput('ok');
