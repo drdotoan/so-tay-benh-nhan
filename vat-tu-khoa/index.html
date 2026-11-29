@@ -255,11 +255,9 @@ function listHTML(k){
   const chips=[chip('all','Tất cả'),...groups.map(g=>chip('g:'+g,g)),chip('warn','Cần chú ý'+(nWarn?` (${nWarn})`:''))].join(' ');
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const hint=k==='mt'?'Bấm tên máy để ghi mượn hoặc cho mượn. Không tính HFNC và bơm tiêm điện.':k==='equip'?'Nhập trực tiếp tổng và hỏng.':'Nhập trực tiếp Nhận và Dùng · Thiếu = Cơ số − Nhận − Dùng.';
   const search=(k==='drug'||k==='sup')?`<input class="srch" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%">`:'';
   const bar=k==='mt'?`<div class="bar"><span class="grow"></span>${canWrite()?addBtn(k):''}</div>`:`<div class="bar"><div class="chips">${chips}</div>${canWrite()?addBtn(k):''}</div>`;
-  return `${bar}${search}${k==='mt'?ventBanner():''}${canWrite()?`<div class="hint">${hint}</div>`:''}
-    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
+  return `${bar}${search}${k==='mt'?ventBanner():''}    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
 function tags(x){
