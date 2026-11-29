@@ -660,7 +660,8 @@ function pickFiles(pid){ // pid = null: nhập chung, tự nhận bệnh nhân
   inp.click();
 }
 /* ---- Đọc thông tin hành chính bằng Gemini (có suy luận), khóa API lưu riêng trong trình duyệt này ---- */
-const GEM_MODEL='gemini-3.8-flash';
+const GEM_MODELS=['gemini-3.5-flash','gemini-3.8-flash'];
+const GEM_MODEL=GEM_MODELS[0];
 const gemKey=()=>{ try{ return localStorage.getItem('sotay_gemini_key')||''; }catch(e){ return ''; } };
 const GEM_PROMPT=`Bạn đọc một tài liệu y tế tiếng Việt (ảnh chụp màn hình phần mềm bệnh viện, phiếu, giấy tờ hoặc PDF) để điền hồ sơ BỆNH NHÂN. Trả về JSON đúng các khóa sau, giá trị là chuỗi, để "" nếu tài liệu không có hoặc không chắc:
 - name: họ tên BỆNH NHÂN (viết hoa chữ cái đầu mỗi từ, đúng dấu tiếng Việt). Không lấy tên người bảo lãnh, người nhà, bác sĩ, người đo.
@@ -675,13 +676,22 @@ Chỉ dùng thông tin thực sự có trong tài liệu, không bịa. Phân bi
 async function geminiInfo(blob){
   const key=gemKey(); if(!key) return null;
   const b64=await blobToB64(blob), mime=blob.type||'image/jpeg';
-  const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEM_MODEL}:generateContent`,{method:'POST',
-    headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    body:JSON.stringify({contents:[{parts:[{text:GEM_PROMPT},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}})});
-  if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(`Gemini ${r.status}${m?': '+m:''}`); }
-  const j=await r.json(), t=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts.map(x=>x.text||'').join('');
-  if(!t) throw new Error('Gemini không trả kết quả');
-  return JSON.parse(t.replace(/^```json|```$/g,'').trim());
+  const body=JSON.stringify({contents:[{parts:[{text:GEM_PROMPT},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+  let lastErr=null;
+  /* Thử lần lượt từng mô hình; quá tải (503/429), lỗi hoặc treo thì chuyển sang mô hình kế tiếp */
+  for(const model of GEM_MODELS){
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),30000);
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:ctl.signal,
+        headers:{'Content-Type':'application/json','x-goog-api-key':key},body});
+      if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} lastErr=new Error(`Gemini ${r.status}${m?': '+m:''}`); continue; }
+      const j=await r.json(), t=j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts.map(x=>x.text||'').join('');
+      if(!t){ lastErr=new Error('Gemini không trả kết quả'); continue; }
+      return JSON.parse(t.replace(/^```json|```$/g,'').trim());
+    }catch(e){ lastErr=new Error(e.name==='AbortError'?'Gemini không phản hồi sau 30 giây':e.message); }
+    finally{ clearTimeout(tm); }
+  }
+  throw lastErr;
 }
 /* Ghép kết quả từ một máy đọc (g) vào hồ sơ đang xem lại */
 function applyInfo(a, g, src){
