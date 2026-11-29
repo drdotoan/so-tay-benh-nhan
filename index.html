@@ -1216,7 +1216,10 @@ async function syncAttachments(){
   }
 }
 async function pushNow(){
-  if(!syncOn()||syncBusy) return;
+  if(syncBusy||!syncPw) return;
+  /* Phiên Google hết hạn: đăng nhập ngầm lại, không cần bấm nút (mật khẩu mã hóa đã nhập trong phiên này) */
+  if(!syncOn()){ try{ await driveLogin(true); }catch(e){ setSync('Hết phiên Google. Bấm "Đồng bộ Google Drive" để đăng nhập lại.'); return; } }
+  if(!syncOn()) return;
   syncBusy=true;
   try{
     setSync('Đang đẩy lên Drive…');
@@ -1228,7 +1231,7 @@ async function pushNow(){
   }catch(e){ setSync('Lỗi đồng bộ: '+e.message); }
   finally{ syncBusy=false; }
 }
-function scheduleSync(){ kvSet('dirty',true); if(!syncOn()) return; clearTimeout(syncTimer); syncTimer=setTimeout(pushNow,1500); }
+function scheduleSync(){ kvSet('dirty',true); if(!syncPw) return; clearTimeout(syncTimer); syncTimer=setTimeout(pushNow,1500); }
 async function pullNow(){
   const meta=await driveFindFile();
   if(!meta) return false;
