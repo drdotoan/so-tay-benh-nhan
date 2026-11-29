@@ -34,6 +34,9 @@ input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;
 .hint{font-size:12px;color:#777;margin:2px 0 6px}
 .vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:14px;box-shadow:0 1px 2px #0001}
 .vstrip b{font-size:18px}
+.vstrip.inl{flex:1;min-width:0;margin:0;font-size:13px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.bar .btn.sm,.bar .ghost.sm{flex-shrink:0}
 .tb{width:100%;border-collapse:collapse}.tb td{padding:4px 6px;border-bottom:1px solid #eee;text-align:center}.tb td:first-child{text-align:left}
 #dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:5}
 #dlg>div{background:#fff;border-radius:10px;padding:14px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
@@ -149,8 +152,9 @@ const free=x=>(num(x.qty)||0)+loanSum(x.id,'in')-loanSum(x.id,'out')-(num(x.inUs
 const isVent=x=>x.kind==='equip'&&x.group==='Máy thở'&&!/HFNC|bơm tiêm điện/i.test(x.name||'');
 const ventStat=(src)=>{ const v=(src||items).filter(isVent); const f=y=>(src?(num(y.free)??0):free(y));
   return {free:v.reduce((a,x)=>a+f(x),0),total:v.reduce((a,x)=>a+(num(x.qty)||0),0),inUse:v.reduce((a,x)=>a+(num(x.inUse)||0),0),broken:v.reduce((a,x)=>a+(num(x.broken)||0),0)}; };
-const ventBanner=()=>{ const t=ventStat(), c=t.free>0?'#2e7d32':'#c62828';
-  return `<div class="vstrip" style="border-left-color:${c}"><b style="color:${c}">${t.free}</b> máy thở còn lại <span class="muted">· tổng ${t.total} · đang dùng ${t.inUse} · hỏng ${t.broken}</span></div>`; };
+const ventBanner=(inline)=>{ const t=ventStat(), c=t.free>0?'#2e7d32':'#c62828';
+  const det=inline?'':`<span class="muted">· ${t.total} tổng · ${t.inUse} dùng · ${t.broken} hỏng</span>`;
+  return `<div class="vstrip${inline?' inl':''}" style="border-left-color:${c}"><b style="color:${c}">${t.free}</b> máy thở còn lại ${det}</div>`; };
 const attention=x=>short(x)>0||expSoon(x)||(x.kind==='equip'&&(num(x.broken)||0)>0);
 const pname=l=>esc(lname(l));
 
@@ -238,7 +242,7 @@ function setF(k,f){ F[k]=f; render(); }
 
 function addBtn(k){
   const adm=role==='admin';
-  if(k==='mt') return `<button class="btn sm" onclick="loanDialog(null,'out')">+ Mượn / cho mượn</button>${adm?` <button class="ghost sm" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}`;
+  if(k==='mt') return `<button class="btn sm" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button>${adm?` <button class="ghost sm" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}`;
   return adm?`<button class="btn sm" onclick="openForm(null,'${k}')">+ Thêm</button>`:'';
 }
 function seedBtn(){ return (!items.length&&role==='admin')?'<p class="muted">Chưa có dữ liệu.</p><button class="btn" onclick="seedAll()">Nạp danh mục ban đầu</button>':''; }
@@ -256,8 +260,8 @@ function listHTML(k){
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)" style="width:100%">`:'';
-  const bar=k==='mt'?`<div class="bar"><span class="grow"></span>${canWrite()?addBtn(k):''}</div>`:`<div class="bar"><div class="chips">${chips}</div>${canWrite()?addBtn(k):''}</div>`;
-  return `${bar}${search}${k==='mt'?ventBanner():''}    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
+  const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar"><div class="chips">${chips}</div>${canWrite()?addBtn(k):''}</div>`;
+  return `${bar}${search}    ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
 function tags(x){
