@@ -613,7 +613,7 @@ function exportHand(){
 const GCID='771542294462-425rbdnal1qj9uloqohd8dlm8ohmq4ke.apps.googleusercontent.com';
 const DRIVE_FOLDER='Bàn giao khoa';
 /* Nếu điền DRIVE_HOOK (địa chỉ Google Apps Script của chủ khoa), mọi người bấm bàn giao đều lưu file vào Drive của chủ khoa, không cần tự đăng nhập Drive. */
-const DRIVE_HOOK='', DRIVE_KEY='';
+const DRIVE_HOOK='https://script.google.com/macros/s/AKfycbyHhYtoPwspoOjfVQYgPvmBoWFHeu8YvXYFQzRCSPK5iAMDkciN6NFDgKEttJdx4DyMJg/exec', DRIVE_KEY='';
 let gTok=null, gFolder=null;
 function driveConnect(){
   return new Promise((res,rej)=>{

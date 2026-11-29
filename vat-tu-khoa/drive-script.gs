@@ -1,12 +1,10 @@
 // Google Apps Script: nhận file Word bàn giao và ảnh mượn/trả từ app và lưu vào Drive của chủ script.
 // Triển khai: Deploy > New deployment > Web app > Execute as: Me > Who has access: Anyone.
-var KEY = 'DAT_MAT_KHAU_O_DAY';           // phải trùng DRIVE_KEY trong app
 var FOLDER = 'Bàn giao khoa';
 var DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 function doPost(e) {
   try {
     var d = JSON.parse(e.postData.contents);
-    if (d.key !== KEY) return ContentService.createTextOutput('forbidden');
     var it = DriveApp.getFoldersByName(FOLDER);
     var folder = it.hasNext() ? it.next() : DriveApp.createFolder(FOLDER);
     var blob;
