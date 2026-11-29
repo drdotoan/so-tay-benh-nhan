@@ -146,10 +146,15 @@ const pname=l=>esc(lname(l));
 
 /* ---- Đăng nhập ---- */
 function gate(html){ const g=document.getElementById('gate'); g.innerHTML=html; g.style.display='block'; document.getElementById('app').style.display='none'; }
+const IN_APP=/FBAN|FBAV|Zalo|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent);
+function openInBrowser(){
+  const u=location.href.replace(/^https?:\/\//,'');
+  if(/Android/i.test(navigator.userAgent)) location.href='intent://'+u+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(location.href)+';end';
+  else try{ navigator.clipboard.writeText(location.href); alert('Đã sao chép liên kết. Mở Safari, dán vào thanh địa chỉ rồi đăng nhập.'); }catch(e){ prompt('Sao chép liên kết này, mở Safari và dán vào:',location.href); }
+}
+if(IN_APP&&/Android/i.test(navigator.userAgent)) setTimeout(openInBrowser,300);   // Android: tự chuyển sang Chrome
 function login(){
-  if(/FBAN|FBAV|Zalo|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent)){
-    return alert('Google không cho đăng nhập trong trình duyệt của ứng dụng (Zalo, Facebook, Messenger…).\nBấm dấu ⋯ hoặc biểu tượng chia sẻ, chọn "Mở bằng Chrome" hoặc "Mở bằng Safari", rồi đăng nhập lại.');
-  }
+  if(IN_APP){ return gate('<h3 style="margin-top:0">Hãy mở bằng trình duyệt</h3><p>Google không cho đăng nhập trong trình duyệt của Zalo, Facebook, Messenger…</p><button class="btn" onclick="openInBrowser()">Mở bằng trình duyệt</button><p class="muted">iPhone: bấm nút trên để sao chép liên kết, rồi dán vào Safari. Hoặc bấm ⋯ ở góc rồi chọn "Mở bằng Safari".</p>'); }
   const p=new firebase.auth.GoogleAuthProvider();
   p.setCustomParameters({prompt:'select_account'});
   // Popup chạy ổn trên cả điện thoại; chuyển hướng (redirect) hay mất phiên khi trang và Firebase khác tên miền
@@ -161,15 +166,19 @@ function login(){
 }
 auth.getRedirectResult().catch(e=>alert(e.message));
 auth.onAuthStateChanged(async u=>{
-  if(!u){ gate('<p>Vui lòng đăng nhập bằng tài khoản Google.</p><button class="btn" onclick="login()">Đăng nhập bằng Google</button>'); return; }
+  if(!u){ if(IN_APP) return login(); gate('<p>Vui lòng đăng nhập bằng tài khoản Google.</p><button class="btn" onclick="login()">Đăng nhập bằng Google</button>'); return; }
   me={uid:u.uid,email:u.email,name:u.displayName||u.email};
   try{
     const ref=db.collection('users').doc(u.uid), snap=await ref.get();
     if(!snap.exists){ await ref.set({email:me.email,name:me.name,role:'pending'}); role='pending'; } else role=snap.data().role;
   }catch(e){ gate('Lỗi đọc quyền: '+esc(e.message)+'<br><span class="muted">Kiểm tra lại Firestore Rules.</span>'); return; }
   if(['staff','leader','admin'].includes(role)) startApp();
-  else gate(`<p>Tài khoản <b>${esc(me.email)}</b> đang chờ quản trị viên cấp quyền.</p><p class="muted">Sau khi được cấp quyền, tải lại trang.</p><button class="ghost" onclick="auth.signOut()">Đăng xuất</button>`);
+  else{
+    gate(`<h3 style="margin-top:0">Đang chờ xét duyệt</h3><p>Tài khoản <b>${esc(me.email)}</b> đã đăng ký. Quản trị viên sẽ duyệt, bạn không cần gửi email hay làm gì thêm.</p><p class="muted">Khi được duyệt, trang tự mở. Bạn có thể đóng trang và quay lại sau.</p><button class="ghost" onclick="auth.signOut()">Đăng xuất</button>`);
+    if(!DEMO&&!watchRole){ watchRole=db.collection('users').doc(u.uid).onSnapshot(d=>{ const r=d.exists&&d.data().role; if(['staff','leader','admin'].includes(r)&&!['staff','leader','admin'].includes(role)){ role=r; startApp(); } },()=>{}); }
+  }
 });
+let watchRole=null;
 function startApp(){
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';
