@@ -147,9 +147,17 @@ const pname=l=>esc(lname(l));
 /* ---- Đăng nhập ---- */
 function gate(html){ const g=document.getElementById('gate'); g.innerHTML=html; g.style.display='block'; document.getElementById('app').style.display='none'; }
 function login(){
+  if(/FBAN|FBAV|Zalo|Messenger|Instagram|Line\/|; wv\)/i.test(navigator.userAgent)){
+    return alert('Google không cho đăng nhập trong trình duyệt của ứng dụng (Zalo, Facebook, Messenger…).\nBấm dấu ⋯ hoặc biểu tượng chia sẻ, chọn "Mở bằng Chrome" hoặc "Mở bằng Safari", rồi đăng nhập lại.');
+  }
   const p=new firebase.auth.GoogleAuthProvider();
-  if(/Mobi|Android|iPhone/i.test(navigator.userAgent)) auth.signInWithRedirect(p);
-  else auth.signInWithPopup(p).catch(e=>alert(e.message));
+  p.setCustomParameters({prompt:'select_account'});
+  // Popup chạy ổn trên cả điện thoại; chuyển hướng (redirect) hay mất phiên khi trang và Firebase khác tên miền
+  auth.signInWithPopup(p).catch(e=>{
+    if(e.code==='auth/popup-blocked'||e.code==='auth/operation-not-supported-in-this-environment') return auth.signInWithRedirect(p);
+    if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request') return;
+    alert('Không đăng nhập được: '+e.message);
+  });
 }
 auth.getRedirectResult().catch(e=>alert(e.message));
 auth.onAuthStateChanged(async u=>{
