@@ -660,7 +660,7 @@ function pickFiles(pid){ // pid = null: nhập chung, tự nhận bệnh nhân
   inp.click();
 }
 /* ---- Đọc thông tin hành chính bằng Gemini (có suy luận), khóa API lưu riêng trong trình duyệt này ---- */
-const GEM_MODEL='gemini-2.5-flash';
+const GEM_MODEL='gemini-3.8-flash';
 const gemKey=()=>{ try{ return localStorage.getItem('sotay_gemini_key')||''; }catch(e){ return ''; } };
 const GEM_PROMPT=`Bạn đọc một tài liệu y tế tiếng Việt (ảnh chụp màn hình phần mềm bệnh viện, phiếu, giấy tờ hoặc PDF) để điền hồ sơ BỆNH NHÂN. Trả về JSON đúng các khóa sau, giá trị là chuỗi, để "" nếu tài liệu không có hoặc không chắc:
 - name: họ tên BỆNH NHÂN (viết hoa chữ cái đầu mỗi từ, đúng dấu tiếng Việt). Không lấy tên người bảo lãnh, người nhà, bác sĩ, người đo.
