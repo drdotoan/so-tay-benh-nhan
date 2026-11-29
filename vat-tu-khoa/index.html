@@ -49,6 +49,13 @@ h3{margin:14px 0 6px;font-size:16px}
 .item .nm b{font-size:15px}
 input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:border-box}
 .cc{font-size:16px}
+/* máy tính: menu thành cột dọc bên trái */
+@media(min-width:900px){
+  #app[style*="block"]{display:flex!important;align-items:flex-start}
+  nav{flex-direction:column;gap:6px;width:190px;flex:none;align-self:stretch;position:sticky;top:0;height:100vh;box-sizing:border-box;border-bottom:none;border-right:1px solid #ddd;padding:12px}
+  nav button{flex:none;text-align:left;padding:10px 12px}
+  main{flex:1;min-width:0;max-width:860px;margin:0;padding:12px 18px}
+}
 @media(max-width:560px){
   main{padding:8px 6px}
   .g4{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}
