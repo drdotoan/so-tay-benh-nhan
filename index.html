@@ -845,7 +845,7 @@ function extractInfo(text){
   if(y) info.yob=y[0];
   else { const a=grab(lines,/\btuoi\b/).match(/^\d{1,3}/); if(a && +a[0]<120) info.yob=String(cy-(+a[0])); }
   if(!info.yob){
-    for(let i=0;i<lines.length-1;i++){ const Ls=strip(lines[i]); if(!/ngay\s*thang\s*nam\s*sinh|ngay\s*sinh/.test(Ls)||/bao\s*lanh|nguoi\s*than/.test(Ls)) continue;
+    for(let i=0;i<lines.length-1;i++){ const Ls=strip(lines[i]); if(!/ngay\s*thang\s*nam\s*sinh|ngay\s*sinh/.test(Ls)||/^\s*ngay\s*thang\s*nam\s*sinh\s*nguoi/.test(Ls)) continue;
       const nx=lines.slice(i+1,i+4).find(l=>l.trim())||'', m=nx.match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*((?:19|20)\d{2})/); if(m && +m[3]<=cy){ info.yob=m[3]; break; } }
   }
   const g=strip(grab(lines,/\bgioi(?:\s*tinh)?/));
@@ -866,6 +866,10 @@ function extractInfo(text){
   const ph=N.match(/(?:dien\s*thoai|\bdt\b|\bsdt\b)[^\d+\n]{0,5}((?:\+?84|0)\d[\d .]{7,13})/);
   if(ph){ const d=ph[1].replace(/\D/g,''); if(d.length>=10&&d.length<=12) info.phone=d; }
   if(!info.phone){ const m=N.match(/so\s*dien\s*thoai[^\n]{0,40}?(?<!\d)(0\d{9})(?!\d)/); if(m) info.phone=m[1]; }
+  if(!info.phone){ /* biểu mẫu cột: số nằm ở dòng dưới nhãn "Số điện thoại" */
+    for(let i=0;i<lines.length-1;i++){ const Ls=strip(lines[i]); if(!/so\s*dien\s*thoai|\bdien\s*thoai\b/.test(Ls)||/^\s*sdt\s*nguoi/.test(Ls)) continue;
+      const nx=lines.slice(i+1,i+4).find(l=>/(?<!\d)0\d{9}(?!\d)/.test(l)); const m=nx&&nx.match(/(?<!\d)(0\d{9})(?!\d)/); if(m){ info.phone=m[1]; break; } }
+  }
   if(info.ward || /vao\s*vien|nhap\s*vien|noi\s*tru/.test(N)) info.setting='NT';
   else if(/phong\s*kham|ngoai\s*tru/.test(N)) info.setting='PK';
   info.count=['name','yob','sex','code','ward','dx','admitDate'].filter(k=>info[k]).length;
