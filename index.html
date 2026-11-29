@@ -683,24 +683,47 @@ async function geminiInfo(blob){
   if(!t) throw new Error('Gemini không trả kết quả');
   return JSON.parse(t.replace(/^```json|```$/g,'').trim());
 }
+const CLA_MODEL='claude-sonnet-5-5';
+const claKey=()=>{ try{ return localStorage.getItem('sotay_claude_key')||''; }catch(e){ return ''; } };
+async function claudeInfo(blob){
+  const key=claKey(); if(!key) throw new Error('Chưa có khóa Claude trong Cài đặt');
+  const b64=await blobToB64(blob), mime=blob.type||'image/jpeg';
+  const isPdf=mime==='application/pdf';
+  const doc=isPdf?{type:'document',source:{type:'base64',media_type:'application/pdf',data:b64}}:{type:'image',source:{type:'base64',media_type:mime,data:b64}};
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
+    headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:CLA_MODEL,max_tokens:800,temperature:0,messages:[{role:'user',content:[doc,{type:'text',text:GEM_PROMPT+'\nChỉ trả về JSON, không kèm giải thích.'}]}]})});
+  if(!r.ok){ let m=''; try{ m=(await r.json()).error.message; }catch(e){} throw new Error(`Claude ${r.status}${m?': '+m:''}`); }
+  const j=await r.json(), t=(j.content||[]).map(x=>x.text||'').join('');
+  const m=t.match(/\{[\s\S]*\}/); if(!m) throw new Error('Claude không trả JSON');
+  return JSON.parse(m[0]);
+}
+/* Ghép kết quả từ một máy đọc (g) vào hồ sơ đang xem lại */
+function applyInfo(a, g, src){
+  const clean=v=>String(v==null?'':v).trim(), I=a.info;
+  if(clean(g.name)) I.name=clean(g.name);
+  if(/^(19|20)\d{2}$/.test(clean(g.yob))) I.yob=clean(g.yob);
+  const ph=clean(g.phone).replace(/\D/g,''); if(ph.length>=10&&ph.length<=11) I.phone=ph;
+  if(clean(g.address)) I.address=clean(g.address).slice(0,150);
+  if(/^(nam|nữ)$/i.test(clean(g.sex))) I.sex=/^nam$/i.test(clean(g.sex))?'Nam':'Nữ';
+  if(clean(g.code)) I.code=clean(g.code);
+  if(clean(g.dx)) I.dx=clean(g.dx).slice(0,300);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(clean(g.admitDate))) I.admitDate=clean(g.admitDate);
+  I.count=['name','yob','sex','code','ward','dx','admitDate'].filter(k=>I[k]).length;
+  if(a.kind==='other' && I.name) a.kind='info';
+  a.reader=src; a.gemini=src==='Gemini'; a.geminiErr='';
+}
+async function claudeReview(){
+  const R=pending; if(!R) return; const f=R.files&&R.files[0]; const err=document.getElementById('rerr');
+  if(!f||!f.blob){ if(err) err.textContent='Không có tệp gốc để đọc lại.'; return; }
+  if(err){ err.style.color='#555'; err.textContent='Claude đang đọc…'; }
+  try{ const g=await claudeInfo(f.blob); applyInfo(R, g, 'Claude'); startReview(R, {files:R.files, source:R.source, preview:R.preview, ctxPid:R.ctxPid, qrFound:R.qrFound}); }
+  catch(e){ const e2=document.getElementById('rerr'); if(e2){ e2.style.color=''; e2.textContent=e.message; } }
+}
 async function geminiMerge(a, blob){
   if(!gemKey()) return;
-  try{
-    const g=await geminiInfo(blob); if(!g) return;
-    const clean=v=>String(v==null?'':v).trim();
-    const I=a.info;
-    if(clean(g.name)) I.name=clean(g.name);
-    if(/^(19|20)\d{2}$/.test(clean(g.yob))) I.yob=clean(g.yob);
-    const ph=clean(g.phone).replace(/\D/g,''); if(ph.length>=10&&ph.length<=11) I.phone=ph;
-    if(clean(g.address)) I.address=clean(g.address).slice(0,150);
-    if(/^(nam|nữ)$/i.test(clean(g.sex))) I.sex=/^nam$/i.test(clean(g.sex))?'Nam':'Nữ';
-    if(clean(g.code)) I.code=clean(g.code);
-    if(clean(g.dx)) I.dx=clean(g.dx).slice(0,300);
-    if(/^\d{4}-\d{2}-\d{2}$/.test(clean(g.admitDate))) I.admitDate=clean(g.admitDate);
-    I.count=['name','yob','sex','code','ward','dx','admitDate'].filter(k=>I[k]).length;
-    if(a.kind==='other' && I.name) a.kind='info';
-    a.gemini=true;
-  }catch(e){ a.geminiErr=e.message; }
+  try{ const g=await geminiInfo(blob); if(g) applyInfo(a, g, 'Gemini'); }
+  catch(e){ a.geminiErr=e.message; }
 }
 let reviewQueue=[];
 function nextReview(){ const n=reviewQueue.shift(); if(n) startReview(n.a, n.extra); else pending=null; }
@@ -1019,7 +1042,8 @@ function renderReview(){
   openModal(`<h3>Xem lại trước khi lưu</h3>
     <div class="mut">Nguồn: ${esc(R.source)}</div>
     ${/nhận dạng/.test(R.source)?'<div class="alert">Đọc từ ảnh có thể sai số. Đối chiếu với tài liệu gốc trước khi lưu.</div>':''}
-    ${R.gemini?'<div class="alert ok">✓ Thông tin hành chính do Gemini đọc. Vẫn nên đối chiếu tài liệu gốc.</div>':R.geminiErr?`<div class="alert">Gemini lỗi (${esc(R.geminiErr)}), đã dùng OCR trên máy.</div>`:''}
+    ${R.reader?`<div class="alert ok">✓ Thông tin hành chính do ${esc(R.reader)} đọc. Vẫn nên đối chiếu tài liệu gốc.</div>`:R.geminiErr?`<div class="alert">Gemini lỗi (${esc(R.geminiErr)}), đã dùng OCR trên máy.</div>`:''}
+    ${claKey()?`<div style="margin:6px 0"><button onclick="claudeReview()">🧠 Đọc kỹ hơn bằng Claude</button> <span class="mut">(tốn phí hơn, dùng khi Gemini đọc sai)</span></div>`:''}
     ${R.qrFound?'<div class="alert ok">✓ Đã đọc mã QR và điền vào “Đường dẫn xem ảnh”.</div>':''}
     ${prevUrl?`<img class="thumb" src="${prevUrl}" onclick="window.open(this.src)">`:''}
     <label>Bệnh nhân</label><select id="rp" onchange="rerender()"><option value="new" ${R.target==='new'?'selected':''}>➕ Tạo bệnh nhân mới</option>${opts}</select>
@@ -1263,12 +1287,20 @@ function openSettings(){
         <div style="display:flex;gap:8px;margin-top:6px"><button class="pri" onclick="saveGemKey()">Lưu khóa</button><button onclick="testGemKey()">Thử kết nối</button></div>
         <div id="gemmsg" class="mut"></div>
       </div>
+      <div style="border:1px solid #dde;border-radius:10px;padding:10px">
+        <b>🧠 Claude đọc kỹ (thủ công)</b>
+        <div class="mut" style="margin:4px 0 6px">Dán khóa API Anthropic (console.anthropic.com), khác với gói chat. Chỉ dùng khi bấm nút "Đọc kỹ hơn bằng Claude" ở màn hình xem lại. Lưu trong trình duyệt này, không đồng bộ.</div>
+        <input id="clakey" type="password" autocomplete="off" placeholder="Khóa API Anthropic" value="${esc(claKey())}" style="width:100%">
+        <div style="display:flex;gap:8px;margin-top:6px"><button class="pri" onclick="saveClaKey()">Lưu khóa</button></div>
+        <div id="clamsg" class="mut"></div>
+      </div>
       <button onclick="exportCSV()">📄 Xuất danh sách bệnh nhân (CSV)</button>
       <button onclick="loadDemo()">🧪 Thêm 3 bệnh nhân giả để dùng thử</button>
       <button class="danger" onclick="wipeAll()">🗑 Xóa toàn bộ dữ liệu trên máy này</button>
     </div>
     <div class="actions"><button onclick="closeModal()">Đóng</button></div>`);
 }
+function saveClaKey(){ const v=document.getElementById('clakey').value.trim(); try{ if(v) localStorage.setItem('sotay_claude_key',v); else localStorage.removeItem('sotay_claude_key'); document.getElementById('clamsg').textContent=v?'Đã lưu khóa Claude.':'Đã xóa khóa Claude.'; }catch(e){ document.getElementById('clamsg').textContent='Không lưu được: '+e.message; } }
 function saveGemKey(){ const v=document.getElementById('gemkey').value.trim(); try{ if(v) localStorage.setItem('sotay_gemini_key',v); else localStorage.removeItem('sotay_gemini_key'); document.getElementById('gemmsg').textContent=v?'Đã lưu khóa.':'Đã xóa khóa, chỉ dùng OCR trên máy.'; }catch(e){ document.getElementById('gemmsg').textContent='Không lưu được: '+e.message; } }
 async function testGemKey(){ const m=document.getElementById('gemmsg'); saveGemKey(); if(!gemKey()){ m.textContent='Chưa có khóa.'; return; }
   m.textContent='Đang thử…';
