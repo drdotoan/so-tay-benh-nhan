@@ -558,30 +558,57 @@ function handHTML(){
   }).join('');
   return cards||`<p class="muted">Chưa có bàn giao.</p>`;
 }
-function openHand(){
+let pendingHand=null;
+function openHand(pre){
+  pre=pre||{};
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
-    <div><label>Người giao</label><input id="h_giao" value="${esc(me&&me.name||'')}"></div>
-    <div><label>Người nhận</label><input id="h_nhan"></div>
+    <div><label>Người giao</label><input id="h_giao" value="${esc(pre.giao!=null?pre.giao:(me&&me.name||''))}"></div>
+    <div><label>Người nhận</label><input id="h_nhan" value="${esc(pre.nhan||'')}"></div>
     <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
-    <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${nowDT()}"></div>
-    <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note"></div></div>
-    <p class="muted">Lưu các mục thuộc loại đã chọn như hiện tại (không sửa được sau đó), gửi file Word lên Drive. Với <b>Thuốc</b> hoặc <b>Vật tư</b>, sau khi lưu <b>Nhận</b> quay về <b>Cơ số</b>, <b>Dùng</b> về trống. Với <b>Máy</b>, số liệu máy giữ nguyên, mượn/cho mượn đang mở cũng giữ nguyên.</p>
-    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveHand()">Bàn giao và sang tua mới</button></div></div>`);
+    <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
+    <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
+    <p class="muted">Bước tiếp theo là xem lại file bàn giao. Chỉ sau khi bạn bấm đồng ý, các mục mới được lưu, Nhận/Dùng mới được đặt lại và file Word mới được gửi lên Drive.</p>
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
+  document.getElementById('h_kind').value=pre.kind||'drug';
 }
-async function saveHand(){
+/* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
+function previewHand(){
   const v=id=>document.getElementById(id).value.trim();
-  const kind=document.getElementById('h_kind').value; const cats=[kind];
-  if(!v('h_giao')&&!v('h_nhan')) return alert('Nhập người giao hoặc người nhận.');
+  const f={giao:v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
+  if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
+  const kind=f.kind, cats=[kind];
   const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
-  const tgBG=v('h_tg')||nowDT();
+  const tgBG=f.tg||nowDT();
+  const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:me.name,items:snap};
+  pendingHand={rec,form:f};
+  const line=x=>x.kind==='equip'
+    ?`tổng ${x.qty??'—'}, hỏng ${x.broken??0}, đang dùng ${x.inUse??0}`
+    :`cơ số ${x.std??'—'}, nhận ${x.qty??'—'}, dùng ${x.used??'—'}`;
+  openDlg(`<h3 style="margin-top:0">Xem lại bàn giao</h3>
+    <p><b>${esc(f.giao||'—')}</b> → <b>${esc(f.nhan||'—')}</b><br><span class="muted">${esc(fmtDT(tgBG))} · ${snap.length} mục</span>${f.note?`<br>Ghi chú: ${esc(f.note)}`:''}</p>
+    <div style="max-height:50vh;overflow:auto">${snap.length?snap.map(x=>`<div style="padding:5px 0;border-bottom:1px solid #eee"><b>${esc(x.name)}</b> <span class="muted">${line(x)}${x.note?' · '+esc(x.note):''}</span></div>`).join(''):'<p class="muted">Không có mục nào thuộc loại này.</p>'}</div>
+    <p class="muted">Đây là bản xem trước, chưa lưu gì. Nếu đồng ý, hệ thống mới ghi bàn giao, đặt lại Nhận/Dùng và gửi file Word lên Drive.</p>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải file Word để xem</button><span style="flex:1"></span>
+    <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Đồng ý, lưu và đẩy lên Drive</button></div>`);
+}
+function exportPreviewHand(){
+  if(!pendingHand) return;
+  const fs=handFilesOf([pendingHand.rec]);
+  if(!fs.length) return alert('Không có mục nào để xuất file.');
+  fs.forEach(([n,bytes],i)=>setTimeout(()=>{ const blob=new Blob([bytes],{type:DOCX_MIME});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=n; document.body.appendChild(a); a.click(); a.remove(); },i*400));
+}
+/* Bước 2: người dùng đã đồng ý, mới ghi và đẩy lên Drive */
+async function confirmHand(){
+  if(!pendingHand) return;
+  const rec=pendingHand.rec, kind=rec.cats[0]; pendingHand=null;
   /* Kết nối Drive ngay trong lúc bấm (lần đầu Google hỏi quyền); lỗi Drive không chặn việc ghi bàn giao */
   let driveErr=null;
   if(!DEMO&&!DRIVE_HOOK&&!gTok){ try{ await driveConnect(); }catch(e){ driveErr=e; } }
-  const rec={cats,giao:v('h_giao'),nhan:v('h_nhan'),tgBG,note:v('h_note'),by:me.name,items:snap};
-  await db.collection('handovers').add({date:tgBG.slice(0,10),...rec,at:serverTs()});
-  await addLog({id:'',name:'Bàn giao',kind:'hand'},`${v('h_giao')||'—'} → ${v('h_nhan')||'—'} (${fmtDT(tgBG)}), ${snap.length} mục`);
-  hdate=tgBG.slice(0,10); closeDlg();
+  await db.collection('handovers').add({date:rec.tgBG.slice(0,10),...rec,at:serverTs()});
+  await addLog({id:'',name:'Bàn giao',kind:'hand'},`${rec.giao||'—'} → ${rec.nhan||'—'} (${fmtDT(rec.tgBG)}), ${rec.items.length} mục`);
+  hdate=rec.tgBG.slice(0,10); closeDlg();
   /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
   for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
