@@ -582,15 +582,33 @@ function previewHand(){
   const tgBG=f.tg||nowDT();
   const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:me.name,items:snap};
   pendingHand={rec,form:f};
-  const line=x=>x.kind==='equip'
-    ?`tổng ${x.qty??'—'}, hỏng ${x.broken??0}, đang dùng ${x.inUse??0}`
-    :`cơ số ${x.std??'—'}, nhận ${x.qty??'—'}, dùng ${x.used??'—'}`;
-  openDlg(`<h3 style="margin-top:0">Xem lại bàn giao</h3>
-    <p><b>${esc(f.giao||'—')}</b> → <b>${esc(f.nhan||'—')}</b><br><span class="muted">${esc(fmtDT(tgBG))} · ${snap.length} mục</span>${f.note?`<br>Ghi chú: ${esc(f.note)}`:''}</p>
-    <div style="max-height:50vh;overflow:auto">${snap.length?snap.map(x=>`<div style="padding:5px 0;border-bottom:1px solid #eee"><b>${esc(x.name)}</b> <span class="muted">${line(x)}${x.note?' · '+esc(x.note):''}</span></div>`).join(''):'<p class="muted">Không có mục nào thuộc loại này.</p>'}</div>
-    <p class="muted">Đây là bản xem trước, chưa lưu gì. Nếu đồng ý, hệ thống mới ghi bàn giao, đặt lại Nhận/Dùng và gửi file Word lên Drive.</p>
-    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải file Word để xem</button><span style="flex:1"></span>
+  openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
+    <div style="max-height:55vh;overflow:auto;background:#f4f6f8;padding:8px;border-radius:8px">${docPreviewHTML(rec)}</div>
+    <p class="muted">Đây là bản xem trước, chưa lưu gì. Nội dung khớp với file Word sẽ gửi lên Drive. Nếu đồng ý, hệ thống mới ghi bàn giao, đặt lại Nhận/Dùng và gửi file.</p>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải file Word</button><span style="flex:1"></span>
     <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Đồng ý, lưu và đẩy lên Drive</button></div>`);
+}
+/* Hiển thị đúng nội dung file Word (cùng dữ liệu với handBlocks) */
+function docPreviewHTML(rec){
+  const parts=HPARTS.filter(([,,,ck])=>rec.cats.includes(ck));
+  let h='', open=false;
+  const closeT=()=>{ if(open){ h+='</table></div>'; open=false; } };
+  for(const [key,label,cs,ck] of parts){
+    const B=handBlocks([rec],cs,ck);
+    h+=`<div style="background:#fff;border-radius:6px;padding:12px;margin-bottom:10px">
+      <div style="font-weight:700;font-size:15px;margin-bottom:6px">Bàn giao: ${esc(label)} · ${esc(tgOf(rec).slice(0,10))} ${esc(tgOf(rec).slice(11,16))}</div>`;
+    if(!B){ h+='<p class="muted">Không có mục nào thuộc loại này.</p></div>'; continue; }
+    for(const b of B){
+      if(b.t==='info'){ closeT(); h+=`<div style="font-size:13px;margin:4px 0">Người giao: <b>${esc(b.giao||'—')}</b> · Người nhận: <b>${esc(b.nhan||'—')}</b>${b.note?`<br>Ghi chú: ${esc(b.note)}`:''}</div>`; }
+      else if(b.t==='cat'){ closeT(); h+=`<div style="font-weight:700;margin-top:10px;color:#1f5f8b">${esc(b.text)}</div>`; }
+      else if(b.t==='head'){ closeT(); open=true; h+=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr>${b.cells.map(c=>`<th style="text-align:left;border-bottom:2px solid #999;padding:3px 4px">${esc(c)}</th>`).join('')}</tr>`; }
+      else if(b.t==='row'){ h+=`<tr>${b.cells.map(c=>`<td style="border-bottom:1px solid #eee;padding:3px 4px">${esc(c)}</td>`).join('')}</tr>`; }
+      else if(b.t==='sum'){ closeT(); h+=`<div style="font-size:13px;margin-top:4px">${esc(b.text)}: <b>${esc(b.value)}</b></div>`; }
+    }
+    closeT();
+    h+='</div>';
+  }
+  return h;
 }
 function exportPreviewHand(){
   if(!pendingHand) return;
