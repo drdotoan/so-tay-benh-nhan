@@ -584,8 +584,8 @@ function previewHand(){
   pendingHand={rec,form:f};
   openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
     <div style="max-height:55vh;overflow:auto;background:#f4f6f8;padding:8px;border-radius:8px">${docPreviewHTML(rec)}</div>
-    <p class="muted">Đây là bản xem trước, chưa lưu gì. Nội dung khớp với file Word sẽ gửi lên Drive. Nếu đồng ý, hệ thống mới ghi bàn giao, đặt lại Nhận/Dùng và gửi file.</p>
-    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải file Word</button><span style="flex:1"></span>
+    <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Chỉ khi bấm "Đồng ý, lưu và đẩy lên Drive" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
     <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Đồng ý, lưu và đẩy lên Drive</button></div>`);
 }
 /* Hiển thị đúng nội dung file Word (cùng dữ liệu với handBlocks) */
