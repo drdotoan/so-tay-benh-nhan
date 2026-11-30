@@ -193,11 +193,17 @@ auth.onAuthStateChanged(async u=>{
   }catch(e){ gate('Lỗi đọc quyền: '+esc(e.message)+'<br><span class="muted">Kiểm tra lại Firestore Rules.</span>'); return; }
   if(['staff','leader','admin'].includes(role)) startApp();
   else{
-    gate(`<h3 style="margin-top:0">Đang chờ xét duyệt</h3><p>Tài khoản <b>${esc(me.email)}</b> đã đăng ký. Quản trị viên sẽ duyệt, bạn không cần gửi email hay làm gì thêm.</p><p class="muted">Khi được duyệt, trang tự mở. Bạn có thể đóng trang và quay lại sau.</p><button class="ghost" onclick="auth.signOut()">Đăng xuất</button>`);
+    gate(`<h3 style="margin-top:0">Đang chờ xét duyệt</h3><p>Tài khoản <b>${esc(me.email)}</b> đã đăng ký. Quản trị viên sẽ duyệt, bạn không cần gửi email hay làm gì thêm.</p><p class="muted">Khi được duyệt, trang tự mở. Bạn có thể đóng trang và quay lại sau.</p><label>Họ và tên (để quản trị viên biết bạn là ai)</label><input id="fullname" value="${esc(me.name||'')}" placeholder="Ví dụ: Nguyễn Văn A" style="width:100%"><div class="row" style="margin-top:6px"><button class="btn" onclick="saveFullName()">Lưu họ tên</button><button class="ghost" onclick="auth.signOut()">Đăng xuất</button></div><div id="fnmsg" class="muted"></div>`);
     if(!DEMO&&!watchRole){ watchRole=db.collection('users').doc(u.uid).onSnapshot(d=>{ const r=d.exists&&d.data().role; if(['staff','leader','admin'].includes(r)&&!['staff','leader','admin'].includes(role)){ role=r; startApp(); } },()=>{}); }
   }
 });
 let watchRole=null;
+async function saveFullName(){
+  const m=document.getElementById('fnmsg'), v=(document.getElementById('fullname').value||'').trim();
+  if(v.length<2){ m.textContent='Vui lòng nhập họ và tên.'; return; }
+  try{ await db.collection('users').doc(me.uid).update({name:v}); me.name=v; m.textContent='Đã lưu họ tên.'; }
+  catch(e){ m.textContent='Không lưu được: '+e.message; }
+}
 function startApp(){
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';

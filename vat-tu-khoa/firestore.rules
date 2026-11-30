@@ -15,7 +15,10 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
                     && request.resource.data.role == 'pending';
-      allow update, delete: if isAdmin();
+      // Người dùng được tự sửa họ tên của mình (không đổi được quyền); admin sửa tất cả.
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name']));
+      allow delete: if isAdmin();
     }
 
     // Dữ liệu khoa: nhân viên/admin ghi, lãnh đạo chỉ xem.
