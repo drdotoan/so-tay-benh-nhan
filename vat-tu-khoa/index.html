@@ -608,7 +608,9 @@ async function renderDocPreview(rec){
       .docpage td,.docpage th{border:1px solid #999;padding:3px 5px;vertical-align:top;text-align:left}
       .docpage h1{font-size:18px;margin:0 0 8px}.docpage h2{font-size:15px;margin:12px 0 4px}
       .docfile{font-size:11px;color:#777;margin-bottom:6px}
+      .docpage table.nob td{border:none}
     </style>${html}`;
+    box.querySelectorAll('table').forEach(t=>{ if(/Ký, ghi rõ họ tên/.test(t.textContent)) t.classList.add('nob'); });
   }catch(e){
     box.innerHTML=`<p class="muted">Không hiển thị được file Word (${esc(e.message)}). Bấm "Lưu" vẫn ghi bàn giao và đẩy file lên Drive bình thường.</p>`;
   }
@@ -692,6 +694,7 @@ function handBlocks(list,only,ck){
       for(const it of groups[c]) B.push({t:'row',cells:[it.name,it.unit,...handRowVals(it),...(hasN?[it.note||'']:[])].map(v=>v==null?'':String(v))});
       if(c==='Máy thở'){ const t=ventStat(groups[c]); B.push({t:'sum',text:'Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện)',value:String(t.free)}); }
     }
+    B.push({t:'sign',giao:h.giao||'',nhan:h.nhan||''});
   });
   return B;
 }
@@ -742,6 +745,9 @@ function makeDocx(title,blocks){
       body.push(wpara(b.text,{b:true,sz:24,before:240,after:100,keep:true}));
     } else if(b.t==='sum'){
       body.push(wpara(`${b.text}: ${b.value}`,{b:true,before:80,after:160}));
+    } else if(b.t==='sign'){
+      const cell=(who,name)=>`<w:tc><w:tcPr><w:tcW w:w="5040" w:type="dxa"/></w:tcPr>${wpara(who,{b:true,before:240,after:40,keep:true})}${wpara('(Ký, ghi rõ họ tên)',{after:600,keep:true})}${wpara(name||'',{b:true,after:0})}</w:tc>`;
+      body.push(`<w:tbl><w:tblPr><w:tblW w:w="10080" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="5040"/><w:gridCol w:w="5040"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${cell('Người giao',b.giao)}${cell('Người nhận',b.nhan)}</w:tr></w:tbl>`);
     }
   }
   flush();
