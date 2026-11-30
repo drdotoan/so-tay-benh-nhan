@@ -93,6 +93,7 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js" onerror="void 0"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js" onerror="void 0"></script>
 <script src="https://accounts.google.com/gsi/client" onerror="void 0"></script>
+<script src="vendor/mammoth.browser.min.js"></script>
 <script>
 /* ==== CẤU HÌNH FIREBASE: thay bằng cấu hình của project của anh ==== */
 const FIREBASE_CONFIG={apiKey:"AIzaSyBsom8d8FBTZf0TQTRQKKoOnAT2AJ4u2MI",authDomain:"vat-tu-khoa.firebaseapp.com",projectId:"vat-tu-khoa",storageBucket:"vat-tu-khoa.firebasestorage.app",messagingSenderId:"853645071248",appId:"1:853645071248:web:414f2e8f651893cfda5915"};
@@ -582,13 +583,37 @@ function previewHand(){
   const tgBG=f.tg||nowDT();
   const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:me.name,items:snap};
   pendingHand={rec,form:f};
+  setTimeout(()=>renderDocPreview(rec),0);
   openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
-    <div style="max-height:55vh;overflow:auto;background:#f4f6f8;padding:8px;border-radius:8px">${docPreviewHTML(rec)}</div>
+    <div id="docprev" style="max-height:55vh;overflow:auto;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
     <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Chỉ khi bấm "Đồng ý, lưu và đẩy lên Drive" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
     <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
     <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Đồng ý, lưu và đẩy lên Drive</button></div>`);
 }
-/* Hiển thị đúng nội dung file Word (cùng dữ liệu với handBlocks) */
+/* Xem trước = chính file Word sẽ gửi lên Drive, đọc lại ngay trên máy (mammoth) */
+async function renderDocPreview(rec){
+  const box=document.getElementById('docprev'); if(!box) return;
+  try{
+    const files=handFilesOf([rec]);
+    if(!files.length){ box.innerHTML='<p class="muted">Không có mục nào để tạo file.</p>'; return; }
+    let html='';
+    for(const [name,bytes] of files){
+      const buf=new Uint8Array(bytes).buffer;
+      const r=await mammoth.convertToHtml({arrayBuffer:buf});
+      html+=`<div class="docpage"><div class="docfile">${esc(name)}</div>${r.value}</div>`;
+    }
+    box.innerHTML=`<style>
+      .docpage{background:#fff;max-width:760px;margin:0 auto 12px;padding:22px 26px;box-shadow:0 1px 3px rgba(0,0,0,.15);color:#111;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.45}
+      .docpage table{border-collapse:collapse;width:100%;margin:6px 0}
+      .docpage td,.docpage th{border:1px solid #999;padding:3px 5px;vertical-align:top;text-align:left}
+      .docpage h1{font-size:18px;margin:0 0 8px}.docpage h2{font-size:15px;margin:12px 0 4px}
+      .docfile{font-size:11px;color:#777;margin-bottom:6px}
+    </style>${html}`;
+  }catch(e){
+    box.innerHTML=`<p class="muted">Không hiển thị được file Word (${esc(e.message)}). Bấm "Đồng ý" vẫn lưu và đẩy file lên Drive bình thường.</p>`;
+  }
+}
+/* Hiển thị dạng bảng (dự phòng) */
 function docPreviewHTML(rec){
   const parts=HPARTS.filter(([,,,ck])=>rec.cats.includes(ck));
   let h='', open=false;
