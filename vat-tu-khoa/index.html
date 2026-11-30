@@ -138,9 +138,9 @@ const MTL='Máy thở + bơm tiêm điện';
 const catLabel=c=>c==='Máy thở'?'Máy thở (xâm nhập)':c;
 const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
 const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
-const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị'};
+const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
-let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false;
+let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toISOString().slice(0,10);
@@ -193,7 +193,8 @@ auth.onAuthStateChanged(async u=>{
   }catch(e){ gate('Lỗi đọc quyền: '+esc(e.message)+'<br><span class="muted">Kiểm tra lại Firestore Rules.</span>'); return; }
   if(['staff','leader','admin'].includes(role)) startApp();
   else{
-    gate(`<h3 style="margin-top:0">Đang chờ xét duyệt</h3><p>Tài khoản <b>${esc(me.email)}</b> đã đăng ký. Quản trị viên sẽ duyệt, bạn không cần gửi email hay làm gì thêm.</p><p class="muted">Khi được duyệt, trang tự mở. Bạn có thể đóng trang và quay lại sau.</p><label>Họ và tên (để quản trị viên biết bạn là ai)</label><input id="fullname" value="${esc(me.name||'')}" placeholder="Ví dụ: Nguyễn Văn A" style="width:100%"><div class="row" style="margin-top:6px"><button class="btn" onclick="saveFullName()">Lưu họ tên</button><button class="ghost" onclick="auth.signOut()">Đăng xuất</button></div><div id="fnmsg" class="muted"></div>`);
+    if(role==='rejected') gate(`<h3 style="margin-top:0">Chưa được cấp quyền</h3><p>Tài khoản <b>${esc(me.email)}</b> chưa được quản trị viên duyệt. Hãy liên hệ trực tiếp để được hỗ trợ.</p><button class="ghost" onclick="auth.signOut()">Đăng xuất</button>`);
+    else gate(`<h3 style="margin-top:0">Đang chờ xét duyệt</h3><p>Tài khoản <b>${esc(me.email)}</b> đã đăng ký. Quản trị viên sẽ duyệt, bạn không cần gửi email hay làm gì thêm.</p><p class="muted">Khi được duyệt, trang tự mở. Bạn có thể đóng trang và quay lại sau.</p><label>Họ và tên (để quản trị viên biết bạn là ai)</label><input id="fullname" value="${esc(me.name||'')}" placeholder="Ví dụ: Nguyễn Văn A" style="width:100%"><div class="row" style="margin-top:6px"><button class="btn" onclick="saveFullName()">Lưu họ tên</button><button class="ghost" onclick="auth.signOut()">Đăng xuất</button></div><div id="fnmsg" class="muted"></div>`);
     if(!DEMO&&!watchRole){ watchRole=db.collection('users').doc(u.uid).onSnapshot(d=>{ const r=d.exists&&d.data().role; if(['staff','leader','admin'].includes(r)&&!['staff','leader','admin'].includes(role)){ role=r; startApp(); } },()=>{}); }
   }
 });
@@ -220,6 +221,7 @@ function startApp(){
   db.collection('loans').orderBy('at','desc').limit(300).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); render(); });
   db.collection('log').orderBy('at','desc').limit(1000).onSnapshot(s=>{ logs=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='dash'||tab==='hist') render(); });
   db.collection('handovers').orderBy('at','desc').limit(300).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
+  if(role==='admin') db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
   render();
 }
 
@@ -244,11 +246,32 @@ function render(){
   const a=document.activeElement;
   if(a&&a.tagName==='INPUT'&&a.closest&&a.closest('#main')){ pending=true; return; }
   pending=false;
-  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
-  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():listHTML(tab);
+  const npend=users.filter(u=>u.role==='pending').length;
+  const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
+  document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
 }
 if(document.addEventListener) document.addEventListener('focusout',()=>{ if(pending) setTimeout(render,200); });
 function go(k){ tab=k; render(); }
+/* ---- Duyệt người dùng (chỉ quản trị) ---- */
+function usersHTML(){
+  const ord={pending:0,staff:1,leader:2,admin:3,rejected:4};
+  const list=[...users].sort((a,b)=>(ord[a.role]??9)-(ord[b.role]??9)||String(a.name).localeCompare(String(b.name)));
+  const btn=(u,r,l,cls)=>u.role===r?'':`<button class="btn sm ${cls||''}" onclick="setUserRole('${u.id}','${r}')">${l}</button>`;
+  return `<div class="card"><h3 style="margin-top:0">Người dùng</h3>${list.length?list.map(u=>{
+    const self=u.id===me.uid;
+    return `<div class="row" style="padding:8px 0;border-top:1px solid #eee;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0">
+      <b>${esc(u.name||'(chưa có tên)')}</b>${self?' <span class="muted">(bạn)</span>':''}<br><span class="muted">${esc(u.email||'')}</span><br>
+      <span class="${u.role==='pending'?'':'muted'}"${u.role==='pending'?' style="color:#b45309;font-weight:700"':''}>${esc(ROLE_NAME[u.role]||u.role||'')}</span></div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">${self?'':btn(u,'staff','Nhân viên')+btn(u,'admin','Quản trị')+btn(u,'leader','Chỉ xem','ghost')+btn(u,'rejected','Từ chối','ghost')}</div></div>`; }).join(''):'<p class="muted">Chưa có ai.</p>'}
+    <p class="muted" style="margin-bottom:0">Nhân viên: nhập và sửa dữ liệu. Quản trị: thêm quyền duyệt người, sửa danh mục. Chỉ xem: xem tổng quan.</p></div>`;
+}
+async function setUserRole(uid,r){
+  const u=users.find(x=>x.id===uid); if(!u||uid===me.uid) return;
+  const msg=r==='rejected'?`Từ chối ${u.name}?`:`Cho ${u.name} (${u.email}) quyền "${ROLE_NAME[r]}"?`;
+  if(!confirm(msg)) return;
+  try{ await db.collection('users').doc(uid).update({role:r}); }catch(e){ alert('Không đổi được quyền: '+e.message); }
+}
 function setF(k,f){ F[k]=f; render(); }
 
 function addBtn(k){
