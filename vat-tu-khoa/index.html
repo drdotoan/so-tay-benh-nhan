@@ -257,7 +257,7 @@ function go(k){ tab=k; render(); }
 function usersHTML(){
   const ord={pending:0,staff:1,leader:2,admin:3,rejected:4};
   const list=[...users].sort((a,b)=>(ord[a.role]??9)-(ord[b.role]??9)||String(a.name).localeCompare(String(b.name)));
-  const btn=(u,r,l,cls)=>u.role===r?'':`<button class="btn sm ${cls||''}" onclick="setUserRole('${u.id}','${r}')">${l}</button>`;
+  const btn=(u,r,l,cls)=>u.role===r?'':`<button class="${cls==='ghost'?'ghost':'btn'} sm" onclick="setUserRole('${u.id}','${r}')">${l}</button>`;
   return `<div class="card"><h3 style="margin-top:0">Người dùng</h3>${list.length?list.map(u=>{
     const self=u.id===me.uid;
     return `<div class="row" style="padding:8px 0;border-top:1px solid #eee;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0">
