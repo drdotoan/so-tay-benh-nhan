@@ -586,9 +586,9 @@ function previewHand(){
   setTimeout(()=>renderDocPreview(rec),0);
   openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
     <div id="docprev" style="max-height:55vh;overflow:auto;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
-    <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Chỉ khi bấm "Đồng ý, lưu và đẩy lên Drive" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
+    <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Bấm "Lưu" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
     <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
-    <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Đồng ý, lưu và đẩy lên Drive</button></div>`);
+    <button class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button class="btn" onclick="confirmHand()">Lưu</button></div>`);
 }
 /* Xem trước = chính file Word sẽ gửi lên Drive, đọc lại ngay trên máy (mammoth) */
 async function renderDocPreview(rec){
@@ -610,7 +610,7 @@ async function renderDocPreview(rec){
       .docfile{font-size:11px;color:#777;margin-bottom:6px}
     </style>${html}`;
   }catch(e){
-    box.innerHTML=`<p class="muted">Không hiển thị được file Word (${esc(e.message)}). Bấm "Đồng ý" vẫn lưu và đẩy file lên Drive bình thường.</p>`;
+    box.innerHTML=`<p class="muted">Không hiển thị được file Word (${esc(e.message)}). Bấm "Lưu" vẫn ghi bàn giao và đẩy file lên Drive bình thường.</p>`;
   }
 }
 /* Hiển thị dạng bảng (dự phòng) */
