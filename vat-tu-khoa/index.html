@@ -126,7 +126,7 @@ else{
   db={collection:c=>({...mkQuery(c),
       doc:id=>docRef(c,id||rid()),
       add:async d=>{const id=rid(); await docRef(c,id).set(d); return {id};}}),
-    batch:()=>{const ops=[]; return {set:(r,d)=>ops.push([r,d]), commit:async()=>{for(const [r,d] of ops) await r.set(d);}};}};
+    batch:()=>{const ops=[]; return {set:(r,d)=>ops.push([r,d,0]), update:(r,d)=>ops.push([r,d,1]), commit:async()=>{for(const [r,d,u] of ops) await (u?r.update(d):r.set(d));}};}};
   auth={onAuthStateChanged:cb=>setTimeout(()=>cb({uid:'demo',email:'demo@local',displayName:'Người dùng thử'}),0),
         getRedirectResult:()=>Promise.resolve(), signOut:()=>location.reload()};
 }
