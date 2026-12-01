@@ -63,15 +63,15 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .hdr.g4{display:none}
   .lb2{display:block;font-size:11px;color:#666}
   /* tab máy thở: gọn một hàng mỗi máy để vừa một màn hình */
-  .g4[style*="--n:4"]{grid-template-columns:minmax(0,1fr) repeat(4,44px);gap:2px}
-  .hdr.g4[style*="--n:4"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
-  .item.g4[style*="--n:4"]{padding:4px 6px;margin-bottom:3px}
-  .item.g4[style*="--n:4"] .nm{grid-column:auto;font-size:12px}
-  .item.g4[style*="--n:4"] .nm b{font-size:13px;line-height:1.15}
-  .item.g4[style*="--n:4"] .nm .muted{display:none}
-  .item.g4[style*="--n:4"] .lb2{display:none}
-  .item.g4[style*="--n:4"] input.c{padding:5px 0;font-size:14px}
-  .item.g4[style*="--n:4"] .cc{font-size:14px}
+  .g4[style*="--n:6"]{grid-template-columns:minmax(0,1fr) repeat(6,38px);gap:2px}
+  .hdr.g4[style*="--n:6"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
+  .item.g4[style*="--n:6"]{padding:4px 6px;margin-bottom:3px}
+  .item.g4[style*="--n:6"] .nm{grid-column:auto;font-size:12px}
+  .item.g4[style*="--n:6"] .nm b{font-size:13px;line-height:1.15}
+  .item.g4[style*="--n:6"] .nm .muted{display:none}
+  .item.g4[style*="--n:6"] .lb2{display:none}
+  .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
+  .item.g4[style*="--n:6"] .cc{font-size:14px}
   .tnote{grid-column:1/-1;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:2px 6px;margin-top:2px;cursor:pointer}
   /* thuốc, vật tư: một hàng mỗi mục */
   .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
@@ -335,7 +335,7 @@ function saveReturnSel(){
   if(!c){ document.getElementById('r_err').textContent='Tích chọn khoa trước'; return; }
   saveReturn(c.value);
 }
-const HDR={mt:['Tổng','Đang dùng','Hỏng','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
@@ -367,7 +367,7 @@ function rowHTML(x){
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
   const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
   if(x.kind==='equip'&&x.loanable){ const fr=free(x);
-    return `<div class="item g4" style="--n:4">${name}${plain('Tổng',num(x.qty)??'–')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
+    return `<div class="item g4" style="--n:6">${name}${plain('Tổng',num(x.qty)??'–')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
