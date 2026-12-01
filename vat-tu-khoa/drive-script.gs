@@ -1,7 +1,7 @@
 // Google Apps Script: nhận file Word bàn giao và ảnh từ app, lưu vào Drive của chủ script.
 // Triển khai: Deploy > Manage deployments > sửa > New version > Deploy (giữ nguyên địa chỉ /exec).
 // Không có mật khẩu: script chỉ nhận đúng định dạng tên file bên dưới.
-// Ảnh mượn/trả: tên file có tên mục (muon-<tên mục> - ...jpg), mô tả đầy đủ ở phần mô tả file.
+// Ảnh mượn/trả: tên file 'Mượn - tên mục - khoa - người - ngày.jpg' (hoặc 'Trả - ...'), mô tả đầy đủ ở phần mô tả file.
 var DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 function doPost(e) {
   try {
@@ -10,7 +10,7 @@ function doPost(e) {
     var folder = root.hasNext() ? root.next() : DriveApp.createFolder('Bàn giao khoa');
     if (d.mime === DOCX && /^ban-giao-(thuoc|vat-tu|may)-\d{4}-\d{2}-\d{2}-\d{4}\.docx$/.test(d.name)) {
       // mỗi lần bàn giao là một file riêng (tên có giờ), không ghi đè
-    } else if (d.mime === 'image/jpeg' && /^(muon|tra|tua)-[^\/\\\x00-\x1f]{1,150}\.jpg$/.test(d.name)) {
+    } else if (d.mime === 'image/jpeg' && (/^(Mượn|Trả) - [^\/\\\x00-\x1f]{1,220}\.jpg$/.test(d.name) || /^tua-[^\/\\\x00-\x1f]{1,150}\.jpg$/.test(d.name) || /^(muon|tra)-[^\/\\\x00-\x1f]{1,150}\.jpg$/.test(d.name))) {
       var sub = d.name.indexOf('tua-') === 0 ? 'Ảnh ghi chú' : 'Ảnh mượn trả';
       var s = folder.getFoldersByName(sub);
       folder = s.hasNext() ? s.next() : folder.createFolder(sub);

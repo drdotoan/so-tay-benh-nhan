@@ -459,7 +459,7 @@ async function saveLoan2(presetId){
   const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note');
   if(!(qty>0)) return alert('Nhập số lượng.');
   if(!dept&&!who) return alert('Nhập khoa hoặc người.');
-  const photos=await uploadPhotos(document.getElementById('l_ph'),'muon',name,`${dir==='out'?'Cho mượn':'Mượn của'} · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
+  const photos=await uploadPhotos(document.getElementById('l_ph'),['Mượn',name,dept,who,today()],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
   await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:today(),returned:false,by:me.name,at:serverTs()});
   const L=[dept,who].filter(Boolean).join(' – ');
   await addLog({id,name,kind:'equip'},dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`);
@@ -476,7 +476,7 @@ function returnLoan(id){
 async function saveReturn(id){
   const l=loans.find(z=>z.id===id); if(!l||!canWrite()) return;
   const note=document.getElementById('r_note').value.trim();
-  const photos=await uploadPhotos(document.getElementById('r_ph'),'tra',l.itemName,`Trả · ${l.itemName} · SL ${l.qty} · ${lname(l)} · ${today()}`);
+  const photos=await uploadPhotos(document.getElementById('r_ph'),['Trả',l.itemName,l.dept,l.who,today()],`Trả · ${l.itemName} · SL ${l.qty} · ${lname(l)} · ${today()}`);
   await db.collection('loans').doc(id).update({returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos});
   await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${l.qty}${note?' — '+note:''}`);
   closeDlg();
@@ -806,15 +806,16 @@ function shrinkImg(file,max=800){
     im.onerror=()=>rej(new Error('Không đọc được ảnh')); im.src=u; });
 }
 /* Ảnh xác nhận mượn/trả: thu nhỏ, lưu trong phiếu (xem trong app) và, nếu đã nối Apps Script, gửi thêm bản sao vào Drive chủ khoa: "Bàn giao khoa/Ảnh mượn trả" */
-async function uploadPhotos(inp,tag='muon',label='',desc=''){
+async function uploadPhotos(inp,parts=[],desc=''){
   const files=inp&&inp.files?[...inp.files].slice(0,1):[]; const out=[];
   for(let i=0;i<files.length;i++){
     try{
       const url=await shrinkImg(files[i]); out.push(url);
       if(DRIVE_HOOK&&!DEMO){
         /* Tên file có tên mục để nhìn trong Drive biết ảnh của thuốc/máy nào; chi tiết đầy đủ vào phần mô tả */
-        const safe=String(label||'').replace(/[\/\\\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
-        const name=`${tag}-${safe?safe+' - ':''}${Date.now()}-${i+1}.jpg`;
+        /* Tên: Mượn/Trả - tên mục - khoa - người - ngày.jpg (bỏ phần trống) */
+        const clean=x=>String(x||'').replace(/[\/\\\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim();
+        const name=parts.map(clean).filter(Boolean).join(' - ').slice(0,200)+'.jpg';
         fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,desc,mime:'image/jpeg',b64:url.split(',')[1]})}).catch(()=>{}); }
     }catch(e){ alert('Chưa xử lý được một ảnh: '+e.message); }
   }
