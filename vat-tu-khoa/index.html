@@ -380,7 +380,7 @@ function editTuaNote(id){
   openDlg(`<h3 style="margin-top:0">Ghi chú — ${esc(x.name)}</h3>
     <p class="muted">Ví dụ: khoa Nội mượn 5 ống; Dược chưa cấp, hẹn mai; máy đã trả khoa HSTC.</p>
     <textarea id="tn_t" rows="3" style="width:100%">${esc(x.tuaNote||'')}</textarea>
-    <div style="margin-top:8px"><label>Ảnh đính kèm (tối đa 2, ví dụ ảnh người mượn thuốc)</label><input id="tn_ph" type="file" accept="image/*" multiple></div>
+    <div style="margin-top:8px"><label>Ảnh đính kèm (tối đa 2, ví dụ ảnh người mượn thuốc)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ ${x.kind==='equip'?'máy và tất cả phụ kiện đi kèm':'vật tư và các phụ kiện kèm theo'} trong cùng một ảnh.</div><input id="tn_ph" type="file" accept="image/*" multiple></div>
     ${have?`<div style="margin-top:6px">Đã có: ${have}</div>`:''}
     <div class="row" style="margin-top:12px"><div>${(x.tuaNote||have)?`<button class="ghost" style="color:#b00020" onclick="saveTuaNote('${id}',true)">Xóa ghi chú và ảnh</button>`:''}</div><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveTuaNote('${id}')">Lưu</button></div></div>`);
 }
