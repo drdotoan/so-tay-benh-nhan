@@ -63,15 +63,15 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .hdr.g4{display:none}
   .lb2{display:block;font-size:11px;color:#666}
   /* tab máy thở: gọn một hàng mỗi máy để vừa một màn hình */
-  .g4[style*="--n:7"]{grid-template-columns:minmax(0,1fr) repeat(7,34px);gap:2px}
-  .hdr.g4[style*="--n:7"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
-  .item.g4[style*="--n:7"]{padding:4px 6px;margin-bottom:3px}
-  .item.g4[style*="--n:7"] .nm{grid-column:auto;font-size:12px}
-  .item.g4[style*="--n:7"] .nm b{font-size:13px;line-height:1.15}
-  .item.g4[style*="--n:7"] .nm .muted{display:none}
-  .item.g4[style*="--n:7"] .lb2{display:none}
-  .item.g4[style*="--n:7"] input.c{padding:5px 0;font-size:14px}
-  .item.g4[style*="--n:7"] .cc{font-size:14px}
+  .g4[style*="--n:6"]{grid-template-columns:minmax(0,1fr) repeat(6,38px);gap:2px}
+  .hdr.g4[style*="--n:6"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
+  .item.g4[style*="--n:6"]{padding:4px 6px;margin-bottom:3px}
+  .item.g4[style*="--n:6"] .nm{grid-column:auto;font-size:12px}
+  .item.g4[style*="--n:6"] .nm b{font-size:13px;line-height:1.15}
+  .item.g4[style*="--n:6"] .nm .muted{display:none}
+  .item.g4[style*="--n:6"] .lb2{display:none}
+  .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
+  .item.g4[style*="--n:6"] .cc{font-size:14px}
   .tnote{grid-column:1/-1;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:2px 6px;margin-top:2px;cursor:pointer}
   /* thuốc, vật tư: một hàng mỗi mục */
   .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
@@ -315,9 +315,6 @@ const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</sp
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}','${dir}')">${n||'–'}</button></div>`;};
 const vnDay=()=>stampVN().slice(0,10);
-const retDay=id=>{const d=vnDay(),f=dir=>loans.filter(l=>l.returned&&l.itemId===id&&l.dir===dir&&l.returnDate===d).reduce((a,l)=>a+Number(l.qty||0),0);return [f('in'),f('out')];};
-const retTxt=id=>{const [t,n]=retDay(id);return t||n?t+'-'+n:'';};
-const retCell=x=>{const v=retTxt(x.id);return `<div class="cell" title="Hôm nay: đã trả - đã nhận lại"><span class="lb2">Trả/Nhận</span><b class="cc">${v||'–'}</b></div>`;};
 function retPick(id,dir){
   const x=byId(id), out=dir==='out', ls=openLoans().filter(l=>l.itemId===id&&l.dir===dir);
   const ttl=out?'Cho mượn — nhận lại máy':'Mượn — trả máy';
@@ -338,15 +335,17 @@ function saveReturnSel(){
   if(!c){ document.getElementById('r_err').textContent='Tích chọn khoa trước'; return; }
   saveReturn(c.value);
 }
-const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nhận','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
 /* ghi chú tự động trong ngày: ai trả / nhận lại máy, bao nhiêu (lấy từ phiếu đã trả hôm nay) */
 function retNotes(id){
-  const d=vnDay();
-  return loans.filter(l=>l.returned&&l.itemId===id&&l.returnDate===d).sort((a,b)=>String(a.returnTime||'').localeCompare(String(b.returnTime||'')))
-    .map(l=>(l.dir==='out'?lname(l)+' trả '+l.qty:'Trả '+l.qty+' cho '+lname(l)));
+  const d=vnDay(), L=l=>lname(l)||'';
+  const made=loans.filter(l=>l.itemId===id&&l.date===d).map(l=>l.dir==='out'?`Cho ${L(l)} mượn ${l.qty}`:`Mượn của ${L(l)} ${l.qty}`);
+  const back=loans.filter(l=>l.returned&&l.itemId===id&&l.returnDate===d).sort((a,b)=>String(a.returnTime||'').localeCompare(String(b.returnTime||'')))
+    .map(l=>(l.dir==='out'?L(l)+' trả '+l.qty:'Trả '+l.qty+' cho '+L(l)));
+  return [...made,...back];
 }
 function noteLine(x){
   const ph=(x.tuaPhotoNames||[]).length, rn=retNotes(x.id).join('; ');
@@ -368,7 +367,7 @@ function rowHTML(x){
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
   const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
   if(x.kind==='equip'&&x.loanable){ const fr=free(x);
-    return `<div class="item g4" style="--n:7">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${retCell(x)}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
+    return `<div class="item g4" style="--n:6">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
@@ -490,9 +489,12 @@ async function saveLoan2(presetId){
   }
   const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note');
   if(!(qty>0)) return alert('Nhập số lượng.');
+  if(!Number.isInteger(qty)) return alert('Số lượng phải là số nguyên.');
   if(!dept&&!who) return alert('Nhập khoa hoặc người.');
+  if(dir==='out'){ const it=byId(id), tong=it?num(it.qty):null;
+    if(tong!==null){ const da=loanSum(id,'out'); if(da+qty>tong) return alert(`Không thể cho mượn thêm ${qty}: tổng ${tong}, đang cho mượn ${da}. Chỉ cho mượn thêm tối đa ${Math.max(0,tong-da)}.`); } }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
-  await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:today(),returned:false,by:me.name,at:serverTs()});
+  await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
   const L=[dept,who].filter(Boolean).join(' – ');
   await addLog({id,name,kind:'equip'},dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`);
   closeDlg();
@@ -573,11 +575,11 @@ const catOf=it=>it.kind==='drug'?'Thuốc':it.kind==='sup'?'Vật tư':it.group=
 const isMtCat=c=>c==='Máy thở'||c==='Bơm tiêm điện'||c==='HFNC (không xâm nhập)';
 const inCat=(x,c)=>c==='mt'?(x.kind==='equip'&&x.group==='Máy thở'):c==='drug'?x.kind==='drug':c==='sup'?x.kind==='sup':false;
 const csvCell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nhận','Còn lại']};
+const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại']};
 const CORD=c=>['Thuốc','Vật tư','Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Máy khác'].indexOf(c);
 const handCols=it=>isMtCat(catOf(it))?HAND_COLS.mt:HAND_COLS.other;
 function handRowVals(it){
-  return isMtCat(catOf(it))?[it.qty??'',it.inUse??'',it.broken??'',it.out||'',it.in||'',it.rn||'',it.free??'']
+  return isMtCat(catOf(it))?[it.qty??'',it.inUse??'',it.broken??'',it.out||'',it.in||'',it.free??'']
                               :[it.std??'',it.qty??'',it.used??'',it.short||''];
 }
 const nowDT=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;};
@@ -623,7 +625,7 @@ function previewHand(){
   const f={giao:v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
   if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
   const kind=f.kind, cats=[kind];
-  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),rn:x.kind==='equip'?retTxt(x.id):'',free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
+  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
   const tgBG=f.tg||nowDT();
   const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:me.name,items:snap};
   pendingHand={rec,form:f};
