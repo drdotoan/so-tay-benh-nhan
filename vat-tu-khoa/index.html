@@ -315,7 +315,25 @@ const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</sp
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
 const retCell=x=>{const n=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}')">${n||'–'}</button></div>`;};
-function retPick(id){ const ls=openLoans().filter(l=>l.itemId===id); if(ls.length===1&&canWrite()) returnLoan(ls[0].id); else openItem(id); }
+function retPick(id){
+  const x=byId(id), ls=openLoans().filter(l=>l.itemId===id);
+  if(!canWrite()){ openItem(id); return; }
+  if(!ls.length){ openDlg(`<h3 style="margin-top:0">Trả / nhận lại — ${esc(x?x.name:'')}</h3><p class="muted">Máy này không có phiếu cho mượn hay mượn nào đang mở.</p><div class="row"><span></span><button class="ghost" onclick="closeDlg()">Đóng</button></div>`); return; }
+  const rows=ls.map((l,i)=>`<label class="card row" style="cursor:pointer;gap:10px;align-items:center"><input type="radio" name="r_loan" value="${l.id}" data-q="${esc(l.qty)}" data-out="${l.dir==='out'?1:0}" ${ls.length===1?'checked':''} onchange="retSel(this)" style="width:auto"><span style="flex:1"><b>${l.dir==='out'?'Khoa đang mượn máy mình':'Mình đang mượn của khoa'}</b> ${esc(lname(l))}<div class="muted">SL ${esc(l.qty)} · từ ${esc(l.date)}</div></span></label>`).join('');
+  openDlg(`<h3 style="margin-top:0">Trả / nhận lại — ${esc(x?x.name:'')}</h3>
+    <p class="muted" style="margin:4px 0 8px">Tích vào khoa/phiếu cần trả hoặc nhận lại.</p>${rows}
+    <div class="form"><div class="full"><label>Số lượng trả / nhận lại <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
+    <div class="full"><label>Ghi chú (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturnSel()">Xác nhận</button></div></div>`);
+  if(ls.length===1) retSel(document.querySelector('input[name=r_loan]'));
+}
+function retSel(el){ const q=el.dataset.q; document.getElementById('r_qty').value=q; document.getElementById('r_qty').max=q; document.getElementById('r_max').textContent='(tối đa '+q+')'; document.getElementById('r_err').textContent=''; }
+function saveReturnSel(){
+  const c=document.querySelector('input[name=r_loan]:checked');
+  if(!c){ document.getElementById('r_err').textContent='Tích chọn khoa/phiếu cần trả trước'; return; }
+  saveReturn(c.value);
+}
 const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nhận','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
