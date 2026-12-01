@@ -440,7 +440,7 @@ function loanDialog(presetId,dir){
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
-    <div class="full"><label>Ảnh xác nhận (tối đa 2)</label><input id="l_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Chỉ xem trong app. Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="l_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Chỉ xem trong app. Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
@@ -470,7 +470,7 @@ function returnLoan(id){
   openDlg(`<h3 style="margin-top:0">${l.dir==='out'?'Khoa bạn trả máy':'Trả máy cho khoa bạn'}</h3>
     <div class="muted">${esc(l.itemName)} · SL ${esc(l.qty)} · ${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} (${esc(l.date)})</div>
     <div class="form"><div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
-    <div class="full"><label>Ảnh xác nhận (tối đa 2)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturn('${id}')">Xác nhận đã trả</button></div></div>`);
 }
 async function saveReturn(id){
@@ -807,13 +807,13 @@ function shrinkImg(file,max=800){
 }
 /* Ảnh xác nhận mượn/trả: thu nhỏ, lưu trong phiếu (xem trong app) và, nếu đã nối Apps Script, gửi thêm bản sao vào Drive chủ khoa: "Bàn giao khoa/Ảnh mượn trả" */
 async function uploadPhotos(inp,tag='muon',label='',desc=''){
-  const files=inp&&inp.files?[...inp.files].slice(0,2):[]; const out=[];
+  const files=inp&&inp.files?[...inp.files].slice(0,1):[]; const out=[];
   for(let i=0;i<files.length;i++){
     try{
       const url=await shrinkImg(files[i]); out.push(url);
       if(DRIVE_HOOK&&!DEMO){
         /* Tên file có tên mục để nhìn trong Drive biết ảnh của thuốc/máy nào; chi tiết đầy đủ vào phần mô tả */
-        const safe=String(label||'').replace(/[\/\\\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,60);
+        const safe=String(label||'').replace(/[\/\\\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,110);
         const name=`${tag}-${safe?safe+' - ':''}${Date.now()}-${i+1}.jpg`;
         fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:DRIVE_KEY,name,desc,mime:'image/jpeg',b64:url.split(',')[1]})}).catch(()=>{}); }
     }catch(e){ alert('Chưa xử lý được một ảnh: '+e.message); }
