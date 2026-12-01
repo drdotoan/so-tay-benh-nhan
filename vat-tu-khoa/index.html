@@ -501,7 +501,7 @@ async function saveReturn(id){
   const err=document.getElementById('r_err');
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
-  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Cho mượn':'Mượn')+' (trả lại)',l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
+  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận lại':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
   const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos};
   if(r===have) await db.collection('loans').doc(id).update(ret);
   else{
