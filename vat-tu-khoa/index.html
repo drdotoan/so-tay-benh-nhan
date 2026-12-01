@@ -63,15 +63,15 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .hdr.g4{display:none}
   .lb2{display:block;font-size:11px;color:#666}
   /* tab máy thở: gọn một hàng mỗi máy để vừa một màn hình */
-  .g4[style*="--n:6"]{grid-template-columns:minmax(0,1fr) repeat(6,38px);gap:2px}
-  .hdr.g4[style*="--n:6"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
-  .item.g4[style*="--n:6"]{padding:4px 6px;margin-bottom:3px}
-  .item.g4[style*="--n:6"] .nm{grid-column:auto;font-size:12px}
-  .item.g4[style*="--n:6"] .nm b{font-size:13px;line-height:1.15}
-  .item.g4[style*="--n:6"] .nm .muted{display:none}
-  .item.g4[style*="--n:6"] .lb2{display:none}
-  .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
-  .item.g4[style*="--n:6"] .cc{font-size:14px}
+  .g4[style*="--n:4"]{grid-template-columns:minmax(0,1fr) repeat(4,44px);gap:2px}
+  .hdr.g4[style*="--n:4"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
+  .item.g4[style*="--n:4"]{padding:4px 6px;margin-bottom:3px}
+  .item.g4[style*="--n:4"] .nm{grid-column:auto;font-size:12px}
+  .item.g4[style*="--n:4"] .nm b{font-size:13px;line-height:1.15}
+  .item.g4[style*="--n:4"] .nm .muted{display:none}
+  .item.g4[style*="--n:4"] .lb2{display:none}
+  .item.g4[style*="--n:4"] input.c{padding:5px 0;font-size:14px}
+  .item.g4[style*="--n:4"] .cc{font-size:14px}
   .tnote{grid-column:1/-1;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:2px 6px;margin-top:2px;cursor:pointer}
   /* thuốc, vật tư: một hàng mỗi mục */
   .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
@@ -292,7 +292,7 @@ function listHTML(k){
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
-  const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
+  const bar=k==='mt'?`${canWrite()?`<div class="bar" style="flex-wrap:wrap;gap:6px"><button class="btn sm" onclick="openLoan(null,'in')">Mượn</button><button class="btn sm" onclick="openLoan(null,'out')">Cho mượn</button><button class="btn sm" onclick="retPick(null,'in')">Trả</button><button class="btn sm" onclick="retPick(null,'out')">Nhận về</button></div>`:''}<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
   return `${bar}
     ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
@@ -316,17 +316,17 @@ const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}','${dir}')">${n||'–'}</button></div>`;};
 const vnDay=()=>stampVN().slice(0,10);
 function retPick(id,dir){
-  const x=byId(id), out=dir==='out', ls=openLoans().filter(l=>l.itemId===id&&l.dir===dir);
-  const ttl=out?'Cho mượn — nhận lại máy':'Mượn — trả máy';
+  const x=id?byId(id):null, out=dir==='out', ls=openLoans().filter(l=>(!id||l.itemId===id)&&l.dir===dir);
+  const ttl=out?'Nhận máy về':'Trả máy';
   if(!canWrite()){ openItem(id); return; }
-  if(!ls.length){ openDlg(`<h3 style="margin-top:0">${ttl}</h3><div class="muted">${esc(x?x.name:'')}</div><p class="muted">${out?'Không có khoa nào đang mượn máy này của mình.':'Mình không đang mượn máy này của khoa nào.'}</p><div class="row"><span></span><button class="ghost" onclick="closeDlg()">Đóng</button></div>`); return; }
-  const rows=ls.map(l=>`<label class="card row" style="cursor:pointer;gap:10px;align-items:center"><input type="radio" name="r_loan" value="${l.id}" data-q="${esc(l.qty)}" ${ls.length===1?'checked':''} onchange="retSel(this)" style="width:auto"><span style="flex:1"><b>${esc(lname(l))||'(không rõ khoa)'}</b><div class="muted">SL ${esc(l.qty)} · từ ${esc(l.date)}</div></span></label>`).join('');
+  if(!ls.length){ openDlg(`<h3 style="margin-top:0">${ttl}</h3><div class="muted">${esc(x?x.name:'')}</div><p class="muted">${out?'Không có khoa nào đang mượn máy của mình.':'Mình không đang mượn máy của khoa nào.'}</p><div class="row"><span></span><button class="ghost" onclick="closeDlg()">Đóng</button></div>`); return; }
+  const rows=ls.map(l=>`<label class="card row" style="cursor:pointer;gap:10px;align-items:center"><input type="radio" name="r_loan" value="${l.id}" data-q="${esc(l.qty)}" ${ls.length===1?'checked':''} onchange="retSel(this)" style="width:auto"><span style="flex:1"><b>${id?'':esc(l.itemName)+' — '}${esc(lname(l))||'(không rõ khoa)'}</b><div class="muted">SL ${esc(l.qty)} · từ ${esc(l.date)}</div></span></label>`).join('');
   openDlg(`<h3 style="margin-top:0">${ttl}</h3><div class="muted">${esc(x?x.name:'')}</div>
-    <p class="muted" style="margin:6px 0 8px">${out?'Tích khoa đang mượn máy của mình, rồi bấm Đã nhận lại.':'Tích khoa mình đang mượn máy, rồi bấm Đã trả.'}</p>${rows}
-    <div class="form"><div class="full"><label>Số lượng ${out?'nhận lại':'trả'} <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
+    <p class="muted" style="margin:6px 0 8px">${out?'Tích máy và khoa đang mượn của mình, rồi bấm Đã nhận về.':'Tích máy và khoa mình đang mượn, rồi bấm Đã trả.'}</p>${rows}
+    <div class="form"><div class="full"><label>Số lượng ${out?'nhận về':'trả'} <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
     <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
-    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturnSel()">${out?'Đã nhận lại':'Đã trả'}</button></div></div>`);
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturnSel()">${out?'Đã nhận về':'Đã trả'}</button></div></div>`);
   if(ls.length===1) retSel(document.querySelector('input[name=r_loan]'));
 }
 function retSel(el){ const q=el.dataset.q; document.getElementById('r_qty').value=q; document.getElementById('r_qty').max=q; document.getElementById('r_max').textContent='(tối đa '+q+')'; document.getElementById('r_err').textContent=''; }
@@ -335,7 +335,7 @@ function saveReturnSel(){
   if(!c){ document.getElementById('r_err').textContent='Tích chọn khoa trước'; return; }
   saveReturn(c.value);
 }
-const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const HDR={mt:['Tổng','Đang dùng','Hỏng','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
@@ -367,7 +367,7 @@ function rowHTML(x){
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
   const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
   if(x.kind==='equip'&&x.loanable){ const fr=free(x);
-    return `<div class="item g4" style="--n:6">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
+    return `<div class="item g4" style="--n:4">${name}${plain('Tổng',num(x.qty)??'–')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
@@ -515,7 +515,7 @@ async function saveReturn(id){
   const err=document.getElementById('r_err');
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
-  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận lại':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
+  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận về':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
   const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnTime:stampVN().slice(11),returnNote:note,returnPhotos:photos};
   if(r===have) await db.collection('loans').doc(id).update(ret);
   else{
