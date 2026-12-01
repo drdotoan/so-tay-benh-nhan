@@ -314,14 +314,17 @@ function numIn(x,field,label){
 const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
-const retCell=x=>{const t=loanSum(x.id,'in'),n=loanSum(x.id,'out');return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${t||n?'has':''}" title="Cần trả ${t} · cần nhận lại ${n}" onclick="retPick('${x.id}')">${t||n?t+'-'+n:'–'}</button></div>`;};
+const vnDay=()=>stampVN().slice(0,10);
+const retDay=id=>{const d=vnDay(),f=dir=>loans.filter(l=>l.returned&&l.itemId===id&&l.dir===dir&&l.returnDate===d).reduce((a,l)=>a+Number(l.qty||0),0);return [f('in'),f('out')];};
+const retTxt=id=>{const [t,n]=retDay(id);return t||n?t+'-'+n:'';};
+const retCell=x=>{const v=retTxt(x.id),k=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${v?'has':''}" title="Hôm nay: đã trả - đã nhận lại${k?' · còn '+k+' phiếu đang mở':''}" onclick="retPick('${x.id}')">${v||'–'}</button></div>`;};
 function retPick(id){
   const x=byId(id), ls=openLoans().filter(l=>l.itemId===id);
   if(!canWrite()){ openItem(id); return; }
   if(!ls.length){ openDlg(`<h3 style="margin-top:0">Trả / nhận lại — ${esc(x?x.name:'')}</h3><p class="muted">Máy này không có phiếu cho mượn hay mượn nào đang mở.</p><div class="row"><span></span><button class="ghost" onclick="closeDlg()">Đóng</button></div>`); return; }
   const rows=ls.map((l,i)=>`<label class="card row" style="cursor:pointer;gap:10px;align-items:center"><input type="radio" name="r_loan" value="${l.id}" data-q="${esc(l.qty)}" data-out="${l.dir==='out'?1:0}" ${ls.length===1?'checked':''} onchange="retSel(this)" style="width:auto"><span style="flex:1"><b>${l.dir==='out'?'Khoa đang mượn máy mình':'Mình đang mượn của khoa'}</b> ${esc(lname(l))}<div class="muted">SL ${esc(l.qty)} · từ ${esc(l.date)}</div></span></label>`).join('');
   openDlg(`<h3 style="margin-top:0">Trả / nhận lại — ${esc(x?x.name:'')}</h3>
-    <p class="muted" style="margin:4px 0 8px">Tích vào khoa/phiếu cần trả hoặc nhận lại.</p>${rows}
+    <p class="muted" style="margin:4px 0 8px">Tích vào khoa/phiếu cần trả hoặc nhận lại. Ô Trả/Nhận trên dòng máy hiện số đã trả - đã nhận lại trong ngày hôm nay.</p>${rows}
     <div class="form"><div class="full"><label>Số lượng trả / nhận lại <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
     <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
@@ -502,7 +505,7 @@ async function saveReturn(id){
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
   const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận lại':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
-  const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos};
+  const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnNote:note,returnPhotos:photos};
   if(r===have) await db.collection('loans').doc(id).update(ret);
   else{
     const {id:_i,...rest}=l, b=db.batch();
@@ -561,11 +564,11 @@ const catOf=it=>it.kind==='drug'?'Thuốc':it.kind==='sup'?'Vật tư':it.group=
 const isMtCat=c=>c==='Máy thở'||c==='Bơm tiêm điện'||c==='HFNC (không xâm nhập)';
 const inCat=(x,c)=>c==='mt'?(x.kind==='equip'&&x.group==='Máy thở'):c==='drug'?x.kind==='drug':c==='sup'?x.kind==='sup':false;
 const csvCell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
-const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại']};
+const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nhận','Còn lại']};
 const CORD=c=>['Thuốc','Vật tư','Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Máy khác'].indexOf(c);
 const handCols=it=>isMtCat(catOf(it))?HAND_COLS.mt:HAND_COLS.other;
 function handRowVals(it){
-  return isMtCat(catOf(it))?[it.qty??'',it.inUse??'',it.broken??'',it.out||'',it.in||'',it.free??'']
+  return isMtCat(catOf(it))?[it.qty??'',it.inUse??'',it.broken??'',it.out||'',it.in||'',it.rn||'',it.free??'']
                               :[it.std??'',it.qty??'',it.used??'',it.short||''];
 }
 const nowDT=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;};
@@ -611,7 +614,7 @@ function previewHand(){
   const f={giao:v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
   if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
   const kind=f.kind, cats=[kind];
-  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
+  const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),rn:x.kind==='equip'?retTxt(x.id):'',free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
   const tgBG=f.tg||nowDT();
   const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:me.name,items:snap};
   pendingHand={rec,form:f};
