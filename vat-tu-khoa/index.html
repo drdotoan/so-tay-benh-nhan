@@ -325,7 +325,7 @@ function retPick(id,dir){
     <p class="muted" style="margin:6px 0 8px">${out?'Tích máy và khoa đang mượn của mình, rồi bấm Đã nhận về.':'Tích máy và khoa mình đang mượn, rồi bấm Đã trả.'}</p>${rows}
     <div class="form"><div class="full"><label>Số lượng ${out?'nhận về':'trả'} <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturnSel()">${out?'Đã nhận về':'Đã trả'}</button></div></div>`);
   if(ls.length===1) retSel(document.querySelector('input[name=r_loan]'));
 }
@@ -471,7 +471,7 @@ function loanDialog(presetId,dir){
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="l_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Chỉ xem trong app. Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
