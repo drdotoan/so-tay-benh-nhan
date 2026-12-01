@@ -341,8 +341,15 @@ const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nh
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
+/* ghi chú tự động trong ngày: ai trả / nhận lại máy, bao nhiêu (lấy từ phiếu đã trả hôm nay) */
+function retNotes(id){
+  const d=vnDay();
+  return loans.filter(l=>l.returned&&l.itemId===id&&l.returnDate===d).sort((a,b)=>String(a.returnTime||'').localeCompare(String(b.returnTime||'')))
+    .map(l=>`${l.returnTime?l.returnTime+' ':''}${l.dir==='out'?lname(l)+' trả '+l.qty:'trả '+l.qty+' cho '+lname(l)}${l.returnNote?' ('+l.returnNote+')':''}`);
+}
 function noteLine(x){
-  const ph=(x.tuaPhotoNames||[]).length;
+  const ph=(x.tuaPhotoNames||[]).length, rn=retNotes(x.id).join('; ');
+  if(rn) return `<div class="tnote" onclick="event.stopPropagation();editTuaNote('${x.id}')">📝 ${esc(rn)}${x.tuaNote?' · '+esc(x.tuaNote):''}${ph?` · 📷 ${ph}`:''}</div>`;
   if(!x.tuaNote&&!ph) return canWrite()?`<span style="cursor:pointer;opacity:.55;padding:0 4px" title="Ghi chú" onclick="event.stopPropagation();editTuaNote('${x.id}')">📝</span>`:'';
   return `<div class="tnote" onclick="event.stopPropagation();editTuaNote('${x.id}')">📝 ${esc(x.tuaNote||'')}${ph?` · 📷 ${ph}`:''}</div>`;
 }
@@ -350,6 +357,7 @@ function noteLine(x){
 function noteOf(x){
   const p=[];
   if(x.kind==='equip') openLoans().filter(l=>l.itemId===x.id).forEach(l=>p.push(`${l.dir==='out'?'Cho':'Mượn của'} ${lname(l)} SL ${l.qty} (từ ${l.date})`));
+  retNotes(x.id).forEach(t=>p.push(t));
   if(x.tuaNote) p.push(x.tuaNote);
   if((x.tuaPhotoNames||[]).length) p.push('Ảnh: '+x.tuaPhotoNames.join(', '));
   return p.join(' · ');
@@ -505,7 +513,7 @@ async function saveReturn(id){
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
   const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận lại':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
-  const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnNote:note,returnPhotos:photos};
+  const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnTime:stampVN().slice(11),returnNote:note,returnPhotos:photos};
   if(r===have) await db.collection('loans').doc(id).update(ret);
   else{
     const {id:_i,...rest}=l, b=db.batch();
