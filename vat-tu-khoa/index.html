@@ -63,15 +63,15 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
   .hdr.g4{display:none}
   .lb2{display:block;font-size:11px;color:#666}
   /* tab máy thở: gọn một hàng mỗi máy để vừa một màn hình */
-  .g4[style*="--n:6"]{grid-template-columns:minmax(0,1fr) repeat(6,38px);gap:2px}
-  .hdr.g4[style*="--n:6"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
-  .item.g4[style*="--n:6"]{padding:4px 6px;margin-bottom:3px}
-  .item.g4[style*="--n:6"] .nm{grid-column:auto;font-size:12px}
-  .item.g4[style*="--n:6"] .nm b{font-size:13px;line-height:1.15}
-  .item.g4[style*="--n:6"] .nm .muted{display:none}
-  .item.g4[style*="--n:6"] .lb2{display:none}
-  .item.g4[style*="--n:6"] input.c{padding:5px 0;font-size:14px}
-  .item.g4[style*="--n:6"] .cc{font-size:14px}
+  .g4[style*="--n:7"]{grid-template-columns:minmax(0,1fr) repeat(7,34px);gap:2px}
+  .hdr.g4[style*="--n:7"]{display:grid;font-size:10px;line-height:1.1;padding:0 6px}
+  .item.g4[style*="--n:7"]{padding:4px 6px;margin-bottom:3px}
+  .item.g4[style*="--n:7"] .nm{grid-column:auto;font-size:12px}
+  .item.g4[style*="--n:7"] .nm b{font-size:13px;line-height:1.15}
+  .item.g4[style*="--n:7"] .nm .muted{display:none}
+  .item.g4[style*="--n:7"] .lb2{display:none}
+  .item.g4[style*="--n:7"] input.c{padding:5px 0;font-size:14px}
+  .item.g4[style*="--n:7"] .cc{font-size:14px}
   .tnote{grid-column:1/-1;font-size:12px;color:#8a5a00;background:#fff6e0;border-radius:6px;padding:2px 6px;margin-top:2px;cursor:pointer}
   /* thuốc, vật tư: một hàng mỗi mục */
   .hdr.g4[style*="--n:4"]{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,46px);gap:3px;font-size:10px;line-height:1.1;padding:0 8px}
@@ -138,7 +138,7 @@ const LOANABLE=['Bơm tiêm điện','Máy thở'];
 const MTL='Máy thở + bơm tiêm điện';
 const catLabel=c=>c==='Máy thở'?'Máy thở (xâm nhập)':c;
 const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
-const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['ret','Trả'],['hist','Lịch sử'],['dash','Tổng quan']];
+const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
@@ -250,17 +250,10 @@ function render(){
   const npend=users.filter(u=>u.role==='pending').length;
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
   document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
-  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='ret'?retHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
+  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
 }
 if(document.addEventListener) document.addEventListener('focusout',()=>{ if(pending) setTimeout(render,200); });
 function go(k){ tab=k; render(); }
-/* ---- Mục Trả: phiếu đang mở + ảnh trả ---- */
-function retHTML(){
-  const ol=openLoans(), done=loans.filter(l=>l.returned).slice(0,20);
-  const open=ol.map(l=>`<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} · ${esc(l.date)}</div>${photoLinks(l)}</div>${canWrite()?`<button class="btn sm" onclick="returnLoan('${l.id}')">${l.dir==='out'?'Nhận lại + ảnh':'Trả lại + ảnh'}</button>`:''}</div>`).join('');
-  const dn=done.map(l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">Đã trả ${esc(l.returnDate||'')}</div></div>`).join('');
-  return `<p class="hint">Chọn phiếu đang mượn / cho mượn, bấm nút để xác nhận trả và đính kèm 1 ảnh.</p><h3>Chờ trả (${ol.length})</h3>${open||'<p class="muted">Không có phiếu nào đang mở.</p>'}${dn?`<h3>Đã trả gần đây</h3>${dn}`:''}`;
-}
 /* ---- Duyệt người dùng (chỉ quản trị) ---- */
 function usersHTML(){
   const ord={pending:0,staff:1,leader:2,admin:3,rejected:4};
@@ -321,7 +314,9 @@ function numIn(x,field,label){
 const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
-const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const retCell=x=>{const n=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}')">${n||'–'}</button></div>`;};
+function retPick(id){ const ls=openLoans().filter(l=>l.itemId===id); if(ls.length===1&&canWrite()) returnLoan(ls[0].id); else openItem(id); }
+const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
@@ -343,7 +338,7 @@ function rowHTML(x){
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
   const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
   if(x.kind==='equip'&&x.loanable){ const fr=free(x);
-    return `<div class="item g4" style="--n:6">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
+    return `<div class="item g4" style="--n:7">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${retCell(x)}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   if(x.kind==='equip'){
     return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
   const sh=short(x);
