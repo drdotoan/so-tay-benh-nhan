@@ -138,7 +138,7 @@ const LOANABLE=['Bơm tiêm điện','Máy thở'];
 const MTL='Máy thở + bơm tiêm điện';
 const catLabel=c=>c==='Máy thở'?'Máy thở (xâm nhập)':c;
 const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
-const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
+const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['ret','Trả'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
@@ -250,10 +250,17 @@ function render(){
   const npend=users.filter(u=>u.role==='pending').length;
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
   document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
-  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
+  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='ret'?retHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
 }
 if(document.addEventListener) document.addEventListener('focusout',()=>{ if(pending) setTimeout(render,200); });
 function go(k){ tab=k; render(); }
+/* ---- Mục Trả: phiếu đang mở + ảnh trả ---- */
+function retHTML(){
+  const ol=openLoans(), done=loans.filter(l=>l.returned).slice(0,20);
+  const open=ol.map(l=>`<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} · ${esc(l.date)}</div>${photoLinks(l)}</div>${canWrite()?`<button class="btn sm" onclick="returnLoan('${l.id}')">${l.dir==='out'?'Nhận lại + ảnh':'Trả lại + ảnh'}</button>`:''}</div>`).join('');
+  const dn=done.map(l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">Đã trả ${esc(l.returnDate||'')}</div></div>`).join('');
+  return `<p class="hint">Chọn phiếu đang mượn / cho mượn, bấm nút để xác nhận trả và đính kèm 1 ảnh.</p><h3>Chờ trả (${ol.length})</h3>${open||'<p class="muted">Không có phiếu nào đang mở.</p>'}${dn?`<h3>Đã trả gần đây</h3>${dn}`:''}`;
+}
 /* ---- Duyệt người dùng (chỉ quản trị) ---- */
 function usersHTML(){
   const ord={pending:0,staff:1,leader:2,admin:3,rejected:4};
