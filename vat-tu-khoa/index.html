@@ -768,8 +768,15 @@ const wrun=(t,o={})=>`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs
 const wpara=(t,o={})=>`<w:p><w:pPr>${o.keep?'<w:keepNext/>':''}<w:spacing w:before="${o.before||0}" w:after="${o.after??60}"/></w:pPr>${t===''?'':wrun(t,o)}</w:p>`;
 const DOC_W=10080;
 function wtable(head,rows){
-  const n=head.length, first=3200, rest=Math.floor((DOC_W-first)/(n-1));
-  const w=[first,...Array(n-1).fill(rest)]; w[n-1]+=DOC_W-w.reduce((a,b)=>a+b,0);
+  const n=head.length, hasNote=head[n-1]==='Ghi chú';
+  let w;
+  if(hasNote){ /* cột Ghi chú chiếm phần còn lại để không bị xuống dòng từng chữ */
+    const name=2400, mids=n-2, numW=Math.min(900,Math.floor((DOC_W-name-3000)/Math.max(1,mids)));
+    w=[name,...Array(mids).fill(numW)]; w.push(DOC_W-w.reduce((x,y)=>x+y,0));
+  } else {
+    const first=3200, rest=Math.floor((DOC_W-first)/(n-1));
+    w=[first,...Array(n-1).fill(rest)]; w[n-1]+=DOC_W-w.reduce((x,y)=>x+y,0);
+  }
   const bd=['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
   const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1&&head[i]!=='Ghi chú'?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
   const tr=(cells,hd)=>`<w:tr><w:trPr><w:cantSplit/>${hd?'<w:tblHeader/>':''}</w:trPr>${cells.map((c,i)=>cell(c,i,hd)).join('')}</w:tr>`;
