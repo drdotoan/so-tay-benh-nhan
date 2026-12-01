@@ -314,9 +314,9 @@ function numIn(x,field,label){
 const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
-const retCell=x=>{const n=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}')">${n||'–'}</button></div>`;};
+const retCell=x=>{const n=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}')">${n||'–'}</button></div>`;};
 function retPick(id){ const ls=openLoans().filter(l=>l.itemId===id); if(ls.length===1&&canWrite()) returnLoan(ls[0].id); else openItem(id); }
-const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const HDR={mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Trả/Nhận','Còn lại'],equip:['Tổng','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
@@ -471,16 +471,28 @@ function returnLoan(id){
   const l=loans.find(z=>z.id===id); if(!l||!canWrite()) return;
   openDlg(`<h3 style="margin-top:0">${l.dir==='out'?'Khoa bạn trả máy':'Trả máy cho khoa bạn'}</h3>
     <div class="muted">${esc(l.itemName)} · SL ${esc(l.qty)} · ${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} (${esc(l.date)})</div>
-    <div class="form"><div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
+    <div class="form"><div class="full"><label>Số lượng ${l.dir==='out'?'nhận lại':'trả'} (tối đa ${esc(l.qty)})</label><input id="r_qty" type="number" min="1" max="${esc(l.qty)}" step="1" value="${esc(l.qty)}"><div id="r_err" class="bad" style="font-size:13px"></div></div>
+    <div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
     <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturn('${id}')">Xác nhận đã trả</button></div></div>`);
 }
 async function saveReturn(id){
   const l=loans.find(z=>z.id===id); if(!l||!canWrite()) return;
   const note=document.getElementById('r_note').value.trim();
-  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Cho mượn':'Mượn')+' (trả lại)',l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${l.qty} · ${lname(l)} · ${today()}`);
-  await db.collection('loans').doc(id).update({returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos});
-  await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${l.qty}${note?' — '+note:''}`);
+  const have=Number(l.qty), r=Number(document.getElementById('r_qty').value);
+  const err=document.getElementById('r_err');
+  if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
+  if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
+  const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Cho mượn':'Mượn')+' (trả lại)',l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
+  const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:today(),returnNote:note,returnPhotos:photos};
+  if(r===have) await db.collection('loans').doc(id).update(ret);
+  else{
+    const {id:_i,...rest}=l, b=db.batch();
+    b.update(db.collection('loans').doc(id),{qty:have-r});
+    b.set(db.collection('loans').doc(),{...rest,...ret,qty:r});
+    await b.commit();
+  }
+  await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${r}${r<have?' (còn '+(have-r)+')':''}${note?' — '+note:''}`);
   closeDlg();
 }
 
