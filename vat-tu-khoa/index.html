@@ -345,7 +345,7 @@ function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[
 function retNotes(id){
   const d=vnDay();
   return loans.filter(l=>l.returned&&l.itemId===id&&l.returnDate===d).sort((a,b)=>String(a.returnTime||'').localeCompare(String(b.returnTime||'')))
-    .map(l=>`${l.returnTime?l.returnTime+' ':''}${l.dir==='out'?lname(l)+' trả '+l.qty:'trả '+l.qty+' cho '+lname(l)}${l.returnNote?' ('+l.returnNote+')':''}`);
+    .map(l=>(l.dir==='out'?lname(l)+' trả '+l.qty:'Trả '+l.qty+' cho '+lname(l)));
 }
 function noteLine(x){
   const ph=(x.tuaPhotoNames||[]).length, rn=retNotes(x.id).join('; ');
