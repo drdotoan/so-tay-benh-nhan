@@ -314,7 +314,7 @@ function numIn(x,field,label){
 const cellIn=(x,f,l)=>canWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
 const plain=(l,v,c='')=>`<div class="cell"><span class="lb2">${l}</span><b class="cc ${c}">${v}</b></div>`;
 const loanCell=(x,dir,l)=>{const n=loanSum(x.id,dir);return `<div class="cell"><span class="lb2">${l}</span><button class="c lb ${n?'has':''}" onclick="openItem('${x.id}')">${n||'–'}</button></div>`;};
-const retCell=x=>{const n=openLoans().filter(l=>l.itemId===x.id).length;return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${n?'has':''}" onclick="retPick('${x.id}')">${n||'–'}</button></div>`;};
+const retCell=x=>{const t=loanSum(x.id,'in'),n=loanSum(x.id,'out');return `<div class="cell"><span class="lb2">Trả/Nhận</span><button class="c lb ${t||n?'has':''}" title="Cần trả ${t} · cần nhận lại ${n}" onclick="retPick('${x.id}')">${t||n?t+'-'+n:'–'}</button></div>`;};
 function retPick(id){
   const x=byId(id), ls=openLoans().filter(l=>l.itemId===id);
   if(!canWrite()){ openItem(id); return; }
