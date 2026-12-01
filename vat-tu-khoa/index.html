@@ -610,7 +610,7 @@ function openHand(pre){
   pre=pre||{};
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
-    <div><label>Người giao</label><input id="h_giao" value="${esc(pre.giao!=null?pre.giao:(me&&me.name||''))}"></div>
+    <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&me.email||'')}" readonly style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     <div><label>Người nhận</label><input id="h_nhan" value="${esc(pre.nhan||'')}"></div>
     <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
@@ -622,7 +622,7 @@ function openHand(pre){
 /* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
 function previewHand(){
   const v=id=>document.getElementById(id).value.trim();
-  const f={giao:v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
+  const f={giao:(me&&me.email)||v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
   if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
   const kind=f.kind, cats=[kind];
   const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
