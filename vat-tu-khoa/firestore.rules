@@ -25,6 +25,8 @@ service cloud.firestore {
     match /items/{id}      { allow read: if canRead(); allow write: if isStaff(); }
     match /loans/{id}      { allow read: if canRead(); allow write: if isStaff(); }
     match /handovers/{id}  { allow read: if canRead(); allow write: if isStaff(); }
+    // Khoá bàn giao theo loại (hand_drug, hand_sup, hand_mt); chỉ ghi được khoá của chính mình.
+    match /locks/{id}     { allow read: if canRead(); allow write: if isStaff(); }
     match /log/{id}        { allow read: if canRead(); allow create: if isStaff(); }
   }
 }

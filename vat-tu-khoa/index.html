@@ -606,7 +606,32 @@ function handHTML(){
   return cards||`<p class="muted">Chưa có bàn giao.</p>`;
 }
 let pendingHand=null;
+/* Khoá bàn giao theo loại: 2 người bàn giao 2 loại khác nhau (thuốc / máy) thì song song được;
+   cùng một loại thì người sau phải chờ. Khoá tự hết hạn sau 10 phút nếu người trước bỏ dở. */
+const HAND_LOCK_TTL=10*60*1000, KIND_NAME={drug:'Thuốc',sup:'Vật tư',mt:'Máy'};
+let myLockKind=null;
+async function acquireHandLock(kind){
+  if(DEMO) return {ok:true};
+  const ref=db.collection('locks').doc('hand_'+kind);
+  const r=await db.runTransaction(async t=>{
+    const s=await t.get(ref), d=s.exists?s.data():null;
+    const at=d&&d.at&&d.at.toMillis?d.at.toMillis():0;
+    if(d&&d.uid!==me.uid&&Date.now()-at<HAND_LOCK_TTL) return {ok:false,by:d.by,at};
+    t.set(ref,{uid:me.uid,by:me.name,kind,at:firebase.firestore.FieldValue.serverTimestamp()});
+    return {ok:true};
+  });
+  if(r.ok) myLockKind=kind;
+  return r;
+}
+async function releaseHandLock(){
+  const kind=myLockKind; myLockKind=null;
+  if(DEMO||!kind) return;
+  try{ const ref=db.collection('locks').doc('hand_'+kind);
+    await db.runTransaction(async t=>{ const s=await t.get(ref); if(s.exists&&s.data().uid===me.uid) t.delete(ref); });
+  }catch(e){}
+}
 function openHand(pre){
+  releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
@@ -620,10 +645,13 @@ function openHand(pre){
   document.getElementById('h_kind').value=pre.kind||'drug';
 }
 /* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
-function previewHand(){
+async function previewHand(){
   const v=id=>document.getElementById(id).value.trim();
   const f={giao:(me&&me.email)||v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
   if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
+  let lk; try{ lk=await acquireHandLock(f.kind); }catch(e){ return alert('Không kiểm tra được trạng thái bàn giao: '+e.message); }
+  if(!lk.ok){ const hm=new Date(lk.at).toTimeString().slice(0,5);
+    return alert(`${lk.by||'Người khác'} đang bàn giao "${KIND_NAME[f.kind]}" (từ ${hm}). Hãy chờ họ xong rồi bàn giao, hoặc chọn loại khác.`); }
   const kind=f.kind, cats=[kind];
   const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
   const tgBG=f.tg||nowDT();
@@ -699,7 +727,7 @@ async function confirmHand(){
   if(!DEMO&&!DRIVE_HOOK&&!gTok){ try{ await driveConnect(); }catch(e){ driveErr=e; } }
   await db.collection('handovers').add({date:rec.tgBG.slice(0,10),...rec,at:serverTs()});
   await addLog({id:'',name:'Bàn giao',kind:'hand'},`${rec.giao||'—'} → ${rec.nhan||'—'} (${fmtDT(rec.tgBG)}), ${rec.items.length} mục`);
-  hdate=rec.tgBG.slice(0,10); closeDlg();
+  hdate=rec.tgBG.slice(0,10); closeDlg(); await releaseHandLock();
   /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
   for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
@@ -917,6 +945,6 @@ function histHTML(){
 }
 
 function openDlg(html){ document.getElementById('dlgbody').innerHTML=html; document.getElementById('dlg').style.display='flex'; }
-function closeDlg(){ document.getElementById('dlg').style.display='none'; }
+function closeDlg(){ document.getElementById('dlg').style.display='none'; if(myLockKind) releaseHandLock(); }
 </script>
 </body></html>
