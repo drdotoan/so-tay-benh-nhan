@@ -962,5 +962,26 @@ new MutationObserver(() => {
     inp.parentNode.insertBefore(box, inp);
   });
 }).observe(document.body, { childList: true, subtree: true });
+  /* === TỰ ĐỘNG BẮT BUỘC UPLOAD FILE Ở MỌI HỘP THOẠI === */
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('#dlgbody button');
+  if (!btn) return;
+
+  const txt = (btn.textContent || '').trim().toLowerCase();
+  if (/hủy|đóng|xóa|chọn ảnh|máy ảnh|chụp/.test(txt)) return;
+
+  const dialog = document.getElementById('dlgbody');
+  const fileInputs = Array.from(dialog.querySelectorAll('input[type="file"]'));
+  if (!fileInputs.length) return;
+
+  const hasUploaded = fileInputs.some(inp => inp.files && inp.files.length > 0);
+  const hasExistingPreview = dialog.querySelector('img[src^="http"], img[src^="data:"], a[href^="http"]');
+
+  if (!hasUploaded && !hasExistingPreview) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    alert('Bắt buộc phải chụp hoặc tải lên ảnh / tệp đính kèm trước khi lưu!');
+  }
+}, true);
 </script>
 </body></html>
