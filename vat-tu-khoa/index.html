@@ -333,6 +333,8 @@ function retSel(el){ const q=el.dataset.q; document.getElementById('r_qty').valu
 function saveReturnSel(){
   const c=document.querySelector('input[name=r_loan]:checked');
   if(!c){ document.getElementById('r_err').textContent='Tích chọn khoa trước'; return; }
+  const ph=document.getElementById('r_ph');
+  if(!ph || !ph.files || !ph.files.length){ document.getElementById('r_err').textContent='Vui lòng chụp hoặc tải lên ảnh xác nhận trước khi lưu!'; return; }
   saveReturn(c.value);
 }
 const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
