@@ -946,5 +946,19 @@ function histHTML(){
 
 function openDlg(html){ document.getElementById('dlgbody').innerHTML=html; document.getElementById('dlg').style.display='flex'; }
 function closeDlg(){ document.getElementById('dlg').style.display='none'; if(myLockKind) releaseHandLock(); }
+
+new MutationObserver(() => {
+  document.querySelectorAll('input[type="file"][accept*="image"]').forEach(inp => {
+    if (inp.dataset.upgraded || inp.style.display === 'none') return;
+    inp.dataset.upgraded = '1';
+    inp.style.display = 'none';
+    const box = document.createElement('div');
+    box.style.cssText = 'display:flex;gap:8px;margin:6px 0';
+    box.innerHTML = `<button type="button" class="ghost" style="flex:1">🖼️ Chọn ảnh có sẵn</button><button type="button" class="btn" style="flex:1">📷 Mở máy ảnh chụp</button>`;
+    box.children[0].onclick = () => { inp.removeAttribute('capture'); inp.click(); };
+    box.children[1].onclick = () => { inp.setAttribute('capture', 'environment'); inp.click(); };
+    inp.parentNode.insertBefore(box, inp);
+  });
+}).observe(document.body, { childList: true, subtree: true });
 </script>
 </body></html>
