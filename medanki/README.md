@@ -59,9 +59,10 @@ Sổ từ mặc định nằm trong `localStorage` của từng trình duyệt. 
 nào cũng thấy cùng một sổ + cùng tiến độ ôn, bật Realtime Database một lần:
 
 1. Vào https://console.firebase.google.com bằng tài khoản Google của bạn.
-   Chọn project **`gen-lang-client-0215877844`** ở danh sách trên cùng
-   (đây là project extension cũ đã trỏ tới, nhưng database chưa từng được
-   tạo). Không thấy project đó thì tạo project mới (bỏ chọn Google Analytics).
+   Chọn project **`vat-tu-khoa`** ở danh sách trên cùng (project sẵn có của
+   tài khoản này; extension cũ trỏ vào một project AI Studio khác không còn
+   truy cập được). Không thấy project nào thì tạo project mới (bỏ chọn
+   Google Analytics).
 2. Menu trái: **Build → Realtime Database → Create database**.
 3. Location chọn **asia-southeast1 (Singapore)** → Next → **Start in test mode**
    → Enable.
@@ -72,7 +73,9 @@ nào cũng thấy cùng một sổ + cùng tiến độ ôn, bật Realtime Data
    và dữ liệu chỉ là từ vựng học — đừng để dữ liệu bệnh nhân vào đây, và
    đừng chia sẻ URL này cho người lạ.)
 5. Lấy URL database ở tab **Data**, thêm `/medanki_data.json` vào cuối, ví dụ:
-   `https://gen-lang-client-0215877844-default-rtdb.asia-southeast1.firebasedatabase.app/medanki_data.json`
+   `https://<project>-default-rtdb.asia-southeast1.firebasedatabase.app/medanki_data.json`
+   (URL thật của máy này nằm trong Cài đặt của web trên từng trình duyệt, cố ý
+   không ghi vào repo public.)
 6. Trên web (máy tính): **⚙ Cài đặt & API key** → dán URL vào ô Firebase đồng
    bộ đa thiết bị → **Lưu cài đặt** → bấm **Đồng bộ lên Firebase**. Thấy dòng
    trạng thái “☁ Đã đồng bộ đa thiết bị…” dưới tiêu đề trang là xong bước này.
