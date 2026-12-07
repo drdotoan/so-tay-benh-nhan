@@ -47,12 +47,49 @@ thực thi — không cần extension, và dữ liệu đi thẳng vào bản we
   dự phòng bằng Google Translate.
 - Tab **Danh sách từ**: thêm từ mới (tự tra nghĩa/IPA), nhập file
   CSV/TSV Anki, xuất file CSV Anki, xóa từ.
-- Đồng bộ Firebase tùy chọn: dán URL `…/medanki_data.json` của bạn vào Cài đặt
-  thì web tự đồng bộ sổ từ lên Firebase sau mỗi lần học.
+- Đồng bộ đa thiết bị qua Firebase: dán URL `…/medanki_data.json` của bạn vào
+  Cài đặt thì web tự hợp nhất sổ từ hai chiều (kèm tiến độ ôn SM-2 của từng
+  thẻ) mỗi khi mở trang và sau mỗi lần học/lưu từ. Xem mục dưới.
+- Dự phòng không cần Firebase: nút **Tải file sổ từ (JSON)** trong Cài đặt để
+  chuyển sổ bằng file, mở ở máy kia bằng **Nhập file sổ từ** (hợp nhất).
+
+## Học trên máy khác / điện thoại (đồng bộ Firebase)
+
+Sổ từ mặc định nằm trong `localStorage` của từng trình duyệt. Để học ở máy
+nào cũng thấy cùng một sổ + cùng tiến độ ôn, bật Realtime Database một lần:
+
+1. Vào https://console.firebase.google.com bằng tài khoản Google của bạn.
+   Chọn project **`gen-lang-client-0215877844`** ở danh sách trên cùng
+   (đây là project extension cũ đã trỏ tới, nhưng database chưa từng được
+   tạo). Không thấy project đó thì tạo project mới (bỏ chọn Google Analytics).
+2. Menu trái: **Build → Realtime Database → Create database**.
+3. Location chọn **asia-southeast1 (Singapore)** → Next → **Start in test mode**
+   → Enable.
+4. Vào tab **Rules**, sửa nội dung thành:
+   `{"rules":{".read":true,".write":true}}` rồi **Publish**.
+   (Bắt buộc: chế độ test mặc định tự hết hạn sau 30 ngày, lúc đó web sẽ
+   đồng bộ lỗi. Rule mở đọc/ghi này chỉ hợp vì URL database ít người biết
+   và dữ liệu chỉ là từ vựng học — đừng để dữ liệu bệnh nhân vào đây, và
+   đừng chia sẻ URL này cho người lạ.)
+5. Lấy URL database ở tab **Data**, thêm `/medanki_data.json` vào cuối, ví dụ:
+   `https://gen-lang-client-0215877844-default-rtdb.asia-southeast1.firebasedatabase.app/medanki_data.json`
+6. Trên web (máy tính): **⚙ Cài đặt & API key** → dán URL vào ô Firebase đồng
+   bộ đa thiết bị → **Lưu cài đặt** → bấm **Đồng bộ lên Firebase**. Thấy dòng
+   trạng thái “☁ Đã đồng bộ đa thiết bị…” dưới tiêu đề trang là xong bước này.
+7. Trên điện thoại/máy khác: mở cùng link web, vào Cài đặt dán **cùng URL đó**
+   → Lưu cài đặt. Web tự tải sổ từ về (thấy đủ thẻ). Từ đó mỗi lần mở trang
+   và sau mỗi lần học/lưu từ, các máy tự hợp nhất hai chiều: thẻ mới nhất ở
+   mỗi máy được giữ (theo `updatedAt` từng thẻ), thẻ đã xóa ở máy này không
+   bị “sống lại” ở máy kia, máy không bị ghi đè mất tiến độ.
+8. Điện thoại: bấm menu ⋮ của Chrome → **Thêm vào Màn hình chính** để mở app
+   nhanh như app thật. Lưu từ mới trên điện thoại bằng nút **＋ Thêm từ** ở
+   tab Danh sách từ; từ lưu bằng nút Save to MedAnki trên máy tính cũng tự
+   hiện trên điện thoại sau lần mở trang kế tiếp.
 
 ## Dữ liệu và API key
 
-- Sổ từ lưu trong `localStorage` của từng trình duyệt (mỗi máy một sổ riêng).
+- Sổ từ lưu trong `localStorage` của từng trình duyệt; khi đã cấu hình URL
+  Firebase ở Cài đặt, các máy tự hợp nhất sổ với nhau (xem mục trên).
   Lần đầu mở, web nạp bộ từ gốc từ `cards-seed.json` (56 thẻ trích từ dữ liệu
   extension đã lưu trên máy; đã loại 3 thẻ lưu nhầm chứa email cá nhân).
 - API key (Gemini/Groq/Azure) **không có trong mã nguồn**. Bạn tự dán key của

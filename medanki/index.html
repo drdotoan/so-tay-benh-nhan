@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#7c3aed">
 <title>MedAnki AI — Học tiếng Anh y khoa</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
 <style>
@@ -128,6 +129,7 @@
   .danger-link { background: none; border: none; color: #dc2626; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 0; }
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(80px); background: #0f172a; color: #fff; font-size: 12.5px; font-weight: 600; padding: 10px 16px; border-radius: 99px; z-index: 30; transition: transform .25s; max-width: 92vw; text-align: center; }
   #toast.show { transform: translateX(-50%) translateY(0); }
+  .sync-status { text-align: center; font-size: 11px; font-weight: 600; color: #0284c7; padding: 6px 16px 0; min-height: 0; }
 </style>
 </head>
 <body>
@@ -138,6 +140,7 @@
   </div>
 
   <div id="saveBanner" class="save-banner" style="display:none"></div>
+  <div id="syncStatus" class="sync-status" hidden></div>
 
   <div class="header-nav">
     <button class="tab-btn active" id="tabStudy" type="button">Ôn tập (Flashcard &amp; Dictation)</button>
@@ -277,9 +280,9 @@
     <label for="setRegion">Azure region</label>
     <input type="text" id="setRegion" placeholder="eastasia" autocomplete="off">
     <hr>
-    <label for="setFirebase">Firebase đồng bộ (không bắt buộc)</label>
-    <input type="text" id="setFirebase" placeholder="https://….firebasedatabase.app/medanki_data.json" autocomplete="off">
-    <p class="hint" style="margin-top:6px;">Nếu điền URL Firebase, mỗi lần học xong web sẽ tự đồng bộ toàn bộ sổ từ lên đó, và bạn có thể bấm “Tải từ Firebase” để lấy sổ từ ở máy khác.</p>
+    <label for="setFirebase">Firebase đồng bộ đa thiết bị (máy khác + điện thoại)</label>
+    <input type="text" id="setFirebase" placeholder="https://<project>-default-rtdb.asia-southeast1.firebasedatabase.app/medanki_data.json" autocomplete="off">
+    <p class="hint" style="margin-top:6px;">Dán URL Realtime Database của bạn vào đây (địa chỉ URL chỉ lưu trong trình duyệt này, không nằm trong mã nguồn web). Sau đó bấm <b>Đồng bộ lên Firebase</b> ở máy đầu tiên, và dán cùng URL này vào Cài đặt ở máy/điện thoại còn lại. Từ đó web tự hợp nhất sổ từ hai chiều mỗi khi mở trang và sau mỗi lần học/lưu từ — thẻ mới nhất ở mỗi máy đều được giữ, không máy nào bị ghi đè mất tiến độ.</p>
     <div class="sheet-msg" id="setMsg"></div>
     <div class="sheet-actions">
       <button class="btn-secondary" id="btnFirebasePull" type="button">Tải từ Firebase</button>
@@ -288,7 +291,10 @@
       <button class="btn-primary" id="btnSettingsSave" type="button">Lưu cài đặt</button>
     </div>
     <hr>
-    <button class="danger-link" id="btnReseed" type="button">Nạp lại bộ từ gốc (cards-seed.json) — hợp nhất, không xóa từ hiện có</button>
+    <button class="danger-link" id="btnReseed" type="button">Nạp lại bộ từ gốc (cards-seed.json) — hợp nhất, không xóa từ hiện có</button><br>
+    <button class="danger-link" id="btnExportJson" type="button" style="color:#0284c7">Tải file sổ từ (JSON) — chuyển máy thủ công / dự phòng</button><br>
+    <button class="danger-link" id="btnImportJson" type="button" style="color:#0284c7">Nhập file sổ từ (JSON) — hợp nhất vào sổ hiện tại</button>
+    <input type="file" id="importJsonFile" accept=".json,application/json" hidden>
   </div>
 </div>
 
@@ -310,6 +316,8 @@ let settings = { geminiKey: '', groqKey: '', azureKey: '', azureRegion: 'eastasi
 let currentAudioEl = null;
 let currentAudioUrl = null;
 let firebaseTimer = null;
+let deletedCards = []; // [{id, at}] — tombstone để xóa thẻ đồng bộ được sang máy khác
+let syncInFlight = false;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -323,17 +331,22 @@ function toast(msg) {
 }
 
 /* ---------- Lưu / tải ---------- */
-function save() {
+function persistLocal() {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify({ cards: allCards, settings, savedAt: Date.now() }));
+    localStorage.setItem(LS_KEY, JSON.stringify({ cards: allCards, deleted: deletedCards, settings, savedAt: Date.now() }));
   } catch (e) { toast('Lưu thất bại: bộ nhớ trình duyệt đầy?'); }
+}
+function save() {
+  persistLocal();
   scheduleFirebaseSync();
 }
+function stampCard(c) { c.updatedAt = Date.now(); return c; }
 
 async function loadAll() {
   let stored = null;
   try { stored = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) {}
   if (stored && stored.settings) settings = Object.assign(settings, stored.settings);
+  if (stored && Array.isArray(stored.deleted)) deletedCards = stored.deleted;
   if (stored && Array.isArray(stored.cards) && stored.cards.length) {
     allCards = stored.cards;
   } else {
@@ -358,32 +371,102 @@ function rebuildQueue() {
   if (countEl) countEl.textContent = allCards.length + ' từ đã lưu';
 }
 
-/* Đồng bộ Firebase (chỉ khi người dùng tự điền URL trong Cài đặt) */
+/* Đồng bộ Firebase đa thiết bị (chỉ khi người dùng tự điền URL trong Cài đặt).
+   Hợp nhất hai chiều theo updatedAt của từng thẻ: không ghi đè toàn bộ sổ,
+   nên học ở máy này xong mở máy kia vẫn còn tiến độ, và ngược lại. */
+function setSyncStatus(txt) {
+  const el = $('syncStatus');
+  if (!el) return;
+  el.hidden = !txt;
+  el.textContent = txt || '';
+}
+
+function cardStamp(c) { return c && c.updatedAt ? c.updatedAt : 0; }
+
+function mergeSyncState(localCards, remoteCards, localDeleted, remoteDeleted) {
+  const byId = new Map();
+  const consider = c => {
+    if (!c || !c.id) return;
+    const cur = byId.get(c.id);
+    if (!cur) { byId.set(c.id, c); return; }
+    const a = cardStamp(cur), b = cardStamp(c);
+    if (b > a) { byId.set(c.id, c); return; }
+    if (b === a) {
+      // Thẻ đời cũ (chưa có updatedAt): bản ôn nhiều lần hơn thắng
+      const score = x => (x.reps || 0) * 1000 + (x.interval || 0);
+      if (score(c) > score(cur)) byId.set(c.id, c);
+    }
+  };
+  (localCards || []).forEach(consider);
+  (remoteCards || []).forEach(consider);
+
+  const delMap = new Map();
+  [...(localDeleted || []), ...(remoteDeleted || [])].forEach(d => {
+    if (d && d.id && d.at) {
+      const cur = delMap.get(d.id);
+      if (!cur || d.at > cur) delMap.set(d.id, d.at);
+    }
+  });
+
+  const cards = [...byId.values()].filter(c => {
+    const at = delMap.get(c.id);
+    if (!at) return true;
+    const addedAt = c.addedAt ? (Date.parse(c.addedAt) || 0) : 0;
+    return Math.max(cardStamp(c), addedAt) > at; // thẻ sửa sau lúc xóa thì sống lại
+  });
+  cards.sort((a, b) => String(b.addedAt || '').localeCompare(String(a.addedAt || '')));
+  return { cards, deleted: [...delMap.entries()].map(([id, at]) => ({ id, at })) };
+}
+
+async function fetchRemoteState() {
+  const res = await fetch(settings.firebaseUrl, { cache: 'no-cache' });
+  if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+  const data = await res.json().catch(() => null);
+  return {
+    cards: data && Array.isArray(data.vocabCards) ? data.vocabCards : [],
+    deleted: data && Array.isArray(data.deleted) ? data.deleted : []
+  };
+}
+
 function scheduleFirebaseSync() {
   if (!settings.firebaseUrl) return;
   clearTimeout(firebaseTimer);
-  firebaseTimer = setTimeout(() => pushToFirebase().catch(() => {}), 1500);
+  firebaseTimer = setTimeout(() => syncNow(false), 1500);
 }
-async function pushToFirebase() {
-  if (!settings.firebaseUrl) throw new Error('Chưa điền Firebase URL trong Cài đặt.');
-  const res = await fetch(settings.firebaseUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ updatedAt: Date.now(), vocabCards: allCards })
-  });
-  if (!res.ok) throw new Error('Firebase trả về HTTP ' + res.status);
-}
-async function pullFromFirebase() {
-  if (!settings.firebaseUrl) throw new Error('Chưa điền Firebase URL trong Cài đặt.');
-  const res = await fetch(settings.firebaseUrl, { cache: 'no-cache' });
-  if (!res.ok) throw new Error('Firebase trả về HTTP ' + res.status);
-  const data = await res.json();
-  const cards = data && Array.isArray(data.vocabCards) ? data.vocabCards : [];
-  if (!cards.length) throw new Error('Firebase chưa có dữ liệu thẻ nào.');
-  allCards = cards;
-  save();
-  rebuildQueue();
-  renderStudyView();
+
+async function syncNow(manual) {
+  if (!settings.firebaseUrl) {
+    if (manual) toast('Chưa điền Firebase URL trong Cài đặt.');
+    return false;
+  }
+  if (syncInFlight) return false;
+  syncInFlight = true;
+  setSyncStatus('⏳ Đang đồng bộ đa thiết bị...');
+  try {
+    const remote = await fetchRemoteState();
+    const merged = mergeSyncState(allCards, remote.cards, deletedCards, remote.deleted);
+    allCards = merged.cards;
+    deletedCards = merged.deleted;
+    persistLocal();
+    rebuildQueue();
+    renderStudyView();
+    renderCardsList();
+    const res = await fetch(settings.firebaseUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ updatedAt: Date.now(), vocabCards: allCards, deleted: deletedCards })
+    });
+    if (!res.ok) throw new Error('Firebase HTTP ' + res.status);
+    const t = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    setSyncStatus('☁ Đã đồng bộ đa thiết bị lúc ' + t + ' — ' + allCards.length + ' thẻ');
+    return true;
+  } catch (e) {
+    setSyncStatus('⚠️ Đồng bộ lỗi: ' + e.message);
+    if (manual) toast('Đồng bộ lỗi: ' + e.message);
+    return false;
+  } finally {
+    syncInFlight = false;
+  }
 }
 
 /* ---------- Âm thanh: Azure nếu có key, không thì giọng đọc trình duyệt ---------- */
@@ -712,7 +795,7 @@ async function handleReveal() {
       if (vi) { activeCard.sentence_vi = vi; $('fcTrans').textContent = vi; changed = true; }
     }
     const idx = allCards.findIndex(c => c.id === activeCard.id);
-    if (changed && idx !== -1) { allCards[idx] = activeCard; save(); }
+    if (changed && idx !== -1) { stampCard(activeCard); allCards[idx] = activeCard; save(); }
   }
 }
 
@@ -764,7 +847,7 @@ function rateCard(grade) {
   }
 
   const idx = allCards.findIndex(c => c.id === activeCard.id);
-  if (idx !== -1) { allCards[idx] = activeCard; save(); }
+  if (idx !== -1) { stampCard(activeCard); allCards[idx] = activeCard; save(); }
 
   renderStudyView();
 }
@@ -838,6 +921,7 @@ function renderCardsList() {
       const removed = allCards[idx];
       if (!confirm('Xóa từ "' + (removed.word || '') + '" khỏi sổ từ?')) return;
       allCards.splice(idx, 1);
+      if (removed && removed.id) deletedCards.push({ id: removed.id, at: Date.now() });
       save();
       rebuildQueue();
       renderCardsList();
@@ -896,6 +980,7 @@ $('btnAddSave').onclick = async () => {
     cloze_sentence: cloze,
     collocations: '',
     addedAt: new Date().toISOString(),
+    updatedAt: Date.now(),
     sourceTitle: '',
     reps: 0,
     interval: 0,
@@ -967,7 +1052,7 @@ $('importFile').addEventListener('change', async e => {
     allCards.push(Object.assign({
       id: 'card_' + Math.random().toString(36).slice(2, 11),
       pos: '', clinical_definition: '', collocations: '',
-      addedAt: new Date().toISOString(), sourceTitle: '',
+      addedAt: new Date().toISOString(), updatedAt: Date.now(), sourceTitle: '',
       reps: 0, interval: 0, easeFactor: 2.5, dueDate: Date.now()
     }, card));
     added++;
@@ -1001,34 +1086,28 @@ $('btnSettingsSave').onclick = () => {
   save();
   const m = $('setMsg');
   m.className = 'sheet-msg ok';
-  m.textContent = '✓ Đã lưu cài đặt trong trình duyệt này.';
+  m.textContent = '✓ Đã lưu cài đặt trong trình duyệt này.' +
+    (settings.firebaseUrl ? ' Đang đồng bộ hai chiều với Firebase...' : '');
   toast('Đã lưu cài đặt.');
+  // Có URL Firebase thì đồng bộ hợp nhất ngay, không ghi đè mất dữ liệu máy kia
+  if (settings.firebaseUrl) syncNow(false);
 };
-$('btnFirebasePush').onclick = async () => {
+async function syncFromSettingsButton(okText) {
   const m = $('setMsg');
-  m.className = 'sheet-msg'; m.textContent = 'Đang đồng bộ...';
-  // lưu URL vừa nhập trước khi đẩy
+  m.className = 'sheet-msg'; m.textContent = 'Đang đồng bộ hai chiều...';
   settings.firebaseUrl = $('setFirebase').value.trim();
-  try {
-    await pushToFirebase();
-    save();
-    m.className = 'sheet-msg ok'; m.textContent = '✓ Đã đồng bộ ' + allCards.length + ' thẻ lên Firebase.';
-  } catch (e) {
-    m.className = 'sheet-msg err'; m.textContent = 'Lỗi: ' + e.message;
+  persistLocal();
+  const ok = await syncNow(true);
+  if (ok) {
+    m.className = 'sheet-msg ok';
+    m.textContent = '✓ ' + okText + ' (' + allCards.length + ' thẻ).';
+  } else {
+    m.className = 'sheet-msg err';
+    m.textContent = 'Lỗi đồng bộ — kiểm tra lại URL Firebase, và trong Firebase Console nhớ Publish rules đọc/ghi. Dòng trạng thái ngay dưới tiêu đề trang có ghi lỗi cụ thể.';
   }
-};
-$('btnFirebasePull').onclick = async () => {
-  const m = $('setMsg');
-  m.className = 'sheet-msg'; m.textContent = 'Đang tải...';
-  settings.firebaseUrl = $('setFirebase').value.trim();
-  try {
-    await pullFromFirebase();
-    m.className = 'sheet-msg ok'; m.textContent = '✓ Đã tải sổ từ từ Firebase.';
-    toast('Đã tải sổ từ từ Firebase.');
-  } catch (e) {
-    m.className = 'sheet-msg err'; m.textContent = 'Lỗi: ' + e.message;
-  }
-};
+}
+$('btnFirebasePush').onclick = () => syncFromSettingsButton('Đã hợp nhất sổ từ với Firebase');
+$('btnFirebasePull').onclick = () => syncFromSettingsButton('Đã hợp nhất sổ từ với Firebase');
 $('btnReseed').onclick = async () => {
   if (!confirm('Hợp nhất bộ từ gốc (cards-seed.json) vào sổ hiện tại? Các từ đã có sẽ không bị trùng.')) return;
   try {
@@ -1045,6 +1124,43 @@ $('btnReseed').onclick = async () => {
     toast('Không nạp được bộ từ gốc: ' + e.message);
   }
 };
+
+/* Sao lưu/chuyển máy thủ công bằng file JSON (hợp nhất, không ghi đè) */
+$('btnExportJson').onclick = () => {
+  if (!allCards.length) return toast('Sổ từ đang trống.');
+  const data = {
+    app: 'medanki-web', version: 1, exportedAt: new Date().toISOString(),
+    vocabCards: allCards, deleted: deletedCards
+  };
+  const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'MedAnki_so-tu_' + Date.now() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('btnImportJson').onclick = () => $('importJsonFile').click();
+$('importJsonFile').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const cards = Array.isArray(data) ? data : (data && Array.isArray(data.vocabCards) ? data.vocabCards : []);
+    if (!cards.length) throw new Error('File không có thẻ nào.');
+    const merged = mergeSyncState(allCards, cards, deletedCards,
+      data && Array.isArray(data.deleted) ? data.deleted : []);
+    allCards = merged.cards;
+    deletedCards = merged.deleted;
+    save();
+    rebuildQueue();
+    renderStudyView();
+    toast('Đã nhập/hợp nhất sổ từ: ' + allCards.length + ' thẻ.');
+  } catch (err) {
+    toast('Nhập file lỗi: ' + err.message);
+  }
+});
 
 /* ---------- Bookmarklet "Save to MedAnki" (thay extension) ----------
    Hàm này chạy ngay trên trang web người dùng đang đọc: lấy từ bôi đen,
@@ -1205,7 +1321,7 @@ async function handleSaveParam() {
     word_vi: wordVi, definition_vi: wordVi, clinical_definition: wordVi,
     sentence_context: sentence, sentence_vi: sentVi,
     cloze_sentence: cloze, collocations: '',
-    addedAt: new Date().toISOString(), sourceTitle: title,
+    addedAt: new Date().toISOString(), updatedAt: Date.now(), sourceTitle: title,
     reps: 0, interval: 0, easeFactor: 2.5, dueDate: Date.now()
   };
   allCards.unshift(card);
@@ -1223,6 +1339,8 @@ async function handleSaveParam() {
   await loadAll();
   await handleSaveParam();
   renderStudyView();
+  // Có cấu hình Firebase thì tự hợp nhất với các máy khác ngay khi mở trang
+  if (settings.firebaseUrl) syncNow(false);
 })();
 </script>
 </body>
