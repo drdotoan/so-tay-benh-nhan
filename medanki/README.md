@@ -6,8 +6,35 @@ bị nào qua GitHub Pages:
 
 https://drdotoan.github.io/so-tay-benh-nhan/medanki/
 
-Extension cũ giữ nguyên, không thay đổi gì: extension vẫn dùng để bôi đen lưu
-từ trên trang báo, còn bản web này dùng để ôn tập mọi nơi.
+Extension cũ trong Chrome vẫn còn đó, nhưng từ nay không cần dùng nữa nếu bạn
+cài nút lưu nhanh bên dưới — cài xong xuôi thì xóa extension được.
+
+## Lưu từ từ mọi trang web bằng nút “Save to MedAnki” (thay extension)
+
+Trong tab **Danh sách từ** của bản web có link
+**📌 Save to MedAnki — kéo thả vào thanh dấu trang**:
+
+1. Hiện thanh dấu trang bằng `Ctrl+Shift+B` (nếu chưa thấy), kéo thả link đó
+   vào thanh dấu trang. (Cách khác: bấm **Copy mã bookmarklet** rồi dán vào
+   ô URL của một dấu trang mới.)
+2. Mở bất kỳ bài báo/trang tiếng Anh nào, bôi đen từ cần lưu (tối đa 5 từ).
+3. Bấm nút **Save to MedAnki** trên thanh dấu trang. Một tab web MedAnki mở
+   ra ở dạng cửa sổ nhỏ, tự lưu từ vào sổ (kèm IPA/nghĩa tiếng Việt nếu popup
+   MediTrans đang mở, thiếu thì web tự tra bằng AI/Google Translate), hiện
+   thông báo đã lưu rồi tự đóng. Lưu trùng cùng một từ + câu sẽ bị bỏ qua.
+
+Nút này chỉ là một dấu trang chạy đoạn mã ngắn do chính trình duyệt của bạn
+thực thi — không cần extension, và dữ liệu đi thẳng vào bản web online này.
+
+### Xóa extension cũ sau khi cài nút trên
+
+1. Test trước: lưu thử 1 từ bằng nút mới, mở tab Danh sách từ kiểm tra đã có.
+2. Đối chiếu số thẻ: bản web có 56 thẻ gốc. Nếu extension còn thẻ nào web chưa
+   có (lưu sau thời điểm xuất bản web), mở sidepanel của extension → tab
+   Danh sách từ → **Xuất CSV Anki**, rồi ở bản web bấm **Nhập file** chọn file đó.
+3. Vào `chrome://extensions`, tìm **MedAnki AI** → **Remove**. Thư mục
+   `Desktop\MedAnki_App` trên máy có thể xóa sau (muốn giữ làm bản cũ dự phòng
+   cũng được, extension đã gỡ là không chạy nữa).
 
 ## Tính năng
 

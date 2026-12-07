@@ -92,6 +92,21 @@
   .btn-del { background: none; border: none; color: #94a3b8; font-size: 11px; cursor: pointer; }
   .btn-del:hover { color: #dc2626; }
 
+  /* Banner khi lưu từ từ trang khác qua bookmarklet */
+  .save-banner { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 10px 16px 0; background: #f0fdf4; border: 1px solid #bbf7d0; color: #14532d; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45; }
+  .save-banner.err { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .banner-btn { background: #fff; border: 1px solid currentColor; color: inherit; font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+
+  /* Thẻ hướng dẫn bookmarklet */
+  .bm-card { background: #f5f3ff; border: 1.5px dashed #c4b5fd; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .bm-card h3 { font-size: 13.5px; font-weight: 800; color: #5b21b6; margin-bottom: 8px; }
+  .bm-card p { font-size: 12.5px; color: #334155; line-height: 1.6; }
+  .bm-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+  .bm-drag { background: #7c3aed; color: #fff; text-decoration: none; font-size: 12.5px; font-weight: 700; padding: 10px 16px; border-radius: 8px; cursor: grab; }
+  .bm-drag:hover { background: #6d28d9; }
+  .bm-drag:active { cursor: grabbing; }
+  .bm-note { font-size: 11.5px; color: #64748b; }
+
   /* Modal (thêm từ / cài đặt) */
   .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 20; display: none; align-items: flex-end; justify-content: center; }
   .overlay.open { display: flex; }
@@ -121,6 +136,8 @@
     <div class="brand">🃏 MedAnki AI<small>Học tiếng Anh y khoa online — flashcard &amp; dictation</small></div>
     <button class="btn-settings" id="btnOpenSettings" type="button">⚙ Cài đặt &amp; API key</button>
   </div>
+
+  <div id="saveBanner" class="save-banner" style="display:none"></div>
 
   <div class="header-nav">
     <button class="tab-btn active" id="tabStudy" type="button">Ôn tập (Flashcard &amp; Dictation)</button>
@@ -202,6 +219,17 @@
     </div>
 
     <div id="listContainer">
+      <div class="bm-card">
+        <h3>📌 Lưu từ từ mọi trang web — nút “Save to MedAnki” (không cần extension)</h3>
+        <p>1. Kéo thả link tím dưới đây vào <b>thanh dấu trang</b> của Chrome (chưa thấy thanh dấu trang thì bấm <b>Ctrl+Shift+B</b>).<br>
+        2. Mở bất kỳ bài báo/trang tiếng Anh nào, <b>bôi đen từ</b> cần lưu.<br>
+        3. Bấm nút <b>Save to MedAnki</b> trên thanh dấu trang → tab MedAnki online mở ra, tự lưu từ (kèm nghĩa/IPA/bản dịch nếu có) rồi tự đóng. Xong bước này là xóa được extension MedAnki cũ.</p>
+        <div class="bm-row">
+          <a id="bookmarkletLink" class="bm-drag" href="#">📌 Save to MedAnki — kéo thả vào thanh dấu trang</a>
+          <button class="btn-secondary" id="btnCopyBookmarklet" type="button">Copy mã bookmarklet</button>
+        </div>
+        <p class="bm-note">Cách khác: bấm Copy, tạo dấu trang mới (Ctrl+D trên trang bất kỳ → Sửa) rồi dán mã vào ô URL. Nếu bấm nút mà không thấy tab nào mở, hãy cho phép popup cho trang web bạn đang đọc. Từ được lưu vào sổ của chính trình duyệt này; muốn dùng chung với điện thoại/máy khác thì cấu hình Firebase đồng bộ ở nút ⚙ Cài đặt.</p>
+      </div>
       <div class="list-header">
         <span style="font-size: 11.5px; color: #64748b;" id="countText">0 từ đã lưu</span>
         <div class="list-actions">
@@ -1018,10 +1046,182 @@ $('btnReseed').onclick = async () => {
   }
 };
 
+/* ---------- Bookmarklet "Save to MedAnki" (thay extension) ----------
+   Hàm này chạy ngay trên trang web người dùng đang đọc: lấy từ bôi đen,
+   câu chứa từ, và IPA/nghĩa nếu popup MediTrans đang mở (giống content.js
+   cũ), rồi mở tab web MedAnki với các tham số lưu từ. Chỉ dùng ASCII để
+   mã javascript: không bị hỏng khi lưu thành bookmark. */
+function medankiBookmarklet() {
+  var WEB = 'https://drdotoan.github.io/so-tay-benh-nhan/medanki/';
+  var sel = window.getSelection();
+  var word = sel ? sel.toString().trim() : '';
+  if (!word || word.length < 2 || word.split(/\s+/).length > 5) {
+    alert('MedAnki: hay boi den 1 tu (toi da 5 tu) truoc, roi bam lai nut Save to MedAnki.');
+    return;
+  }
+  function getSentence(text) {
+    try {
+      var node = sel.anchorNode;
+      var full = node ? (node.textContent || '') : '';
+      var parts = full.split(/(?<=[.!?])\s+/);
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].toLowerCase().indexOf(text.toLowerCase()) !== -1) return parts[i].trim();
+      }
+      return full.slice(0, 300).trim();
+    } catch (e) { return ''; }
+  }
+  function sniffMediTrans() {
+    var ipa = '', wordVi = '';
+    var VI = /[\u00C0-\u024F\u1EA0-\u1EF9\u0111\u0110]/;
+    try {
+      var all = Array.prototype.slice.call(document.querySelectorAll('[id*="meditrans" i], [class*="meditrans" i], [id*="trans" i], div[style*="z-index"]'));
+      var cands = all.filter(function (el) {
+        var t = el.innerText || '';
+        return el.id !== 'medanki-quick-btn' && t.length > 0 && t.length < 1500;
+      });
+      var raw = '';
+      if (cands.length) {
+        var best = null;
+        for (var i = 0; i < cands.length; i++) {
+          var t = cands[i].innerText || '';
+          if (t.indexOf('/') !== -1 && VI.test(t)) { best = cands[i]; break; }
+        }
+        raw = (best || cands[0]).innerText || '';
+      }
+      if (raw) {
+        var m = raw.match(/\/[^\/\n\r\t]+\//);
+        if (m) ipa = m[0].trim();
+        var lines = raw.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l; });
+        for (var j = 0; j < lines.length; j++) {
+          if (VI.test(lines[j]) && lines[j].charAt(0) !== '/') {
+            wordVi = lines[j].replace(/^(?:Nghĩa|Dịch|Định nghĩa|Vietnamese|VN|Từ vựng)[\s:：-]*/gi, '').trim();
+            break;
+          }
+        }
+      }
+    } catch (e) {}
+    return { ipa: ipa, wordVi: wordVi };
+  }
+  try {
+    var t = document.createElement('div');
+    t.textContent = 'MedAnki: dang luu "' + word + '" len web...';
+    t.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:999999;background:#7c3aed;color:#fff;font:600 13px system-ui,sans-serif;padding:8px 14px;border-radius:99px';
+    document.body.appendChild(t);
+    setTimeout(function () { try { t.remove(); } catch (e) {} }, 2500);
+  } catch (e) {}
+  var found = sniffMediTrans();
+  var url = WEB + '?save=1&autoclose=1'
+    + '&word=' + encodeURIComponent(word)
+    + '&sentence=' + encodeURIComponent(getSentence(word))
+    + '&title=' + encodeURIComponent(document.title || '')
+    + '&ipa=' + encodeURIComponent(found.ipa || '')
+    + '&word_vi=' + encodeURIComponent(found.wordVi || '');
+  var w = window.open(url, 'medanki-save', 'popup=yes,width=560,height=680');
+  if (!w) {
+    prompt('Trinh duyet chan popup. Copy duong link nay mo sang tab moi de luu tu:', url);
+  }
+}
+const BOOKMARKLET_URL = 'javascript:(' + medankiBookmarklet.toString() + ')()';
+
+(function wireBookmarklet() {
+  const link = $('bookmarkletLink');
+  if (link) link.href = BOOKMARKLET_URL;
+  const btn = $('btnCopyBookmarklet');
+  if (btn) btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(BOOKMARKLET_URL);
+      toast('Đã copy mã bookmarklet — dán vào ô URL của dấu trang mới.');
+    } catch (e) {
+      prompt('Copy mã bookmarklet sau:', BOOKMARKLET_URL);
+    }
+  };
+})();
+
+/* ---------- Lưu từ khi tab web được mở từ bookmarklet (?save=1...) ---------- */
+async function handleSaveParam() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('save') !== '1') return;
+  const clean = v => (v || '').trim();
+  const word = clean(q.get('word')).replace(/\s+/g, ' ');
+  const sentence = clean(q.get('sentence'));
+  const title = clean(q.get('title'));
+  let wordVi = clean(q.get('word_vi'));
+  let ipa = clean(q.get('ipa'));
+  const autoclose = q.get('autoclose') === '1';
+  // Xóa params khỏi URL ngay để người dùng không F5 lưu trùng
+  history.replaceState(null, '', location.pathname);
+
+  const banner = $('saveBanner');
+  const showBanner = (text, isErr, wordToShow, viToShow) => {
+    banner.className = 'save-banner' + (isErr ? ' err' : '');
+    banner.style.display = 'flex';
+    banner.innerHTML = '';
+    const span = document.createElement('span');
+    span.innerHTML = text;
+    banner.appendChild(span);
+    if (wordToShow !== undefined) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'banner-btn';
+      btn.textContent = 'Đóng tab này';
+      btn.onclick = () => window.close();
+      banner.appendChild(btn);
+    }
+  };
+
+  if (!word) {
+    showBanner('⚠️ MedAnki không đọc được từ được gửi lên. Hãy bôi đen từ trên trang kia rồi bấm lại nút Save to MedAnki.', true);
+    return;
+  }
+
+  const dup = allCards.some(c =>
+    ((c.word || '').toLowerCase() === word.toLowerCase()) &&
+    ((c.sentence_context || '') === sentence));
+  if (dup) {
+    showBanner('ℹ️ Từ “<b>' + esc(word) + '</b>” đã có trong sổ — không lưu trùng.', false, word);
+    if (autoclose) setTimeout(() => window.close(), 2000);
+    return;
+  }
+
+  showBanner('⏳ Đang lưu từ “<b>' + esc(word) + '</b>” lên MedAnki online...', false);
+
+  let sentVi = '';
+  if (sentence) sentVi = await fallbackTranslate(sentence);
+  let pos = '';
+  if (!ipa || !wordVi) {
+    const meta = await resolveWordMeta(word, sentence);
+    if (!ipa && meta.ipa) ipa = meta.ipa.startsWith('/') ? meta.ipa : '/' + meta.ipa + '/';
+    if (meta.pos) pos = meta.pos;
+    if (!wordVi && meta.word_vi) wordVi = isVietnamese(meta.word_vi) || !wordVi ? meta.word_vi : wordVi;
+  }
+  if (!wordVi) wordVi = await fallbackTranslate(word);
+
+  const cloze = sentence
+    ? sentence.replace(new RegExp(word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '{{c1::' + word + '}}')
+    : word;
+  const card = {
+    id: 'card_' + Math.random().toString(36).slice(2, 11),
+    word, ipa: ipa || '', pos,
+    word_vi: wordVi, definition_vi: wordVi, clinical_definition: wordVi,
+    sentence_context: sentence, sentence_vi: sentVi,
+    cloze_sentence: cloze, collocations: '',
+    addedAt: new Date().toISOString(), sourceTitle: title,
+    reps: 0, interval: 0, easeFactor: 2.5, dueDate: Date.now()
+  };
+  allCards.unshift(card);
+  save();
+  rebuildQueue();
+
+  showBanner('✅ Đã lưu “<b>' + esc(word) + '</b>”' + (wordVi ? ' — ' + esc(wordVi) : '') + ' vào MedAnki online.', false, word);
+  toast('Đã lưu vào MedAnki: ' + word);
+  if (autoclose) setTimeout(() => window.close(), 2500);
+}
+
 /* ---------- Khởi động ---------- */
 (async function init() {
   if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
   await loadAll();
+  await handleSaveParam();
   renderStudyView();
 })();
 </script>
