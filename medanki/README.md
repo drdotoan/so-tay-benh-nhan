@@ -26,6 +26,15 @@ Trong tab **Danh sách từ** của bản web có link
 Nút này chỉ là một dấu trang chạy đoạn mã ngắn do chính trình duyệt của bạn
 thực thi — không cần extension, và dữ liệu đi thẳng vào bản web online này.
 
+### Khi thanh dấu trang đang ẩn (chỉ hiện ở trang trống)
+
+Gán từ khóa cho dấu trang: `Ctrl+Shift+O` → chuột phải nút Save to MedAnki →
+**Sửa** → điền ô **Từ khóa** (ví dụ `med`) → Lưu. Sau đó khi cần lưu, không
+cần hiện thanh dấu trang: bôi đen từ → `Ctrl+L` → gõ `med` → `Tab` → `Enter`
+(không gõ thêm gì) là nút được gọi ngay trên trang đang đọc. Dự phòng khác:
+menu ⋮ → **Bookmarks and lists** → bấm nút; hoặc `Ctrl+Shift+B` hiện thanh
+tạm thời.
+
 ### Xóa extension cũ sau khi cài nút trên
 
 1. Test trước: lưu thử 1 từ bằng nút mới, mở tab Danh sách từ kiểm tra đã có.
