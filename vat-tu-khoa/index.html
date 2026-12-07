@@ -144,7 +144,9 @@ const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const today=()=>new Date().toISOString().slice(0,10);
+const p2=n=>String(n).padStart(2,'0');
+/* ngày theo giờ máy (Việt Nam); toISOString() là giờ UTC nên trước 7 giờ sáng bị lùi 1 ngày */
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;};
 const days=d=>Math.round((new Date(d)-new Date(today()))/864e5);
 const canWrite=()=>role==='staff'||role==='admin';
 const byId=id=>items.find(x=>x.id===id);
@@ -242,10 +244,10 @@ function migrateBom(){ /* chuyển 'Bơm tiêm điện' từ Vật tư sang nhó
   for(const x of items){ if(x.name==='Bơm tiêm điện'&&x.kind==='sup'&&!migrated.has(x.id)){ migrated.add(x.id);
     db.collection('items').doc(x.id).update({kind:'equip',group:'Máy thở',unit:'',qty:num(x.qty)??num(x.std)??13,inUse:0,broken:0,std:null,used:null,loanable:true}).catch(()=>migrated.delete(x.id)); } }
 }
-function render(){
+function render(force){
   if(!me||!role) return;
   const a=document.activeElement;
-  if(a&&a.tagName==='INPUT'&&a.closest&&a.closest('#main')){ pending=true; return; }
+  if(!force&&a&&a.tagName==='INPUT'&&a.closest&&a.closest('#main')){ pending=true; return; }
   pending=false;
   const npend=users.filter(u=>u.role==='pending').length;
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
@@ -938,7 +940,7 @@ function histHTML(){
   const made=loans.filter(l=>l.date===d);
   const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
   const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả '+esc(l.returnDate||''):'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div>${photoLinks(l)}${l.returned&&(l.returnNote||(l.returnPhotos||[]).length)?`<div class="muted" style="margin-top:4px">${l.dir==='out'?'Nhận lại':'Trả'}: ${esc(l.returnNote||'')}</div>${photoLinks({photos:l.returnPhotos})}`:''}</div>`;
-  return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render()">
+  return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render(1)">
     <div><button class="ghost" onclick="exportHand()">Xuất file Word bàn giao</button></div></div>
     <h3>Bàn giao tua</h3>${handHTML()}
     <h3>Mượn / cho mượn trong ngày</h3>${made.map(ln).join('')||'<p class="muted">Không có.</p>'}
