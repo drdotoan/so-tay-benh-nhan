@@ -99,6 +99,7 @@ svg text{font-size:12px;fill:#667085}
     <button data-v="list" onclick="go('list')">Bệnh nhân</button>
     <button data-v="analysis" onclick="go('analysis')">Phân tích AI</button>
     <button data-v="evidence" onclick="go('evidence')">Bằng chứng lâm sàng</button>
+    <button data-v="synthesis" onclick="go('synthesis')">Tổng hợp cuối</button>
     <button data-v="tasks" onclick="go('tasks')">Việc cần làm</button>
   </div>
   <main id="main"><div class="spinner"></div></main>
@@ -241,7 +242,7 @@ function go(v){ state.view=v; render(); }
 function render(){
   if(!db) return;
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===state.view));
-  const VIEWS={home:homeHTML,tasks:allTasksHTML,list:listHTML,analysis:analysisHTML,evidence:evidenceTopHTML};
+  const VIEWS={home:homeHTML,tasks:allTasksHTML,list:listHTML,analysis:analysisHTML,evidence:evidenceTopHTML,synthesis:synthesisTopHTML};
   $('#main').innerHTML = (VIEWS[state.view]||listHTML)();
 }
 function pBadges(p){ return `<span class="badge ${p.setting==='NT'?'nt':''}">${p.setting==='NT'?'Nội trú':'PK ngoài'}</span>${p.status==='closed'?'<span class="badge closed">Kết thúc</span>':''}`; }
@@ -369,8 +370,8 @@ function renderPanel(){
   const nl=g=>(p.labs||[]).filter(l=>labGroup(l.test)===g).length, ni=m=>(p.imaging||[]).filter(x=>m(x.modality)).length;
   const nc=(p.care||[]).filter(c=>c.status!=='done').length;
   const T=[['info','Thông tin'],['visits',`Diễn biến (${(p.visits||[]).length})`],['labs',`Xét nghiệm (${(p.labs||[]).length+(p.micro||[]).length})`],['imaging',`Chẩn đoán hình ảnh (${(p.imaging||[]).length})`],['ai',`Phân tích AI (${(p.aiAnalyses||[]).length})`],['evidence',`Bằng chứng (${(p.evidence||[]).length})`],['care',`Chăm sóc (${nc})`],['meds',`Thuốc (${(p.meds||[]).filter(m=>m.status!=='stopped').length})`],
-           ['files',`Tệp (${(p.files||[]).length})`],['tasks',`Việc cần làm (${(p.tasks||[]).filter(k=>!k.done).length})`]];
-  const B={info:infoHTML,visits:visitsHTML,care:careHTML,labs:labsView,imaging:imagingView,meds:medsHTML,files:filesHTML,tasks:tasksHTML,ai:aiHTML,evidence:evidenceHTMLp}[state.tab](p);
+           ['files',`Tệp (${(p.files||[]).length})`],['tasks',`Việc cần làm (${(p.tasks||[]).filter(k=>!k.done).length})`],['synthesis','Tổng hợp cuối']];
+  const B={info:infoHTML,visits:visitsHTML,care:careHTML,labs:labsView,imaging:imagingView,meds:medsHTML,files:filesHTML,tasks:tasksHTML,ai:aiHTML,evidence:evidenceHTMLp,synthesis:synthesisHTML}[state.tab](p);
   $('#panel').innerHTML=`<div class="phead"><div class="in">
       <button class="ghost" style="padding-left:0" onclick="closePanel()">← Quay lại</button>
       <div style="font-size:18px;font-weight:700">${esc(p.name)}</div>
@@ -626,6 +627,106 @@ function evidenceHTMLp(p){
 }
 function addEvidence(id){ formModal('Thêm ghi chú bằng chứng',EVF,{date:today(),source:'pubmed'},async o=>{ const p=P(id); (p.evidence||=[]).push({id:uid(),...o}); touch(p); await commit(); }); }
 function editEvidence(id,eid){ const p=P(id), e=(p.evidence||[]).find(x=>x.id===eid); formModal('Sửa ghi chú bằng chứng',EVF,e,async o=>{ Object.assign(e,o); touch(p); await commit(); }); }
+
+/* ---------- Tổng hợp cuối: gói dữ liệu đã khử định danh để đánh giá tổng thể ---------- */
+function buildCaseSummary(p){
+  const L=[];
+  const ageY=age(p.yob);
+  L.push('TỔNG HỢP CA BỆNH — bản đã khử định danh để đánh giá tổng thể');
+  L.push('Tuổi: '+(ageY!=null?ageY:'không rõ')+(p.sex?' | Giới: '+p.sex:'')+' | Nơi điều trị: '+(SETTING[p.setting]||''));
+  if(p.dx) L.push('Chẩn đoán đã ghi: '+p.dx);
+  if(p.history) L.push('Tiền sử/ghi chú nền: '+p.history);
+  const lastVisit=[...(p.visits||[])].sort((a,b)=>b.date.localeCompare(a.date))[0];
+  if(lastVisit){
+    L.push('');
+    L.push('Lần khám gần nhất ('+fmt(lastVisit.date)+', '+(lastVisit.kind||'')+'):');
+    if(lastVisit.hpi) L.push('- Bệnh sử hiện tại: '+lastVisit.hpi);
+    if(lastVisit.vitals||lastVisit.exam) L.push('- Khám lâm sàng: '+[lastVisit.vitals,lastVisit.exam].filter(Boolean).join(' — '));
+    if(lastVisit.text) L.push('- Nội dung ghi chú: '+lastVisit.text);
+    if(lastVisit.plan) L.push('- Nhận định/xử trí: '+lastVisit.plan);
+  }
+  const lastLab={};
+  (p.labs||[]).forEach(l=>{ if(!lastLab[l.test]||l.date>=lastLab[l.test].date) lastLab[l.test]=l; });
+  const abLabs=Object.values(lastLab).map(l=>({l,f:flag(l.value,l.lo,l.hi)})).filter(x=>x.f);
+  if(abLabs.length){
+    L.push('');
+    L.push('Xét nghiệm bất thường gần nhất:');
+    abLabs.slice(0,20).forEach(({l,f})=>L.push('- '+l.test+' '+l.value+' '+(l.unit||'')+' ('+fmt(l.date)+') '+(f==='H'?'cao':'thấp')));
+  }
+  const micros=[...(p.micro||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  if(micros.length){
+    L.push('');
+    L.push('Vi sinh gần nhất:');
+    micros.forEach(m=>L.push('- '+fmt(m.date)+': '+String(m.text||'').slice(0,200)));
+  }
+  const imgs=[...(p.imaging||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  if(imgs.length){
+    L.push('');
+    L.push('Chẩn đoán hình ảnh gần nhất:');
+    imgs.forEach(x=>L.push('- '+fmt(x.date)+' | '+x.modality+' | '+(x.region||'')+': '+String(x.result||'').slice(0,300)));
+  }
+  const ais=[...(p.aiAnalyses||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  if(ais.length){
+    L.push('');
+    L.push('Phân tích AI đã ghi nhận:');
+    ais.slice(0,5).forEach(a=>L.push('- '+fmt(a.date)+' | '+a.module+' | '+(AI_STATUS[a.status]||a.status||'')+(a.output?': '+String(a.output).slice(0,200):'')+(a.qc?' | Nghiệm thu: '+String(a.qc).slice(0,150):'')));
+  }
+  const meds=(p.meds||[]).filter(m=>m.status!=='stopped');
+  if(meds.length){
+    L.push('');
+    L.push('Thuốc đang dùng: '+meds.map(m=>m.name+(m.dose?', '+m.dose:'')+(m.freq?', '+m.freq:'')).join('; '));
+  }
+  const evs=[...(p.evidence||[])].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+  if(evs.length){
+    L.push('');
+    L.push('Bằng chứng đã tra cứu:');
+    evs.forEach(e=>L.push('- '+fmt(e.date)+' ('+({pubmed:'PubMed',openevidence:'OpenEvidence'}[e.source]||e.source||'')+'): '+String(e.findings||e.question||'').slice(0,300)));
+  }
+  const openTasks=(p.tasks||[]).filter(k=>!k.done);
+  if(openTasks.length){ L.push(''); L.push('Việc còn tồn: '+openTasks.map(k=>k.text).join('; ')); }
+  L.push('');
+  L.push('Yêu cầu: đánh giá tổng thể các dữ liệu trên — chẩn đoán phân biệt, mức độ phù hợp của từng nguồn dữ liệu, bước xử trí/xét nghiệm tiếp theo cần ưu tiên, và các điểm còn thiếu thông tin.');
+  return L.join('\n');
+}
+function synthesisHTML(p){
+  const s=p.synthesis||{};
+  const summary=s.summary||buildCaseSummary(p);
+  return `<div class="note" style="margin:0 0 10px">Bản tổng hợp dưới đây <b>đã loại bỏ họ tên, mã bệnh nhân, số điện thoại, địa chỉ, mã chụp và đường dẫn PACS</b>. Hãy rà soát rồi mới dán sang OpenEvidence hoặc giao cho OpenCode đánh giá. Kết quả đánh giá tổng thể ghi ở ô bên dưới và lưu trong hồ sơ.</div>
+  <div class="row" style="margin-bottom:10px;flex-wrap:wrap">
+    <button onclick="document.getElementById('synSummary').value=buildCaseSummary(P('${p.id}'))">↻ Tạo lại từ dữ liệu hồ sơ</button>
+    <button onclick="copySynthesis()">📋 Sao chép bản tổng hợp</button>
+    <a href="https://www.openevidence.com/" target="_blank" rel="noopener noreferrer"><button>🌐 Mở OpenEvidence</button></a>
+  </div>
+  <div class="card"><h2>Bản tổng hợp đã khử định danh</h2>
+  <textarea id="synSummary" style="min-height:260px">${esc(summary)}</textarea>
+  <h3 style="margin:12px 0 4px">Đánh giá tổng thể (OpenEvidence / bác sĩ)</h3>
+  <textarea id="synResult" style="min-height:140px" placeholder="Dán kết quả đánh giá tổng thể từ OpenEvidence (kèm trích dẫn) hoặc ghi nhận định tổng hợp của bác sĩ…">${esc(s.result||'')}</textarea>
+  <div id="synmsg" class="mut" style="margin-top:6px">${s.date?'Đã lưu bản tổng hợp ngày '+fmt(s.date):''}</div>
+  <div class="actions"><button class="pri" onclick="saveSynthesis('${p.id}')">Lưu tổng hợp</button></div></div>`;
+}
+function copySynthesis(){
+  const t=document.getElementById('synSummary'); if(!t) return;
+  const done=()=>{ const m=document.getElementById('synmsg'); if(m) m.textContent='Đã sao chép bản tổng hợp.'; };
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t.value).then(done).catch(()=>{ t.select(); document.execCommand('copy'); done(); }); }
+  else { t.select(); document.execCommand('copy'); done(); }
+}
+async function saveSynthesis(id){
+  const p=P(id);
+  p.synthesis={date:today(),summary:document.getElementById('synSummary').value.trim(),result:document.getElementById('synResult').value.trim()};
+  touch(p); await commit();
+  const m=document.getElementById('synmsg'); if(m) m.textContent='Đã lưu bản tổng hợp.';
+}
+function synthesisTopHTML(){
+  const act=db.patients.filter(p=>p.status!=='closed');
+  const countOf=(p,k)=>(p[k]||[]).length;
+  const rows=act.slice().sort((a,b)=>(b.updated||'').localeCompare(a.updated||''));
+  return `<div class="note" style="margin:0 0 10px">Đoạn cuối của quy trình: gom bệnh sử, khám, xét nghiệm, hình ảnh, kết quả AI và bằng chứng đã có trong hồ sơ thành <b>một bản tổng hợp đã khử định danh</b>, rồi dùng OpenEvidence đánh giá tổng thể trước khi bác sĩ kết luận.</div>
+  <div class="card"><h2>Ca chờ tổng hợp cuối</h2>
+  ${rows.length?rows.map(p=>`<div class="item click" onclick="openPatient('${p.id}','synthesis')"><div class="grow">
+    <div><span class="pname">${esc(p.name)}</span> <span class="mut">${p.synthesis&&p.synthesis.result?'Đã có đánh giá tổng thể':''}</span></div>
+    <div class="mut">XN: ${countOf(p,'labs')+countOf(p,'micro')} · CĐHA: ${countOf(p,'imaging')} · AI: ${countOf(p,'aiAnalyses')} · Bằng chứng: ${countOf(p,'evidence')}</div></div>
+    <div><button class="sm pri" onclick="event.stopPropagation();openPatient('${p.id}','synthesis')">Tổng hợp cuối</button></div></div>`).join(''):'<div class="empty">Chưa có bệnh nhân nào đang theo dõi.</div>'}</div>`;
+}
 
 /* ---------- Thuốc & đơn thuốc ---------- */
 const MF=[{k:'name',label:'Tên thuốc (biệt dược), hàm lượng',req:true,ph:'VD: Amlodipin 5 mg'},
