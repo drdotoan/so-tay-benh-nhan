@@ -485,7 +485,7 @@ const IMG_GRP=g=>x=>g==='all'?true:g==='endo'?x.modality==='Nội soi':g==='gpb'
 const IMG_DEF={all:'Siêu âm',img:'Siêu âm',endo:'Nội soi',gpb:'Giải phẫu bệnh'};
 function imagingHTML(p,grp){
   const v=[...(p.imaging||[])].filter(IMG_GRP(grp)).sort((a,b)=>b.date.localeCompare(a.date));
-  return `<div style="margin-bottom:10px">${uploadBtn(p.id)}</div>
+  return `${(grp==='all'||grp==='img')?dicomPanelHTML('p_'+p.id,p.id):''}<div style="margin-bottom:10px">${uploadBtn(p.id)}</div>
   <div class="row" style="margin-bottom:10px"><button onclick="addImg('${p.id}','${IMG_DEF[grp]}')">⌨︎ Nhập tay</button><button onclick="qrImg('${p.id}')">📷 Đọc QR từ ảnh</button><button onclick="qrPdf('${p.id}')">📄 Đọc QR từ PDF báo cáo</button><button onclick="addSkinPhoto('${p.id}')">🖼 Ảnh tổn thương da</button></div>
   <div class="note" style="margin:0 0 10px">Chỉ lưu đường dẫn để mở lại, <b>không lưu ảnh chụp</b>. Đường dẫn có thể cho phép xem ảnh, nên đừng chia sẻ cho người khác.</div>
   <div class="card">${v.length?v.map(x=>{ const u=safeUrl(x.link); return `<div class="item"><div class="grow">
@@ -566,34 +566,7 @@ function analysisHTML(){
   const regions=['all',...new Set(AI_MODULES.map(m=>m.region))];
   const runs=[['all','Mọi cách chạy'],['online','Upload online chính thức'],['colab','Colab'],['kaggle','Kaggle GPU']];
   const list=AI_MODULES.filter(m=>(analRegion==='all'||m.region===analRegion)&&(analRun==='all'||m.runKey===analRun));
-  return `<div class="card"><h2>Đẩy file DICOM lên xử lý</h2>
-  <p class="mut">Kéo thả file <b>ZIP DICOM</b> (tải từ nút “Download serie” trong viewer PACS) hoặc <b>PDF kết quả</b> vào ô dưới đây — file được gửi thẳng xuống helper local trên máy này (cổng 8765), tự tách series, ẩn danh và đóng gói zip. Bạn chỉ cần bấm <b>Đồng ý</b> hay <b>Không</b> trước khi gửi lên AI. Hoặc dán link PDF/link PACS ở ô dưới.</p>
-  <div id="dropZone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả file ZIP DICOM hoặc PDF"
-    style="border:2px dashed #8aa; padding:18px; text-align:center; cursor:pointer; border-radius:8px; margin-bottom:10px"
-    onclick="document.getElementById('pdfFileInput').click()"
-    ondragover="event.preventDefault();this.style.borderColor='#2563eb'"
-    ondragleave="this.style.borderColor='#8aa'"
-    ondrop="onDropDicom(event)">
-    📂 <b>Kéo thả file vào đây</b> hoặc bấm để chọn file (.zip DICOM / .pdf)<br>
-    <span class="mut">File chỉ đi tới helper trên máy của bạn — không qua máy chủ nào khác.</span>
-  </div>
-  <input type="file" id="pdfFileInput" accept="application/pdf,.pdf,.zip,application/zip,application/x-zip-compressed" style="display:none" onchange="onPickDicomFile(this)">
-  <div id="uploadProgRow" class="row" style="display:none;align-items:center;gap:8px;margin-bottom:8px">
-    <progress id="uploadProgress" value="0" max="100" style="flex:1;height:18px"></progress>
-    <span id="uploadPct" class="mut">0%</span><span id="uploadName" class="mut" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%"></span>
-  </div>
-  <div class="row" style="flex-wrap:wrap">
-    <input id="pdfLinkInput" placeholder="Dán link PDF kết quả hoặc link PACS (https://...)" style="flex:1;min-width:240px">
-    <button class="pri" onclick="processPdfOnline()">📥 Tải DICOM về máy</button>
-  </div>
-  <div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center">
-    <button class="sm" onclick="scanInbox(true)">🔄 Quét thư mục inbox</button>
-    <label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="autoInbox" checked onchange="syncInboxPoll()"> tự quét mỗi 15 giây</label>
-    <span class="mut">(helper tự ẩn danh rồi chuyển file gốc ra khỏi OneDrive)</span>
-  </div>
-  <div id="pdfProcStatus" class="mut" style="white-space:pre-wrap;margin-top:8px"></div>
-  <div id="pdfProcResult"></div>
-  </div>
+  return `${dicomPanelHTML('top','')}
   <div class="note" style="margin:0 0 10px">Chỉ upload dữ liệu <b>đã ẩn danh</b> lên cloud. TotalSegmentator Online là dịch vụ upload-là-chạy chính thức; các module còn lại chạy bằng notebook Colab/Kaggle (GPU đám mây) — laptop chỉ cần trình duyệt. Kết quả phải được bác sĩ nghiệm thu trong hồ sơ bệnh nhân (tab “Phân tích AI”).</div>
   <div class="row" style="margin-bottom:10px;flex-wrap:wrap">${regions.map(r=>`<button class="sm ${analRegion===r?'pri':''}" onclick="analRegion='${r}';render()">${r==='all'?'Mọi vùng':esc(r)}</button>`).join('')}
   <select style="width:auto" onchange="analRun=this.value;render()">${runs.map(([k,l])=>`<option value="${k}" ${analRun===k?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -613,20 +586,75 @@ function syncInboxPoll(){
   if(inboxTimer) return;
   inboxTimer=setInterval(()=>{ if(document.getElementById('autoInbox')?.checked) scanInbox(false); },15000);
 }
-function renderPipeline(j, note){
-  const st=document.getElementById('pdfProcStatus'), out=document.getElementById('pdfProcResult');
+function dicomId(ctx,base){ return (ctx&&ctx!=='top') ? base+'_'+ctx : base; }
+function dicomPanelHTML(ctx,pid){
+  const I=n=>dicomId(ctx,n), per=!!pid;
+  return `<div class="card"><h2>${per?'Đẩy DICOM cho bệnh nhân này':'Đẩy file DICOM lên xử lý'}</h2>
+  <p class="mut">Kéo thả file <b>ZIP DICOM</b> (tải từ nút “Download serie” trong viewer PACS) hoặc <b>PDF kết quả</b> vào ô dưới đây — file được gửi thẳng xuống helper local trên máy này (cổng 8765), tự tách series, ẩn danh và đóng gói zip.${per?' Xử lý xong hệ thống <b>tự ghi vào tab Chẩn đoán hình ảnh và Phân tích AI của bệnh nhân này</b>.':''} Bạn chỉ cần bấm <b>Đồng ý</b> hay <b>Không</b> trước khi gửi lên AI. Hoặc dán link PDF/link PACS ở ô dưới.</p>
+  <div id="${I('dropZone')}" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả file ZIP DICOM hoặc PDF"
+    style="border:2px dashed #8aa; padding:18px; text-align:center; cursor:pointer; border-radius:8px; margin-bottom:10px"
+    onclick="document.getElementById('${I('pdfFileInput')}').click()"
+    ondragover="event.preventDefault();this.style.borderColor='#2563eb'"
+    ondragleave="this.style.borderColor='#8aa'"
+    ondrop="onDropDicom(event,'${ctx}','${per?pid:''}')">
+    📂 <b>Kéo thả file vào đây</b> hoặc bấm để chọn file (.zip DICOM / .pdf)<br>
+    <span class="mut">File chỉ đi tới helper trên máy của bạn — không qua máy chủ nào khác.</span>
+  </div>
+  <input type="file" id="${I('pdfFileInput')}" accept="application/pdf,.pdf,.zip,application/zip,application/x-zip-compressed" style="display:none" onchange="onPickDicomFile(this,'${ctx}','${per?pid:''}')">
+  <div id="${I('uploadProgRow')}" class="row" style="display:none;align-items:center;gap:8px;margin-bottom:8px">
+    <progress id="${I('uploadProgress')}" value="0" max="100" style="flex:1;height:18px"></progress>
+    <span id="${I('uploadPct')}" class="mut">0%</span><span id="${I('uploadName')}" class="mut" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%"></span>
+  </div>
+  <div class="row" style="flex-wrap:wrap">
+    <input id="${I('pdfLinkInput')}" placeholder="Dán link PDF kết quả hoặc link PACS (https://...)" style="flex:1;min-width:240px">
+    <button class="pri" onclick="processPdfOnline('${ctx}','${per?pid:''}')">📥 Tải DICOM về máy</button>
+  </div>
+  ${per?'':`<div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center">
+    <button class="sm" onclick="scanInbox(true)">🔄 Quét thư mục inbox</button>
+    <label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="autoInbox" checked onchange="syncInboxPoll()"> tự quét mỗi 15 giây</label>
+    <span class="mut">(helper tự ẩn danh rồi chuyển file gốc ra khỏi OneDrive)</span>
+  </div>`}
+  <div id="${I('pdfProcStatus')}" class="mut" style="white-space:pre-wrap;margin-top:8px"></div>
+  <div id="${I('pdfProcResult')}"></div>
+  </div>`;
+}
+function dicomModality(m){ return {CT:'CT',MR:'MRI',US:'Siêu âm',CR:'X-quang',DX:'X-quang'}[(m||'').toUpperCase()]||'Khác'; }
+async function recordDicomToPatient(pid,j,srcName){
+  const p=P(pid); if(!p||!j||!j.caseId) return;
+  const ser=(j.series||[]).map(s=>`${s.description||s.slug}: ${s.count} ảnh, ${s.zip_mb||'?'} MB`).join('\n');
+  const rec=j.recommended;
+  const outTxt=[`DICOM ca ${j.caseId} (ẩn danh: ${j.anonymized?'rồi':'CHƯA'})${srcName?' — '+srcName:''}`,
+    j.caseDir?`Thư mục: ${j.caseDir}`:'', ser?('Series:\n'+ser):'',
+    rec?`Gói đề xuất AI: ${rec.slug}.zip (task ${rec.task})`:'', j.route?`Route: ${j.route}`:''].filter(Boolean).join('\n');
+  (p.aiAnalyses||=[]);
+  let a=p.aiAnalyses.find(x=>(x.output||'').includes('DICOM ca '+j.caseId));
+  if(!a){
+    a={id:uid(),date:today(),modality:dicomModality(j.modality),module:'DICOM — gói sẵn sàng đưa lên AI'+(rec?(' (TotalSegmentator '+rec.task+')'):''),status:'pending',output:outTxt,qc:''};
+    p.aiAnalyses.push(a);
+  }else if(j.caseDir&&!a.output.includes(j.caseDir)){ a.output=outTxt; }
+  const imgTxt=`DICOM đã tải & ẩn danh trên máy — ca ${j.caseId}, ${(j.series||[]).length} series (${(j.series||[]).reduce((n,s)=>n+(+s.count||0),0)} ảnh). Chi tiết + gói AI ở tab Phân tích AI.`;
+  if(!(p.imaging||[]).some(x=>(x.result||'').includes('ca '+j.caseId+','))){
+    (p.imaging||=[]).push({id:uid(),date:today(),modality:dicomModality(j.modality),region:'',acc:'',result:imgTxt,link:''});
+  }
+  touch(p); await commit();
+}
+function renderPipeline(j, note, ctx, pid){
+  ctx=ctx||'top';
+  const st=document.getElementById(dicomId(ctx,'pdfProcStatus')), out=document.getElementById(dicomId(ctx,'pdfProcResult'));
   if(st) st.textContent=note||('Xong: DICOM đã nằm trong OneDrive tại: '+(j.caseDir||''));
   if(!out||!j) return;
   const rec=j.recommended;
   out.innerHTML='<div class="card"><h2>Gói sẵn sàng đưa lên AI</h2>'
    +`<div class="mut" style="margin-bottom:6px">Ca: <code>${esc(j.caseId||'')}</code> · Ẩn danh: <b>${j.anonymized?'rồi':'CHƯA'}</b> · Route: ${esc(j.route||'')}</div>`
    +(j.series||[]).map(s=>`<div class="item"><div class="grow"><div><b>${esc(s.description||s.slug)}</b> <span class="badge">${esc(s.modality||'')}</span> <span class="mut">${s.count} ảnh · ${esc(String(s.zip_mb||''))} MB</span></div></div></div>`).join('')
-   +(rec?`<div class="note" style="margin-top:8px">Đề xuất tự động: gửi gói <b>${esc(rec.slug)}.zip</b> (đã ẩn danh) lên TotalSegmentator, task <b>${esc(rec.task)}</b>.</div><div class="row" style="margin-top:8px"><button class="pri" onclick="aiAnalyzePackage('${esc(j.caseId)}','${esc(rec.slug)}','${esc(rec.task)}')">🤖 Đồng ý đưa lên AI</button><button onclick="declineAi()">Không</button></div>`:'<div class="mut" style="margin-top:8px">Route này chưa có dịch vụ upload tự động chính thức — gói zip vẫn nằm trên máy để chạy notebook.</div>')
+   +(rec?`<div class="note" style="margin-top:8px">Đề xuất tự động: gửi gói <b>${esc(rec.slug)}.zip</b> (đã ẩn danh) lên TotalSegmentator, task <b>${esc(rec.task)}</b>.</div><div class="row" style="margin-top:8px"><button class="pri" onclick="aiAnalyzePackage('${esc(j.caseId)}','${esc(rec.slug)}','${esc(rec.task)}','${ctx}','${pid||''}')">🤖 Đồng ý đưa lên AI</button><button onclick="declineAi('${ctx}')">Không</button></div>`:'<div class="mut" style="margin-top:8px">Route này chưa có dịch vụ upload tự động chính thức — gói zip vẫn nằm trên máy để chạy notebook.</div>')
    +'</div>';
 }
-async function uploadViaWeb(f){
-  const st=document.getElementById('pdfProcStatus'), row=document.getElementById('uploadProgRow'),
-        bar=document.getElementById('uploadProgress'), pct=document.getElementById('uploadPct'), nm=document.getElementById('uploadName');
+async function uploadViaWeb(f,ctx,pid){
+  ctx=ctx||'top';
+  const I=n=>dicomId(ctx,n);
+  const st=document.getElementById(I('pdfProcStatus')), row=document.getElementById(I('uploadProgRow')),
+        bar=document.getElementById(I('uploadProgress')), pct=document.getElementById(I('uploadPct')), nm=document.getElementById(I('uploadName'));
   const fail=m=>{ if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed|status.?0/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi đẩy file: ')+m; if(row) row.style.display='none'; };
   if(!/\.zip$/i.test(f.name)&&!/\.pdf$/i.test(f.name)){ fail('Chỉ nhận file .zip (DICOM) hoặc .pdf'); return; }
   if(row) row.style.display='flex';
@@ -649,37 +677,40 @@ async function uploadViaWeb(f){
   if(bar) bar.value=100;
   if(pct) pct.textContent='100%';
   _ptkRoute=j.route||'';
-  renderPipeline(j,'Đã nhận file qua web, xử lý xong: '+(j.caseDir||''));
+  let note='Đã nhận file qua web, xử lý xong: '+(j.caseDir||'');
+  if(pid){ await recordDicomToPatient(pid,j,f.name); note='Đã đẩy & ghi vào hồ sơ bệnh nhân này: '+(j.caseDir||'')+' — xem tab Chẩn đoán hình ảnh / Phân tích AI.'; }
+  renderPipeline(j,note,ctx,pid);
 }
-function onPickDicomFile(inp){ if(inp&&inp.files&&inp.files[0]) uploadViaWeb(inp.files[0]); }
-function onDropDicom(e){
+function onPickDicomFile(inp,ctx,pid){ if(inp&&inp.files&&inp.files[0]) uploadViaWeb(inp.files[0],ctx,pid); }
+function onDropDicom(e,ctx,pid){
   e.preventDefault();
-  const dz=document.getElementById('dropZone'); if(dz) dz.style.borderColor='#8aa';
+  if(e.currentTarget) e.currentTarget.style.borderColor='#8aa';
   const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
   if(!f) return;
-  const inp=document.getElementById('pdfFileInput');
+  const inp=document.getElementById(dicomId(ctx||'top','pdfFileInput'));
   try{ const dt=new DataTransfer(); dt.items.add(f); if(inp) inp.files=dt.files; }catch(_){}
-  uploadViaWeb(f);
+  uploadViaWeb(f,ctx,pid);
 }
-async function processPdfOnline(){
-  const st=document.getElementById('pdfProcStatus');
+async function processPdfOnline(ctx,pid){
+  ctx=ctx||'top'; const I=n=>dicomId(ctx,n);
+  const st=document.getElementById(I('pdfProcStatus'));
   const fail=m=>{ if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi xử lý: ')+m; };
   try{
     if(st) st.textContent='Đang xử lý bằng helper local (giải nén/QR → tách series → ẩn danh → đóng zip). File lớn có thể mất vài phút…';
     let r;
-    const fi=document.getElementById('pdfFileInput');
+    const fi=document.getElementById(I('pdfFileInput'));
     const f=fi&&fi.files&&fi.files[0];
-    if(f){ await uploadViaWeb(f); return; }
-    {
-      const url=(document.getElementById('pdfLinkInput')?.value||'').trim();
-      if(!url){ if(st) st.textContent='Hãy dán link PDF/link PACS hoặc chọn file PDF/ZIP.'; return; }
-      const isPacs=/viewershare|pacs/i.test(url) && !/\.pdf($|\?)/i.test(url);
-      r=await fetch(HELPER+(isPacs?'/api/from-pacs-url':'/api/from-pdf-url'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isPacs?{pacsUrl:url}:{pdfUrl:url})});
-    }
+    if(f){ await uploadViaWeb(f,ctx,pid); return; }
+    const url=(document.getElementById(I('pdfLinkInput'))?.value||'').trim();
+    if(!url){ if(st) st.textContent='Hãy dán link PDF/link PACS hoặc chọn file PDF/ZIP.'; return; }
+    const isPacs=/viewershare|pacs/i.test(url) && !/\.pdf($|\?)/i.test(url);
+    r=await fetch(HELPER+(isPacs?'/api/from-pacs-url':'/api/from-pdf-url'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isPacs?{pacsUrl:url}:{pdfUrl:url})});
     const j=await r.json().catch(()=>({ok:false,error:'Phản hồi không hợp lệ (HTTP '+r.status+')'}));
     if(!r.ok||!j.ok) throw new Error(j.error||('HTTP '+r.status));
     _ptkRoute=j.route||'';
-    renderPipeline(j);
+    let note;
+    if(pid){ await recordDicomToPatient(pid,j,'link PDF/PACS'); note='Đã tải & ghi vào hồ sơ bệnh nhân này: '+(j.caseDir||'')+' — xem tab Chẩn đoán hình ảnh / Phân tích AI.'; }
+    renderPipeline(j,note,ctx,pid);
   }catch(e){ fail(e.message); }
 }
 async function scanInbox(manual){
@@ -697,15 +728,28 @@ async function scanInbox(manual){
     if(cases.length>1&&st) st.textContent+=' · '+cases.length+' ca trong inbox.';
   }catch(e){ if(manual&&st) st.textContent='Không quét được inbox: '+e.message; }
 }
-function declineAi(){ const st=document.getElementById('pdfProcStatus'); if(st) st.textContent='Đã dừng theo lựa chọn của bạn. DICOM chỉ nằm trên máy của bạn, chưa gửi đi đâu.'; }
-async function aiAnalyzePackage(caseId,slug,task){
-  const st=document.getElementById('pdfProcStatus');
+function declineAi(ctx){ ctx=ctx||'top'; const st=document.getElementById(dicomId(ctx,'pdfProcStatus')); if(st) st.textContent='Đã dừng theo lựa chọn của bạn. DICOM chỉ nằm trên máy của bạn, chưa gửi đi đâu.'; }
+async function aiAnalyzePackage(caseId,slug,task,ctx,pid){
+  ctx=ctx||'top';
+  const st=document.getElementById(dicomId(ctx,'pdfProcStatus'));
   try{
     if(st) st.textContent='Đang gửi gói đã ẩn danh lên TotalSegmentator (task '+task+'), chờ kết quả…';
     const r=await fetch(HELPER+'/api/ai-analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({caseId,zipSlug:slug,task,consent:true})});
     const j=await r.json().catch(()=>({ok:false,error:'Phản hồi không hợp lệ (HTTP '+r.status+')'}));
     if(!r.ok||!j.ok) throw new Error(j.error||('HTTP '+r.status));
-    if(st) st.textContent='AI xong (task '+j.task+'). Kết quả: '+(j.finalUrl||'')+((j.links&&j.links.length)?'\n'+j.links.join('\n'):'\nXem thư mục ai/ trong thư mục ca.');
+    if(pid){
+      const p=P(pid);
+      if(p){
+        (p.aiAnalyses||=[]);
+        let a=p.aiAnalyses.find(x=>(x.output||'').includes('DICOM ca '+caseId));
+        const add=`AI task ${j.task}: ${j.finalUrl||''}`+((j.links&&j.links.length)?'\n'+j.links.join('\n'):'')+(j.localSegmentationsZip?('\nFile kết quả local: '+j.localSegmentationsZip):'');
+        if(a){ if(!a.output.includes(j.finalUrl||'\0x')) a.output=(a.output||'')+'\n'+add; a.status='result'; }
+        else p.aiAnalyses.push({id:uid(),date:today(),modality:'Khác',module:'TotalSegmentator '+j.task,status:'result',output:add,qc:''});
+        touch(p); await commit();
+      }
+    }
+    const st2=document.getElementById(dicomId(ctx,'pdfProcStatus'));
+    if(st2) st2.textContent='AI xong (task '+j.task+'). Kết quả: '+(j.finalUrl||'')+((j.links&&j.links.length)?'\n'+j.links.join('\n'):'\nXem thư mục ai/ trong thư mục ca.')+(pid?'\nĐã ghi vào tab Phân tích AI của bệnh nhân (chờ nghiệm thu).':'');
     if(j.finalUrl) window.open(j.finalUrl,'_blank','noopener');
   }catch(e){ if(st) st.textContent='Không gọi được helper/AI: '+e.message; }
 }
@@ -737,6 +781,7 @@ const AIF=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'modality'
 function aiHTML(p){
   const v=[...(p.aiAnalyses||[])].sort((a,b)=>b.date.localeCompare(a.date));
   return `<div class="note" style="margin:0 0 10px">Chỉ upload dữ liệu <b>đã ẩn danh</b> lên cloud. Kết quả AI phải được bác sĩ nghiệm thu trên overlay trước khi dùng cho kết luận.</div>
+  ${dicomPanelHTML('p_'+p.id,p.id)}
   <div class="row" style="margin-bottom:10px"><button class="pri" onclick="addAI('${p.id}')">＋ Thêm phân tích AI</button></div>
   <div class="card">${v.length?v.map(a=>`<div class="item"><div class="grow">
     <div><b>${fmt(a.date)}</b> <span class="badge">${esc(a.modality||'')}</span> <span class="badge ${a.status==='done'?'':'warn'}">${esc(AI_STATUS[a.status]||a.status||'')}</span></div>
