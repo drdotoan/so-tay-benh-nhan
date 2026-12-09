@@ -566,13 +566,26 @@ function analysisHTML(){
   const regions=['all',...new Set(AI_MODULES.map(m=>m.region))];
   const runs=[['all','Mọi cách chạy'],['online','Upload online chính thức'],['colab','Colab'],['kaggle','Kaggle GPU']];
   const list=AI_MODULES.filter(m=>(analRegion==='all'||m.region===analRegion)&&(analRun==='all'||m.runKey===analRun));
-  return `<div class="card"><h2>Tự động từ PDF / ZIP DICOM</h2>
-  <p class="mut">Dán link PDF có mã QR, link PACS, hoặc chọn file <b>PDF</b> / <b>ZIP DICOM</b> (zip tải từ nút “Download serie” trong viewer PACS): helper local trên máy này (cổng 8765) tự giải QR, tách series, ẩn danh và đóng gói zip. Bạn chỉ cần bấm <b>Đồng ý</b> hay <b>Không</b> trước khi gửi lên AI. Cách nhanh nhất: chép file zip vào <code>dicom-cases\\inbox\\</code>, panel tự quét và xử lý.</p>
+  return `<div class="card"><h2>Đẩy file DICOM lên xử lý</h2>
+  <p class="mut">Kéo thả file <b>ZIP DICOM</b> (tải từ nút “Download serie” trong viewer PACS) hoặc <b>PDF kết quả</b> vào ô dưới đây — file được gửi thẳng xuống helper local trên máy này (cổng 8765), tự tách series, ẩn danh và đóng gói zip. Bạn chỉ cần bấm <b>Đồng ý</b> hay <b>Không</b> trước khi gửi lên AI. Hoặc dán link PDF/link PACS ở ô dưới.</p>
+  <div id="dropZone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả file ZIP DICOM hoặc PDF"
+    style="border:2px dashed #8aa; padding:18px; text-align:center; cursor:pointer; border-radius:8px; margin-bottom:10px"
+    onclick="document.getElementById('pdfFileInput').click()"
+    ondragover="event.preventDefault();this.style.borderColor='#2563eb'"
+    ondragleave="this.style.borderColor='#8aa'"
+    ondrop="onDropDicom(event)">
+    📂 <b>Kéo thả file vào đây</b> hoặc bấm để chọn file (.zip DICOM / .pdf)<br>
+    <span class="mut">File chỉ đi tới helper trên máy của bạn — không qua máy chủ nào khác.</span>
+  </div>
+  <input type="file" id="pdfFileInput" accept="application/pdf,.pdf,.zip,application/zip,application/x-zip-compressed" style="display:none" onchange="onPickDicomFile(this)">
+  <div id="uploadProgRow" class="row" style="display:none;align-items:center;gap:8px;margin-bottom:8px">
+    <progress id="uploadProgress" value="0" max="100" style="flex:1;height:18px"></progress>
+    <span id="uploadPct" class="mut">0%</span><span id="uploadName" class="mut" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%"></span>
+  </div>
   <div class="row" style="flex-wrap:wrap">
     <input id="pdfLinkInput" placeholder="Dán link PDF kết quả hoặc link PACS (https://...)" style="flex:1;min-width:240px">
     <button class="pri" onclick="processPdfOnline()">📥 Tải DICOM về máy</button>
   </div>
-  <div class="row" style="margin-top:8px"><input type="file" id="pdfFileInput" accept="application/pdf,.pdf,.zip,application/zip,application/x-zip-compressed" style="flex:1"><span class="mut">hoặc chọn file PDF / ZIP DICOM trên máy</span></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center">
     <button class="sm" onclick="scanInbox(true)">🔄 Quét thư mục inbox</button>
     <label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="autoInbox" checked onchange="syncInboxPoll()"> tự quét mỗi 15 giây</label>
@@ -611,6 +624,43 @@ function renderPipeline(j, note){
    +(rec?`<div class="note" style="margin-top:8px">Đề xuất tự động: gửi gói <b>${esc(rec.slug)}.zip</b> (đã ẩn danh) lên TotalSegmentator, task <b>${esc(rec.task)}</b>.</div><div class="row" style="margin-top:8px"><button class="pri" onclick="aiAnalyzePackage('${esc(j.caseId)}','${esc(rec.slug)}','${esc(rec.task)}')">🤖 Đồng ý đưa lên AI</button><button onclick="declineAi()">Không</button></div>`:'<div class="mut" style="margin-top:8px">Route này chưa có dịch vụ upload tự động chính thức — gói zip vẫn nằm trên máy để chạy notebook.</div>')
    +'</div>';
 }
+async function uploadViaWeb(f){
+  const st=document.getElementById('pdfProcStatus'), row=document.getElementById('uploadProgRow'),
+        bar=document.getElementById('uploadProgress'), pct=document.getElementById('uploadPct'), nm=document.getElementById('uploadName');
+  const fail=m=>{ if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed|status.?0/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi đẩy file: ')+m; if(row) row.style.display='none'; };
+  if(!/\.zip$/i.test(f.name)&&!/\.pdf$/i.test(f.name)){ fail('Chỉ nhận file .zip (DICOM) hoặc .pdf'); return; }
+  if(row) row.style.display='flex';
+  if(bar) bar.value=0;
+  if(pct) pct.textContent='0%';
+  if(nm) nm.textContent=f.name+' ('+Math.round(f.size/1048576)+' MB)';
+  if(st) st.textContent='Đang đẩy file xuống helper local trên máy này… File lớn mất vài giây tới vài phút, đừng đóng trang.';
+  const url=HELPER+'/api/upload-file?filename='+encodeURIComponent(f.name);
+  const j=await new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();
+    xhr.open('POST',url);
+    xhr.timeout=3600000;
+    xhr.upload.onprogress=e=>{ if(e.lengthComputable){ const p=Math.round(100*e.loaded/e.total); if(bar) bar.value=p; if(pct) pct.textContent=p+'%'; } };
+    xhr.onload=()=>{ let body={}; try{ body=JSON.parse(xhr.responseText||'{}'); }catch(_){} if(xhr.status>=200&&xhr.status<300&&body.ok) resolve(body); else reject(new Error(body.error||('HTTP '+xhr.status))); };
+    xhr.onerror=()=>reject(new Error('Failed to fetch'));
+    xhr.ontimeout=()=>reject(new Error('Hết thời gian chờ khi đẩy file'));
+    xhr.send(f);
+  }).catch(e=>{ fail(e.message); return null; });
+  if(!j) return;
+  if(bar) bar.value=100;
+  if(pct) pct.textContent='100%';
+  _ptkRoute=j.route||'';
+  renderPipeline(j,'Đã nhận file qua web, xử lý xong: '+(j.caseDir||''));
+}
+function onPickDicomFile(inp){ if(inp&&inp.files&&inp.files[0]) uploadViaWeb(inp.files[0]); }
+function onDropDicom(e){
+  e.preventDefault();
+  const dz=document.getElementById('dropZone'); if(dz) dz.style.borderColor='#8aa';
+  const f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];
+  if(!f) return;
+  const inp=document.getElementById('pdfFileInput');
+  try{ const dt=new DataTransfer(); dt.items.add(f); if(inp) inp.files=dt.files; }catch(_){}
+  uploadViaWeb(f);
+}
 async function processPdfOnline(){
   const st=document.getElementById('pdfProcStatus');
   const fail=m=>{ if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi xử lý: ')+m; };
@@ -619,11 +669,8 @@ async function processPdfOnline(){
     let r;
     const fi=document.getElementById('pdfFileInput');
     const f=fi&&fi.files&&fi.files[0];
-    if(f){
-      const isZip=/\.zip$/i.test(f.name)||/zip/i.test(f.type||'');
-      const dataBase64=await new Promise((res,rej)=>{ const rd=new FileReader(); rd.onload=()=>res(String(rd.result).split(',')[1]); rd.onerror=rej; rd.readAsDataURL(f); });
-      r=await fetch(HELPER+(isZip?'/api/from-zip-upload':'/api/from-pdf-upload'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:f.name,dataBase64})});
-    }else{
+    if(f){ await uploadViaWeb(f); return; }
+    {
       const url=(document.getElementById('pdfLinkInput')?.value||'').trim();
       if(!url){ if(st) st.textContent='Hãy dán link PDF/link PACS hoặc chọn file PDF/ZIP.'; return; }
       const isPacs=/viewershare|pacs/i.test(url) && !/\.pdf($|\?)/i.test(url);
