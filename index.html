@@ -245,12 +245,25 @@ function render(){
   const VIEWS={home:homeHTML,tasks:allTasksHTML,list:listHTML,analysis:analysisHTML,evidence:evidenceTopHTML,synthesis:synthesisTopHTML};
   $('#main').innerHTML = (VIEWS[state.view]||listHTML)();
   if(typeof syncInboxPoll==='function') syncInboxPoll();
+  if(typeof loadRecentCases==='function'&&document.getElementById('recentCases')) loadRecentCases('top','');
 }
 function pBadges(p){ return `<span class="badge ${p.setting==='NT'?'nt':''}">${p.setting==='NT'?'Nội trú':'PK ngoài'}</span>${p.status==='closed'?'<span class="badge closed">Kết thúc</span>':''}`; }
+function dicomCasesOf(p){
+  const map={};
+  const add=(cid,x)=>{ if(cid) map[cid]={caseId:cid,...(map[cid]||{}),...(x||{})}; };
+  (p.dicomCases||[]).forEach(x=>add(x.caseId,x));
+  (p.aiAnalyses||[]).forEach(a=>{ const m=(a.output||'').match(/DICOM ca (\S+)/); if(m) add(m[1]); });
+  (p.imaging||[]).forEach(x=>{ const m=(x.result||'').match(/ca ([A-Za-z0-9_-]+),/); if(m&&/DICOM/.test(x.result||'')) add(m[1]); });
+  return Object.values(map);
+}
+function dicomBadge(p){
+  const dc=dicomCasesOf(p||{});
+  return dc.length?` <span class="badge" title="Bệnh nhân có ${dc.length} ca DICOM đã tải trên máy">🩻 DICOM ×${dc.length}</span>`:'';
+}
 function pLine(p, extra=''){
   const a=age(p.yob);
   return `<div class="item click" onclick="openPatient('${p.id}')"><div class="grow">
-    <div><span class="pname">${esc(p.name)}</span> <span class="mut">${a!=null?a+' tuổi':''}${p.sex?' · '+esc(p.sex):''}${p.code?' · '+esc(p.code):''}</span></div>
+    <div><span class="pname">${esc(p.name)}</span>${dicomBadge(p)} <span class="mut">${a!=null?a+' tuổi':''}${p.sex?' · '+esc(p.sex):''}${p.code?' · '+esc(p.code):''}</span></div>
     <div class="mut">${pBadges(p)}${p.ward?esc(p.ward)+' · ':''}${esc((p.dx||'').split('\n')[0])}</div>${extra}</div></div>`;
 }
 function homeHTML(){
@@ -375,15 +388,16 @@ function renderPanel(){
   const B={info:infoHTML,visits:visitsHTML,care:careHTML,labs:labsView,imaging:imagingView,meds:medsHTML,files:filesHTML,tasks:tasksHTML,ai:aiHTML,evidence:evidenceHTMLp,synthesis:synthesisHTML}[state.tab](p);
   $('#panel').innerHTML=`<div class="phead"><div class="in">
       <button class="ghost" style="padding-left:0" onclick="closePanel()">← Quay lại</button>
-      <div style="font-size:18px;font-weight:700">${esc(p.name)}</div>
+      <div style="font-size:18px;font-weight:700">${esc(p.name)}${dicomBadge(p)}</div>
       <div class="mut">${pBadges(p)}${a!=null?a+' tuổi':''}${p.sex?' · '+esc(p.sex):''}${p.code?' · '+esc(p.code):''}</div>
       <div class="tabs">${T.map(([k,l])=>`<button class="${state.tab===k?'on':''}" onclick="setTab('${k}')">${l}</button>`).join('')}</div>
     </div></div><main>${B}</main>`;
+  if(typeof loadRecentCases==='function') setTimeout(()=>loadRecentCases('p_'+p.id,p.id),0);
 }
 const uploadBtn = id => `<button class="upl" onclick="pickFiles('${id}')">📎 Thêm tài liệu từ ảnh / PDF — tự động đọc</button>`;
 function infoHTML(p){
   const rows=[['Mã BN / HSBA',p.code],['Năm sinh',p.yob?`${p.yob} (${age(p.yob)} tuổi)`:''],['Giới',p.sex],['Điện thoại',p.phone],['Địa chỉ',p.address],['Nơi điều trị',SETTING[p.setting]],
-    ['Khoa / giường',p.ward],['Chẩn đoán',p.dx],['Ngày vào / khám đầu',fmt(p.admitDate)],['Hẹn tái khám',fmt(p.followUp)],['Trạng thái',STATUS[p.status||'active']],['Tiền sử, ghi chú',p.history]];
+    ['Khoa / giường',p.ward],['Chẩn đoán',p.dx],['DICOM đã tải trên máy',(()=>{ const dc=dicomCasesOf(p); return dc.length?`${dc.length} ca: ${dc.map(x=>x.caseId).join(', ')} (xem tab Chẩn đoán hình ảnh / Phân tích AI)`:'Chưa có'; })()],['Ngày vào / khám đầu',fmt(p.admitDate)],['Hẹn tái khám',fmt(p.followUp)],['Trạng thái',STATUS[p.status||'active']],['Tiền sử, ghi chú',p.history]];
   return `<div style="margin-bottom:12px">${uploadBtn(p.id)}</div>
   <div class="card"><dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v||'—')}</dd>`).join('')}</dl></div>
   <div class="row"><button class="pri" onclick="editPatient('${p.id}')">Sửa thông tin</button>
@@ -578,6 +592,8 @@ function analysisHTML(){
 }
 const HELPER='http://127.0.0.1:8765';
 let _ptkRoute='';
+let _recentCases={};
+let _dicomBusy=false;
 let inboxTimer=null;
 function syncInboxPoll(){
   const box=document.getElementById('autoInbox');
@@ -614,6 +630,11 @@ function dicomPanelHTML(ctx,pid){
     <label class="mut" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="autoInbox" checked onchange="syncInboxPoll()"> tự quét mỗi 15 giây</label>
     <span class="mut">(helper tự ẩn danh rồi chuyển file gốc ra khỏi OneDrive)</span>
   </div>`}
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;align-items:center">
+    <button class="sm" onclick="loadRecentCases('${ctx}','${per?pid:''}')">🗂 Xem ca DICOM đã xử lý gần đây</button>
+    <span class="mut">File sau xử lý nằm ở <code>dicom-cases\\&lt;mã ca&gt;\\</code> trên máy này</span>
+  </div>
+  <div id="${I('recentCases')}"></div>
   <div id="${I('pdfProcStatus')}" class="mut" style="white-space:pre-wrap;margin-top:8px"></div>
   <div id="${I('pdfProcResult')}"></div>
   </div>`;
@@ -633,6 +654,12 @@ async function recordDicomToPatient(pid,j,srcName){
     p.aiAnalyses.push(a);
   }else if(j.caseDir&&!a.output.includes(j.caseDir)){ a.output=outTxt; }
   const imgTxt=`DICOM đã tải & ẩn danh trên máy — ca ${j.caseId}, ${(j.series||[]).length} series (${(j.series||[]).reduce((n,s)=>n+(+s.count||0),0)} ảnh). Chi tiết + gói AI ở tab Phân tích AI.`;
+  (p.dicomCases||=[]);
+  if(!p.dicomCases.some(x=>x.caseId===j.caseId)){
+    p.dicomCases.push({caseId:j.caseId,date:today(),modality:j.modality||'',images:(j.series||[]).reduce((n,s)=>n+(+s.count||0),0),
+      series:(j.series||[]).map(s=>({slug:s.slug,description:s.description,modality:s.modality,count:s.count,zip_mb:s.zip_mb})),
+      caseDir:j.caseDir||'',route:j.route||'',task:rec?rec.task:'',hasAi:false});
+  }
   if(!(p.imaging||[]).some(x=>(x.result||'').includes('ca '+j.caseId+','))){
     (p.imaging||=[]).push({id:uid(),date:today(),modality:dicomModality(j.modality),region:'',acc:'',result:imgTxt,link:''});
   }
@@ -650,13 +677,45 @@ function renderPipeline(j, note, ctx, pid){
    +(rec?`<div class="note" style="margin-top:8px">Đề xuất tự động: gửi gói <b>${esc(rec.slug)}.zip</b> (đã ẩn danh) lên TotalSegmentator, task <b>${esc(rec.task)}</b>.</div><div class="row" style="margin-top:8px"><button class="pri" onclick="aiAnalyzePackage('${esc(j.caseId)}','${esc(rec.slug)}','${esc(rec.task)}','${ctx}','${pid||''}')">🤖 Đồng ý đưa lên AI</button><button onclick="declineAi('${ctx}')">Không</button></div>`:'<div class="mut" style="margin-top:8px">Route này chưa có dịch vụ upload tự động chính thức — gói zip vẫn nằm trên máy để chạy notebook.</div>')
    +'</div>';
 }
+async function loadRecentCases(ctx,pid){
+  ctx=ctx||'top';
+  const box=document.getElementById(dicomId(ctx,'recentCases')); if(!box) return;
+  try{
+    const r=await fetch(HELPER+'/api/recent-cases?limit=10');
+    const j=await r.json().catch(()=>({ok:false}));
+    if(!r.ok||!j.ok) throw new Error('HTTP '+r.status);
+    const list=j.cases||[];
+    box.innerHTML=list.length?('<div class="card" style="margin-top:8px"><h2 style="font-size:15px">Ca DICOM đã xử lý trên máy này</h2>'
+      +'<div class="mut" style="margin-bottom:6px">Thư mục gốc: <code>'+esc(j.base||'')+'</code> — mỗi ca nằm trong thư mục con theo mã ca.</div>'
+      +list.map(c=>{ _recentCases[c.caseId]=c;
+        if(c.status==='processing') return `<div class="item"><div class="grow"><div><code>${esc(c.caseId)}</code> <span class="badge warn">Đang xử lý…</span> <span class="mut">${esc(c.mtime||'')}</span></div><div class="mut">Đang tách series/ẩn danh — chờ khung “Gói sẵn sàng” hiện bên dưới, đừng đẩy lại file.</div></div></div>`;
+        const rec=c.recommended;
+        return `<div class="item"><div class="grow"><div><code>${esc(c.caseId)}</code> <span class="badge">${esc(c.modality||'')}</span> <span class="badge ${c.anonymized?'':'warn'}">${c.anonymized?'Đã ẩn danh':'CHƯA ẩn danh'}</span> <span class="badge ${c.hasAi?'':'warn'}">${c.hasAi?'Đã có kết quả AI':'Chưa chạy AI'}</span> <span class="mut">${esc(c.mtime||'')}</span></div>`
+        +`<div class="mut">${(c.series||[]).map(s=>esc(s.description||s.slug)+' ('+(s.count||0)+' ảnh, '+(s.zip_mb||'?')+' MB)').join(' · ')}</div>`
+        +`<div class="mut">Route: ${esc(c.route||'')}</div></div>`
+        +`<div class="row" style="gap:4px;flex-wrap:wrap">`
+        +(pid?`<button class="sm" onclick="attachRecentCase('${esc(c.caseId)}','${pid}','${ctx}')">👤 Gắn vào bệnh nhân này</button>`:'')
+        +(rec&&!c.hasAi?`<button class="sm pri" onclick="aiAnalyzePackage('${esc(c.caseId)}','${esc(rec.slug)}','${esc(rec.task)}','${ctx}','${pid||''}')">🤖 Đồng ý đưa lên AI</button>`:'')
+        +`</div></div>`;}).join('')+'</div>')
+      :'<div class="mut" style="margin-top:6px">Chưa có ca DICOM nào trên máy này. Đẩy file ở ô trên, xử lý xong ca sẽ hiện ở đây.</div>';
+  }catch(e){ box.innerHTML='<div class="mut" style="margin-top:6px">Không xem được danh sách ca (helper chưa chạy?): '+esc(e.message)+'</div>'; }
+}
+async function attachRecentCase(caseId,pid,ctx){
+  const c=_recentCases[caseId]; if(!c||!pid) return;
+  await recordDicomToPatient(pid,c,'');
+  const st=document.getElementById(dicomId(ctx||'top','pdfProcStatus'));
+  if(st) st.textContent='Đã gắn ca '+caseId+' vào hồ sơ bệnh nhân này — xem tab Chẩn đoán hình ảnh / Phân tích AI.';
+  loadRecentCases(ctx,pid);
+}
 async function uploadViaWeb(f,ctx,pid){
   ctx=ctx||'top';
   const I=n=>dicomId(ctx,n);
   const st=document.getElementById(I('pdfProcStatus')), row=document.getElementById(I('uploadProgRow')),
         bar=document.getElementById(I('uploadProgress')), pct=document.getElementById(I('uploadPct')), nm=document.getElementById(I('uploadName'));
-  const fail=m=>{ if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed|status.?0/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi đẩy file: ')+m; if(row) row.style.display='none'; };
+  const fail=m=>{ _dicomBusy=false; if(st) st.textContent=(/Failed to fetch|NetworkError|Load failed|status.?0/i.test(m)?'Không kết nối được helper local ở 127.0.0.1:8765. Hãy mở terminal tại thư mục dicom-toolkit và chạy: python local_server.py — Chi tiết: ':'Lỗi đẩy file: ')+m; if(row) row.style.display='none'; };
   if(!/\.zip$/i.test(f.name)&&!/\.pdf$/i.test(f.name)){ fail('Chỉ nhận file .zip (DICOM) hoặc .pdf'); return; }
+  if(_dicomBusy){ if(st) st.textContent='Đang đẩy/xử lý 1 file DICOM — chờ xong rồi mới đẩy file tiếp theo, đừng bấm lại (đẩy trùng sẽ làm chậm gấp nhiều lần).'; return; }
+  _dicomBusy=true;
   if(row) row.style.display='flex';
   if(bar) bar.value=0;
   if(pct) pct.textContent='0%';
@@ -667,7 +726,7 @@ async function uploadViaWeb(f,ctx,pid){
     const xhr=new XMLHttpRequest();
     xhr.open('POST',url);
     xhr.timeout=3600000;
-    xhr.upload.onprogress=e=>{ if(e.lengthComputable){ const p=Math.round(100*e.loaded/e.total); if(bar) bar.value=p; if(pct) pct.textContent=p+'%'; } };
+    xhr.upload.onprogress=e=>{ if(e.lengthComputable){ const p=Math.round(100*e.loaded/e.total); if(bar) bar.value=p; if(pct) pct.textContent=p+'%'; if(p>=100&&st) st.textContent='Đã gửi xong file xuống helper — đang tách series & ẩn danh trên máy này, có thể mất vài phút tuỳ số ảnh. Đừng đóng trang, đừng đẩy lại file.'; } };
     xhr.onload=()=>{ let body={}; try{ body=JSON.parse(xhr.responseText||'{}'); }catch(_){} if(xhr.status>=200&&xhr.status<300&&body.ok) resolve(body); else reject(new Error(body.error||('HTTP '+xhr.status))); };
     xhr.onerror=()=>reject(new Error('Failed to fetch'));
     xhr.ontimeout=()=>reject(new Error('Hết thời gian chờ khi đẩy file'));
@@ -679,6 +738,7 @@ async function uploadViaWeb(f,ctx,pid){
   _ptkRoute=j.route||'';
   let note='Đã nhận file qua web, xử lý xong: '+(j.caseDir||'');
   if(pid){ await recordDicomToPatient(pid,j,f.name); note='Đã đẩy & ghi vào hồ sơ bệnh nhân này: '+(j.caseDir||'')+' — xem tab Chẩn đoán hình ảnh / Phân tích AI.'; }
+  _dicomBusy=false;
   renderPipeline(j,note,ctx,pid);
 }
 function onPickDicomFile(inp,ctx,pid){ if(inp&&inp.files&&inp.files[0]) uploadViaWeb(inp.files[0],ctx,pid); }
@@ -745,6 +805,7 @@ async function aiAnalyzePackage(caseId,slug,task,ctx,pid){
         const add=`AI task ${j.task}: ${j.finalUrl||''}`+((j.links&&j.links.length)?'\n'+j.links.join('\n'):'')+(j.localSegmentationsZip?('\nFile kết quả local: '+j.localSegmentationsZip):'');
         if(a){ if(!a.output.includes(j.finalUrl||'\0x')) a.output=(a.output||'')+'\n'+add; a.status='result'; }
         else p.aiAnalyses.push({id:uid(),date:today(),modality:'Khác',module:'TotalSegmentator '+j.task,status:'result',output:add,qc:''});
+        const dc=(p.dicomCases||[]).find(x=>x.caseId===caseId); if(dc){ dc.hasAi=true; dc.aiTask=j.task; dc.aiUrl=j.finalUrl||''; }
         touch(p); await commit();
       }
     }
@@ -780,7 +841,9 @@ const AIF=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'modality'
   {k:'qc',label:'Nghiệm thu của bác sĩ (khớp hay chênh lệch với báo cáo gốc)',type:'textarea'}];
 function aiHTML(p){
   const v=[...(p.aiAnalyses||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  const dc=dicomCasesOf(p);
   return `<div class="note" style="margin:0 0 10px">Chỉ upload dữ liệu <b>đã ẩn danh</b> lên cloud. Kết quả AI phải được bác sĩ nghiệm thu trên overlay trước khi dùng cho kết luận.</div>
+  ${dc.length?`<div class="card"><h2>🩻 Bệnh nhân có ${dc.length} ca DICOM</h2>${dc.map(x=>`<div class="item"><div class="grow"><div><code>${esc(x.caseId)}</code> <span class="badge">${esc(x.modality||'')}</span> <span class="badge ${x.hasAi?'':'warn'}">${x.hasAi?'Đã có kết quả AI':'Chưa chạy AI'}</span></div><div class="mut">${esc(x.series&&x.series.length?x.series.map(s=>s.description||s.slug).join(' · '):'')}${x.images?' · '+x.images+' ảnh':''}</div>${x.caseDir?`<div class="mut">Thư mục trên máy: <code>${esc(x.caseDir)}</code></div>`:''}</div></div>`).join('')}</div>`:''}
   ${dicomPanelHTML('p_'+p.id,p.id)}
   <div class="row" style="margin-bottom:10px"><button class="pri" onclick="addAI('${p.id}')">＋ Thêm phân tích AI</button></div>
   <div class="card">${v.length?v.map(a=>`<div class="item"><div class="grow">
