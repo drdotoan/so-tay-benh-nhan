@@ -27,3 +27,13 @@ Cập nhật: 2026-12-01
 - Kiểm tra trên demo trước khi đẩy lên web.
 - Commit và push chỉ khi được yêu cầu.
 - Mỗi lần sửa, mô tả đúng màn hình và thao tác, không yêu cầu đọc lại toàn bộ file.
+
+## Cập nhật bộ công cụ phân tích (bản demo local, CHƯA push) — 2026-12-09
+- Chỉ sửa app sổ tay bệnh nhân (`index.html`): thêm mục **Phân tích AI** và **Bằng chứng lâm sàng** ở điều hướng chính; thêm tab **Phân tích AI** / **Bằng chứng** trong hồ sơ bệnh nhân; thẻ "Phân tích AI — chờ nghiệm thu" ở Tổng quan. App vật tư KHÔNG đụng vào.
+- Dữ liệu mới lưu ngay trong hồ sơ bệnh nhân (`aiAnalyses`, `evidence`) qua IndexedDB + đồng bộ Drive mã hóa như cũ; bệnh nhân cũ tự thích ứng, không cần migration.
+- Khi dùng module AI: chỉ upload dữ liệu **ĐÃ ẨN DANH** lên cloud; không đưa thông tin bệnh nhân vào Gemini/Groq; kết quả AI phải nghiệm thu trên overlay.
+- Trạng thái: CHƯA commit/push. Kiểm tra bản demo local xong mới quyết định đẩy lên web.
+- Bổ sung cùng đợt: nút "Đọc QR từ PDF báo cáo" ở tab Chẩn đoán hình ảnh — render 4 trang đầu của PDF, giải QR bằng jsQR trên máy, điền sẵn trường đường dẫn xem ảnh (link PACS) vào form CĐHA.
+- Gemini đọc nội dung phiếu scan: thêm `geminiLabs()` (prompt tách riêng, trả JSON chỉ số xét nghiệm) — chỉ chạy khi người dùng tự bật checkbox "Cho phép Gemini đọc nội dung…" trong Cài đặt (mặc định tắt, lưu `sotay_gemini_lab`); OCR trên máy vẫn là mặc định. Không gửi dữ liệu bệnh nhân đi nơi khác khi chưa bật.
+- Ảnh tổn thương da: thêm loại "Ảnh lâm sàng" vào danh mục CĐHA + nút tải ảnh tổn thương ở tab Chẩn đoán hình ảnh (lưu ảnh gốc vào Tệp, tạo bản ghi CĐHA gắn file 📎); kết quả AI cho ảnh này ghi ở tab Phân tích AI.
+- Khám lâm sàng có cấu trúc: form Diễn biến thêm các ô Bệnh sử hiện tại / Khám lâm sàng (dấu sinh tồn và toàn trạng ghi ngay trong ô khám, không tách ô riêng) / Nhận định & xử trí (nội dung ghi chú chung vẫn giữ cho bản ghi cũ); tiền sử nền giữ ở tab Thông tin.

@@ -81,6 +81,10 @@ svg text{font-size:12px;fill:#667085}
 .thumb{max-width:100%;max-height:240px;border:1px solid var(--line);border-radius:8px;display:block;margin:6px 0;cursor:zoom-in}
 .upl{border:2px dashed #b9d7da;background:#f3fafa;color:var(--pri);width:100%;padding:12px;font-weight:600}
 [hidden]{display:none!important}
+.aigrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.aicard{border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}
+.aicard h3{margin:0 0 6px;font-size:15px}
+.aicard p{margin:4px 0;font-size:13px}
 </style>
 </head>
 <body>
@@ -93,6 +97,8 @@ svg text{font-size:12px;fill:#667085}
   <div class="nav">
     <button data-v="home" onclick="go('home')">Tổng quan</button>
     <button data-v="list" onclick="go('list')">Bệnh nhân</button>
+    <button data-v="analysis" onclick="go('analysis')">Phân tích AI</button>
+    <button data-v="evidence" onclick="go('evidence')">Bằng chứng lâm sàng</button>
     <button data-v="tasks" onclick="go('tasks')">Việc cần làm</button>
   </div>
   <main id="main"><div class="spinner"></div></main>
@@ -117,7 +123,7 @@ const STATUS  = {active:'Đang theo dõi', closed:'Đã kết thúc / ra viện'
 const HEMA=new Set(['WBC','NEU%','NEU#','LYM%','LYM#','MONO%','MONO#','EOS%','EOS#','BASO%','BASO#','RBC','HGB','HCT','PLT','MCV','MCH','MCHC','RDW','MPV','PCT','PDW','NEU','LYM','MONO','EOS','BASO']);
 const labGroup=t=>HEMA.has(t)?'hh':'sh';
 const MIC_F=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'text',label:'Kết quả vi sinh',type:'textarea',req:true}];
-const MODALITY = ['Siêu âm','X-quang','CT','MRI','Nội soi','Điện tim','Giải phẫu bệnh','Khác'];
+const MODALITY = ['Siêu âm','X-quang','CT','MRI','Nội soi','Điện tim','Ảnh lâm sàng','Giải phẫu bệnh','Khác'];
 
 /* Danh mục xét nghiệm: tên hiển thị, đơn vị, khoảng tham chiếu MẶC ĐỊNH, các tên gọi (không dấu, chữ thường).
    Khi phiếu kết quả có in khoảng tham chiếu thì dùng khoảng in trên phiếu.
@@ -235,7 +241,8 @@ function go(v){ state.view=v; render(); }
 function render(){
   if(!db) return;
   document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===state.view));
-  $('#main').innerHTML = state.view==='home' ? homeHTML() : state.view==='tasks' ? allTasksHTML() : listHTML();
+  const VIEWS={home:homeHTML,tasks:allTasksHTML,list:listHTML,analysis:analysisHTML,evidence:evidenceTopHTML};
+  $('#main').innerHTML = (VIEWS[state.view]||listHTML)();
 }
 function pBadges(p){ return `<span class="badge ${p.setting==='NT'?'nt':''}">${p.setting==='NT'?'Nội trú':'PK ngoài'}</span>${p.status==='closed'?'<span class="badge closed">Kết thúc</span>':''}`; }
 function pLine(p, extra=''){
@@ -253,6 +260,8 @@ function homeHTML(){
   act.forEach(p=>{ const last={}; (p.labs||[]).forEach(l=>{ if(!last[l.test]||l.date>=last[l.test].date) last[l.test]=l; });
     Object.values(last).forEach(l=>{ const f=flag(l.value,l.lo,l.hi); if(f && l.date>=since) ab.push({p,l,f}); }); });
   ab.sort((a,b)=>b.l.date.localeCompare(a.l.date));
+  const aiPend=[]; act.forEach(p=>(p.aiAnalyses||[]).forEach(a=>{ if(a.status!=='done') aiPend.push({p,a}); }));
+  aiPend.sort((x,y)=>y.a.date.localeCompare(x.a.date));
   return `
   <div style="margin-bottom:12px"><button class="upl" onclick="pickFiles(null)">📥 Nhập từ ảnh / PDF (phiếu thông tin, xét nghiệm, CĐHA) — tự nhận bệnh nhân</button></div>
   <div class="grid" style="margin-bottom:12px">
@@ -269,6 +278,9 @@ function homeHTML(){
       <input type="checkbox" style="width:auto;margin-top:4px" onchange="toggleTask('${p.id}','${k.id}')">
       <div class="grow click" onclick="openPatient('${p.id}','tasks')"><div>${esc(k.text)}</div>
       <div class="mut">${esc(p.name)}${k.due?` · ${k.due<t?'<span class="badge bad">Quá hạn</span>':''}hạn ${fmt(k.due)}`:''}</div></div></div>`).join(''):'<div class="empty">Không có việc tồn đọng.</div>'}
+  </div>
+  <div class="card"><h2>🤖 Phân tích hình ảnh AI — chờ nghiệm thu</h2>
+    ${aiPend.length?aiPend.slice(0,10).map(({p,a})=>`<div class="item click" onclick="openPatient('${p.id}','ai')"><div class="grow"><div><b>${esc(a.module||'Phân tích AI')}</b> <span class="badge warn">${esc(AI_STATUS[a.status]||a.status||'')}</span></div><div class="mut">${esc(p.name)} · ${fmt(a.date)} · ${esc(a.modality||'')}</div></div></div>`).join(''):'<div class="empty">Chưa có phân tích AI nào chờ nghiệm thu. Vào hồ sơ bệnh nhân → tab “Phân tích AI”.</div>'}
   </div>
   <div class="card"><h2>⚠️ Kết quả mới nhất còn bất thường (7 ngày qua)</h2>
     ${ab.length?`<table><tr><th>Bệnh nhân</th><th>Ngày</th><th>XN</th><th>Kết quả</th></tr>
@@ -335,7 +347,7 @@ const PF=[
 ];
 function addPatient(){
   formModal('Thêm bệnh nhân',PF,{setting:'PK',status:'active',admitDate:today()},async o=>{
-    const p={id:uid(),...o,visits:[],labs:[],imaging:[],tasks:[],files:[],created:new Date().toISOString()}; touch(p);
+    const p={id:uid(),...o,visits:[],labs:[],imaging:[],aiAnalyses:[],evidence:[],tasks:[],files:[],created:new Date().toISOString()}; touch(p);
     db.patients.push(p); await commit(); openPatient(p.id);
   });
 }
@@ -356,9 +368,9 @@ function renderPanel(){
   const a=age(p.yob);
   const nl=g=>(p.labs||[]).filter(l=>labGroup(l.test)===g).length, ni=m=>(p.imaging||[]).filter(x=>m(x.modality)).length;
   const nc=(p.care||[]).filter(c=>c.status!=='done').length;
-  const T=[['info','Thông tin'],['visits',`Diễn biến (${(p.visits||[]).length})`],['labs',`Xét nghiệm (${(p.labs||[]).length+(p.micro||[]).length})`],['imaging',`Chẩn đoán hình ảnh (${(p.imaging||[]).length})`],['care',`Chăm sóc (${nc})`],['meds',`Thuốc (${(p.meds||[]).filter(m=>m.status!=='stopped').length})`],
+  const T=[['info','Thông tin'],['visits',`Diễn biến (${(p.visits||[]).length})`],['labs',`Xét nghiệm (${(p.labs||[]).length+(p.micro||[]).length})`],['imaging',`Chẩn đoán hình ảnh (${(p.imaging||[]).length})`],['ai',`Phân tích AI (${(p.aiAnalyses||[]).length})`],['evidence',`Bằng chứng (${(p.evidence||[]).length})`],['care',`Chăm sóc (${nc})`],['meds',`Thuốc (${(p.meds||[]).filter(m=>m.status!=='stopped').length})`],
            ['files',`Tệp (${(p.files||[]).length})`],['tasks',`Việc cần làm (${(p.tasks||[]).filter(k=>!k.done).length})`]];
-  const B={info:infoHTML,visits:visitsHTML,care:careHTML,labs:labsView,imaging:imagingView,meds:medsHTML,files:filesHTML,tasks:tasksHTML}[state.tab](p);
+  const B={info:infoHTML,visits:visitsHTML,care:careHTML,labs:labsView,imaging:imagingView,meds:medsHTML,files:filesHTML,tasks:tasksHTML,ai:aiHTML,evidence:evidenceHTMLp}[state.tab](p);
   $('#panel').innerHTML=`<div class="phead"><div class="in">
       <button class="ghost" style="padding-left:0" onclick="closePanel()">← Quay lại</button>
       <div style="font-size:18px;font-weight:700">${esc(p.name)}</div>
@@ -379,15 +391,22 @@ function infoHTML(p){
 
 /* ---------- Diễn biến ---------- */
 const VF=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'kind',label:'Loại',type:'select',opts:{'Khám':'Khám','Diễn biến':'Diễn biến','Thủ thuật':'Thủ thuật','Ghi chú':'Ghi chú'},half:true},
-  {k:'text',label:'Nội dung (triệu chứng, khám, xử trí, thuốc…)',type:'textarea',req:true}];
+  {k:'hpi',label:'Bệnh sử hiện tại (triệu chứng cơ năng, thời gian, tiến triển)',type:'textarea',ph:'VD: Sưng đau chân trái 2 ngày, tăng dần, có sốt; đã dùng thuốc…'},
+  {k:'exam',label:'Khám lâm sàng (gồm dấu sinh tồn & bộ phận liên quan)',type:'textarea',ph:'VD: Tỉnh, mệt. Mạch 88, HA 120/80, nhiệt độ 38,2°C, SpO₂ 98%. Mu chân trái sưng, đỏ, nóng, ấn đau; mạch mu chân bắt rõ…'},
+  {k:'plan',label:'Nhận định & xử trí',type:'textarea',ph:'VD: Theo dõi viêm mô bào; xét nghiệm, kháng sinh, hẹn tái khám…'},
+  {k:'text',label:'Ghi chú thêm',type:'textarea'}];
 function visitsHTML(p){
   const v=[...(p.visits||[])].sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||'').localeCompare(a.ts||''));
   return `<div class="row" style="margin-bottom:10px"><button class="pri" onclick="addVisit('${p.id}')">＋ Thêm diễn biến</button></div>
   <div class="card">${v.length?v.map(x=>`<div class="item"><div class="grow">
-    <div><b>${fmt(x.date)}</b> <span class="badge">${esc(x.kind||'')}</span></div><div style="white-space:pre-wrap">${esc(x.text)}</div></div>
+    <div><b>${fmt(x.date)}</b> <span class="badge">${esc(x.kind||'')}</span></div>
+    ${x.text?`<div style="white-space:pre-wrap">${esc(x.text)}</div>`:''}
+    ${x.hpi?`<div style="white-space:pre-wrap"><b>Bệnh sử hiện tại:</b> ${esc(x.hpi)}</div>`:''}
+    ${(x.vitals||x.exam)?`<div style="white-space:pre-wrap"><b>Khám lâm sàng:</b> ${esc([x.vitals,x.exam].filter(Boolean).join(' — '))}</div>`:''}
+    ${x.plan?`<div style="white-space:pre-wrap"><b>Nhận định/xử trí:</b> ${esc(x.plan)}</div>`:''}</div>
     <div><button class="sm" onclick="editVisit('${p.id}','${x.id}')">Sửa</button> <button class="sm danger" onclick="delItem('${p.id}','visits','${x.id}')">Xóa</button></div></div>`).join(''):'<div class="empty">Chưa có diễn biến.</div>'}</div>`;
 }
-function addVisit(id){ formModal('Thêm diễn biến',VF,{date:today(),kind:'Khám'},async o=>{ const p=P(id); (p.visits||=[]).push({id:uid(),ts:new Date().toISOString(),...o}); touch(p); await commit(); }); }
+function addVisit(id){ formModal('Thêm diễn biến',VF,{date:today(),kind:'Khám'},async o=>{ if(!o.text&&!o.hpi&&!o.exam&&!o.plan){ alert('Chưa nhập nội dung lần khám.'); return false; } const p=P(id); (p.visits||=[]).push({id:uid(),ts:new Date().toISOString(),...o}); touch(p); await commit(); }); }
 function editVisit(id,vid){ const p=P(id), x=p.visits.find(v=>v.id===vid); formModal('Sửa diễn biến',VF,x,async o=>{ Object.assign(x,o); touch(p); await commit(); }); }
 async function delItem(id,list,iid){ if(!confirm('Xóa mục này?')) return; const p=P(id); p[list]=p[list].filter(x=>x.id!==iid); touch(p); await commit(); }
 
@@ -465,7 +484,7 @@ const IMG_DEF={all:'Siêu âm',img:'Siêu âm',endo:'Nội soi',gpb:'Giải ph�
 function imagingHTML(p,grp){
   const v=[...(p.imaging||[])].filter(IMG_GRP(grp)).sort((a,b)=>b.date.localeCompare(a.date));
   return `<div style="margin-bottom:10px">${uploadBtn(p.id)}</div>
-  <div class="row" style="margin-bottom:10px"><button onclick="addImg('${p.id}','${IMG_DEF[grp]}')">⌨︎ Nhập tay</button><button onclick="qrImg('${p.id}')">📷 Đọc QR từ ảnh</button></div>
+  <div class="row" style="margin-bottom:10px"><button onclick="addImg('${p.id}','${IMG_DEF[grp]}')">⌨︎ Nhập tay</button><button onclick="qrImg('${p.id}')">📷 Đọc QR từ ảnh</button><button onclick="qrPdf('${p.id}')">📄 Đọc QR từ PDF báo cáo</button><button onclick="addSkinPhoto('${p.id}')">🖼 Ảnh tổn thương da</button></div>
   <div class="note" style="margin:0 0 10px">Chỉ lưu đường dẫn để mở lại, <b>không lưu ảnh chụp</b>. Đường dẫn có thể cho phép xem ảnh, nên đừng chia sẻ cho người khác.</div>
   <div class="card">${v.length?v.map(x=>{ const u=safeUrl(x.link); return `<div class="item"><div class="grow">
     <div><b>${fmt(x.date)}</b> <span class="badge">${esc(x.modality)}</span>${esc(x.region||'')} ${x.acc?`<span class="mut">· Mã: ${esc(x.acc)}</span>`:''}
@@ -488,8 +507,125 @@ function qrImg(pid){
   };
   inp.click();
 }
+function qrPdf(pid){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='application/pdf,.pdf';
+  inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return;
+    let link='';
+    try{ await loadScript(PDFJS); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS_WORKER; link=await pdfQr(f); }catch(e){ link=''; }
+    if(!link) return alert('Không đọc được QR trong 4 trang đầu của PDF (QR có thể bị mờ/che hoặc nằm sau trang 4). Hãy dùng nút nhập ở tab Tệp/Xét nghiệm, hoặc dán đường dẫn vào ô "Đường dẫn xem ảnh".');
+    formModal('Thêm CĐHA từ QR (PDF)',IF,{date:today(),modality:'CT',link},async o=>{ const p=P(pid); (p.imaging||=[]).push({id:uid(),...o}); touch(p); await commit(); });
+  };
+  inp.click();
+}
+function addSkinPhoto(pid){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*';
+  inp.onchange=async()=>{ const f=inp.files[0]; if(!f) return;
+    const p=P(pid), fid=uid();
+    const rec={id:fid,pid:p.id,name:f.name,type:f.type||'image/jpeg',date:today(),kind:'img',size:f.size,blob:f,text:''};
+    await filePut(rec);
+    (p.files||=[]).push({id:fid,name:rec.name,type:rec.type,date:rec.date,kind:'img',size:f.size});
+    (p.imaging||=[]).push({id:uid(),date:today(),modality:'Ảnh lâm sàng',region:'',acc:'',result:'Ảnh tổn thương da — xem tệp gốc đính kèm',link:'',fileId:fid});
+    touch(p); await commit(); openPatient(pid,'imaging');
+  };
+  inp.click();
+}
 function addImg(id,mod='Siêu âm'){ formModal('Thêm kết quả',IF,{date:today(),modality:mod},async o=>{ const p=P(id); (p.imaging||=[]).push({id:uid(),...o}); touch(p); await commit(); }); }
 function editImg(id,iid){ const p=P(id), x=p.imaging.find(v=>v.id===iid); formModal('Sửa kết quả CĐHA',IF,x,async o=>{ Object.assign(x,o); touch(p); await commit(); }); }
+
+/* ============================================================
+   PHÂN TÍCH AI & BẰNG CHỨNG LÂM SÀNG
+   Nguyên tắc: chỉ upload dữ liệu ĐÃ ẨN DANH lên cloud; kết quả AI
+   phải được bác sĩ nghiệm thu trên overlay trước khi dùng.
+   ============================================================ */
+const AI_STATUS={pending:'Chưa chạy',running:'Đang chạy trên cloud',result:'Có kết quả — chờ nghiệm thu',done:'Đã nghiệm thu'};
+const AI_MODULES=[
+ {name:'TotalSegmentator — xuất huyết não',region:'Não',modality:'CT',runKey:'online',runLabel:'Upload online',task:'Khoanh xuất huyết trong nhu mô (cerebral_bleed)',input:'Zip DICOM cả series đã ẩn danh ≤300 MB hoặc NIfTI',output:'Mask xuất huyết + thể tích',note:'Tổn thương ngoài nhu mô cần classifier RSNA ICH chạy Kaggle.',url:'https://totalsegmentator.com'},
+ {name:'RSNA Intracranial Hemorrhage',region:'Não',modality:'CT',runKey:'kaggle',runLabel:'Kaggle',task:'Phân loại chảy máu theo khoang theo từng lát',input:'DICOM lát cắt, cửa sổ HU brain/subdural/bone',output:'Xác suất từng loại chảy máu',note:'Code giải thi công khai trên GitHub; cần notebook Kaggle GPU.',url:null},
+ {name:'MONAI — u não BraTS',region:'Não',modality:'MRI',runKey:'colab',runLabel:'Colab',task:'Khoanh 3 vùng u: ET / TC / WT',input:'4 chuỗi NIfTI thẳng hàng 1 mm (T1, T1 tiêm, T2, FLAIR)',output:'Mask 3 vùng u',note:'Bundle brats_mri_segmentation của MONAI.',url:'https://github.com/Project-MONAI/model-zoo/tree/dev/models/brats_mri_segmentation'},
+ {name:'SynthSeg — cấu trúc não',region:'Não',modality:'MRI',runKey:'colab',runLabel:'Colab (CPU/GPU)',task:'Phân đoạn cấu trúc não, chia vùng vỏ, xuất thể tích',input:'1 chuỗi MRI (NIfTI), không cần tiền xử lý',output:'Mask cấu trúc + CSV thể tích (mm³)',note:'Contrast-agnostic; chạy được cả CPU.',url:'https://github.com/BBillot/SynthSeg'},
+ {name:'FastSurfer — hình thái não',region:'Não',modality:'MRI',runKey:'colab',runLabel:'Colab/server GPU',task:'Phân đoạn toàn não + bề mặt vỏ + độ dày vỏ',input:'Chuỗi T1',output:'Segmentation, bề mặt, độ dày vỏ (tương thích FreeSurfer)',note:'Chạy Docker GPU; seg_only không cần license FreeSurfer.',url:'https://github.com/Deep-MI/FastSurfer'},
+ {name:'TotalSegmentator — lồng ngực CT',region:'Lồng ngực',modality:'CT',runKey:'online',runLabel:'Upload online',task:'Thùy phổi, nốt phổi, mạch máu phổi, tràn dịch màng phổi',input:'Zip DICOM series ngực đã ẩn danh ≤300 MB hoặc NIfTI',output:'Mask phổi/thùy, nốt, mạch, dịch + thống kê',note:'Series lát mỏng toàn ngực có thể vượt 300 MB: dùng series tái tạo dày hơn hoặc NIfTI nén.',url:'https://totalsegmentator.com'},
+ {name:'MONAI — phát hiện nốt phổi',region:'Lồng ngực',modality:'CT',runKey:'colab',runLabel:'Colab',task:'Phát hiện hộp nốt phổi 3D (train LUNA16)',input:'CT resample theo spacing của bundle, chạy patch trượt',output:'Hộp vị trí + điểm số từng ứng viên',note:'Dò ứng viên sàng lọc, không kết luận lành/ác.',url:'https://github.com/Project-MONAI/model-zoo/tree/dev/models/lung_nodule_ct_detection'},
+ {name:'RSNA PE — thuyên tắc phổi',region:'Lồng ngực',modality:'CTPA',runKey:'kaggle',runLabel:'Kaggle',task:'Phân loại thuyên tắc động mạch phổi',input:'DICOM CTPA đúng thì',output:'Xác suất theo lát/vùng mạch',note:'Chỉ áp dụng phim CTPA; MSCT thường quy không thay thế.',url:'https://github.com/i-pan/kaggle-rsna-pe'},
+ {name:'TorchXRayVision — X-quang ngực',region:'Lồng ngực',modality:'X-quang',runKey:'colab',runLabel:'Colab (nhẹ)',task:'Phân loại bệnh lý ngực + phân đoạn phổi',input:'Ảnh DICOM/JPG ngực',output:'Xác suất bệnh lý theo model pretrain',note:'Thư viện model/data X-quang ngực mã nguồn mở.',url:'https://github.com/mlmed/torchxrayvision'},
+ {name:'MONAI — tạng bụng CT (BTCV)',region:'Bụng',modality:'CT',runKey:'colab',runLabel:'Colab',task:'Khoanh 13 tạng bụng',input:'CT NIfTI',output:'Mask gan, lách, thận, tụy, mạch…',note:'Bundle swin_unetr_btcv của MONAI (Dice trung bình 0,82 ghi trong tài liệu).',url:'https://github.com/Project-MONAI/model-zoo/tree/dev/models/swin_unetr_btcv_segmentation'},
+ {name:'TotalSegmentator — mạch vành/tim CT',region:'Tim',modality:'CT',runKey:'online',runLabel:'Upload online',task:'Khoanh động mạch vành, buồng tim, gốc động mạch chủ',input:'Zip DICOM CT tim đã ẩn danh',output:'Mask mạch vành/cấu trúc tim',note:'Nhóm task tim thuộc diện license học thuật miễn phí (phi thương mại).',url:'https://totalsegmentator.com'},
+ {name:'EchoNet-Dynamic — siêu âm tim',region:'Tim',modality:'Siêu âm',runKey:'colab',runLabel:'Colab',task:'Phân suất tống máu + phân đoạn thất trái từ video echo',input:'Video siêu âm (chuyển frames theo định dạng repo)',output:'EF + mask thất trái theo chu chuyển',note:'Model Stanford EchoNet-Dynamic (MIT).',url:'https://github.com/echonet/dynamic'},
+ {name:'TotalSegmentator — cột sống CT',region:'Cột sống',modality:'CT',runKey:'online',runLabel:'Upload online',task:'Đánh nhãn từng đốt sống',input:'Zip DICOM CT cột sống đã ẩn danh',output:'Mask từng đốt sống',note:'Task vertebrae_pp/total.',url:'https://totalsegmentator.com'},
+ {name:'TotalSegmentator — cột sống MRI',region:'Cột sống',modality:'MRI',runKey:'online',runLabel:'Upload online',task:'Khoanh đốt sống thắt lưng, đĩa đệm, tủy sống',input:'Zip DICOM hoặc NIfTI MRI đã ẩn danh',output:'Mask đốt sống/đĩa/tủy',note:'Task vertebrae_mr/total_mr; chỉ khoanh vùng, không chấm độ hẹp.',url:'https://totalsegmentator.com'},
+ {name:'RSNA 2024 — thoái hóa cột sống thắt lưng',region:'Cột sống',modality:'MRI',runKey:'kaggle',runLabel:'Kaggle',task:'Phân loại hẹp ống sống/lỗ liên hợp/ngách theo từng tầng',input:'DICOM sagittal T1/T2 + axial T2 đúng series',output:'Mức độ theo tầng L1–S1',note:'Code giải thi Kaggle (Silver Medal) trên GitHub.',url:'https://github.com/DaoyuanLi2816/rsna-2024-lumbar-spine'},
+ {name:'ECG ảnh scan — số hóa + phân tích',region:'ECG',modality:'Ảnh scan',runKey:'colab',runLabel:'Colab',task:'Bước 1: ảnh giấy → sóng số. Bước 2: sóng → phân loại PTB-XL/ECGFounder',input:'PNG/PDF scan phẳng còn lưới, nhãn lead, tốc độ/gain',output:'Sóng 12 chuyển đạo + xác suất bệnh lý',note:'Ảnh chụp nghiêng/cong/lóa làm sóng méo; cần overlay kiểm tra.',url:'https://github.com/alphanumericslab/ecg-image-kit'},
+ {name:'DermFM-Zero — ảnh tổn thương da',region:'Da',modality:'Ảnh lâm sàng',runKey:'colab',runLabel:'Colab (HF gated)',task:'Zero-shot phân loại 400+ bệnh da từ ảnh',input:'JPG/PNG ảnh lâm sàng hoặc soi da',output:'Xác suất bệnh + khái niệm lâm sàng giải thích',note:'Weights gated trên Hugging Face, license CC BY-NC: học thuật, không dùng lâm sàng trực tiếp.',url:'https://github.com/SiyuanYan1/DermFM-Zero'},
+ {name:'PanDerm + PAD-UFES-20',region:'Da',modality:'Ảnh lâm sàng',runKey:'colab',runLabel:'Colab',task:'Linear-probe/fine-tune trên PAD-UFES-20 (6 nhóm u da, ảnh smartphone)',input:'JPG/PNG + metadata (tuổi, vị trí, type da…)',output:'Xác suất 6 nhóm + mask tổn thương nếu dùng đầu segmentation',note:'License CC-BY-NC-ND: học thuật phi thương mại.',url:'https://github.com/SiyuanYan1/PanDerm'}
+];
+let analRegion='all', analRun='all';
+function analysisHTML(){
+  const regions=['all',...new Set(AI_MODULES.map(m=>m.region))];
+  const runs=[['all','Mọi cách chạy'],['online','Upload online chính thức'],['colab','Colab'],['kaggle','Kaggle GPU']];
+  const list=AI_MODULES.filter(m=>(analRegion==='all'||m.region===analRegion)&&(analRun==='all'||m.runKey===analRun));
+  return `<div class="note" style="margin:0 0 10px">Chỉ upload dữ liệu <b>đã ẩn danh</b> lên cloud. TotalSegmentator Online là dịch vụ upload-là-chạy chính thức; các module còn lại chạy bằng notebook Colab/Kaggle (GPU đám mây) — laptop chỉ cần trình duyệt. Kết quả phải được bác sĩ nghiệm thu trong hồ sơ bệnh nhân (tab “Phân tích AI”).</div>
+  <div class="row" style="margin-bottom:10px;flex-wrap:wrap">${regions.map(r=>`<button class="sm ${analRegion===r?'pri':''}" onclick="analRegion='${r}';render()">${r==='all'?'Mọi vùng':esc(r)}</button>`).join('')}
+  <select style="width:auto" onchange="analRun=this.value;render()">${runs.map(([k,l])=>`<option value="${k}" ${analRun===k?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div class="mut" style="margin-bottom:8px">${list.length} module</div>
+  <div class="aigrid">${list.length?list.map(m=>`<div class="aicard"><h3>${esc(m.name)}</h3>
+    <div><span class="badge">${esc(m.region)}</span> <span class="badge">${esc(m.modality)}</span> <span class="badge ${m.runKey==='online'?'warn':''}">${esc(m.runLabel)}</span></div>
+    <p>${esc(m.task)}</p><p class="mut">Vào: ${esc(m.input)}</p><p class="mut">Ra: ${esc(m.output)}</p>
+    ${m.note?`<p class="mut">${esc(m.note)}</p>`:''}${m.url?`<p><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">Mở công cụ / repo</a></p>`:''}</div>`).join(''):'<div class="empty">Không có module phù hợp bộ lọc.</div>'}</div>`;
+}
+function openPubMed(){
+  const q=($('#pmq')?.value||'').trim();
+  if(!q) return alert('Nhập câu hỏi lâm sàng đã khử định danh trước khi tìm PubMed.');
+  window.open('https://pubmed.ncbi.nlm.nih.gov/?term='+encodeURIComponent(q),'_blank','noopener');
+}
+function evidenceTopHTML(){
+  return `<div class="card"><h2>Tìm bằng chứng trên PubMed</h2>
+  <p class="mut">Nhập câu hỏi lâm sàng <b>đã khử định danh</b> (không tên bệnh nhân, mã BN, ngày sinh, địa chỉ). Kết quả chọn lọc hãy ghi lại vào tab “Bằng chứng” trong hồ sơ đúng bệnh nhân.</p>
+  <div class="row"><input id="pmq" style="flex:1" placeholder="VD: noncontrast head CT early ischemic stroke signs sensitivity guideline" onkeydown="if(event.key==='Enter')openPubMed()"><button class="pri" onclick="openPubMed()">Tìm trên PubMed</button></div></div>
+  <div class="card"><h2>Hỏi OpenEvidence</h2>
+  <p class="mut">Cần relay extension của OpenEvidence đã đăng nhập trên trình duyệt. Chỉ gửi câu hỏi đã khử định danh; không dán DICOM, ảnh mặt hay thông tin nhận diện.</p>
+  <p><a href="https://www.openevidence.com/" target="_blank" rel="noopener noreferrer">Mở OpenEvidence</a></p>
+  <h3 style="margin:12px 0 4px">Mẫu câu hỏi tốt</h3>
+  <ul style="margin:0;padding-left:18px">
+    <li class="mut">“Bệnh nhân cao tuổi, CT sọ không tiêm giờ thứ 3 có dấu mất phân biệt chất xám-trắng, hướng xử trí và bằng chứng theo guideline hiện hành?”</li>
+    <li class="mut">“MSCT ngực phát hiện incidental pulmonary embolism trên phim không đúng thì động mạch phổi: ngưỡng xử trí và tài liệu tham khảo?”</li>
+    <li class="mut">“Trẻ nhỏ phát ban dát-sẩn thân mình kèm sốt: chẩn đoán phân biệt và dấu hiệu cần nhập viện?”</li>
+  </ul></div>
+  <div class="note">Trong phiên OpenCode này, tôi có thể gọi trực tiếp công cụ PubMed và OpenEvidence cho một ca cụ thể, rồi ghi tóm tắt kèm PMID/DOI vào tab “Bằng chứng” của bệnh nhân.</div>`;
+}
+const AIF=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'modality',label:'Loại phim',type:'select',opts:Object.fromEntries(MODALITY.map(m=>[m,m])),half:true},
+  {k:'module',label:'Module AI',req:true,ph:'VD: TotalSegmentator cerebral_bleed'},
+  {k:'status',label:'Trạng thái',type:'select',opts:AI_STATUS},
+  {k:'output',label:'Kết quả AI (mask, xác suất, hộp phát hiện, link gói kết quả)',type:'textarea'},
+  {k:'qc',label:'Nghiệm thu của bác sĩ (khớp hay chênh lệch với báo cáo gốc)',type:'textarea'}];
+function aiHTML(p){
+  const v=[...(p.aiAnalyses||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="note" style="margin:0 0 10px">Chỉ upload dữ liệu <b>đã ẩn danh</b> lên cloud. Kết quả AI phải được bác sĩ nghiệm thu trên overlay trước khi dùng cho kết luận.</div>
+  <div class="row" style="margin-bottom:10px"><button class="pri" onclick="addAI('${p.id}')">＋ Thêm phân tích AI</button></div>
+  <div class="card">${v.length?v.map(a=>`<div class="item"><div class="grow">
+    <div><b>${fmt(a.date)}</b> <span class="badge">${esc(a.modality||'')}</span> <span class="badge ${a.status==='done'?'':'warn'}">${esc(AI_STATUS[a.status]||a.status||'')}</span></div>
+    <div><b>${esc(a.module||'')}</b></div>
+    ${a.output?`<div style="white-space:pre-wrap">${esc(a.output)}</div>`:''}
+    ${a.qc?`<div class="mut">Nghiệm thu: ${esc(a.qc)}</div>`:''}</div>
+    <div class="row" style="gap:4px"><button class="sm" onclick="editAI('${p.id}','${a.id}')">Sửa</button> <button class="sm danger" onclick="delItem('${p.id}','aiAnalyses','${a.id}')">Xóa</button></div></div>`).join(''):'<div class="empty">Chưa có phân tích AI nào. Thêm phân tích sau khi đã có kết quả ở tab “Chẩn đoán hình ảnh”.</div>'}</div>`;
+}
+function addAI(id){ formModal('Thêm phân tích AI',AIF,{date:today(),status:'pending',modality:'CT'},async o=>{ const p=P(id); (p.aiAnalyses||=[]).push({id:uid(),...o}); touch(p); await commit(); }); }
+function editAI(id,aid){ const p=P(id), a=(p.aiAnalyses||[]).find(x=>x.id===aid); formModal('Sửa phân tích AI',AIF,a,async o=>{ Object.assign(a,o); touch(p); await commit(); }); }
+const EVF=[{k:'date',label:'Ngày',type:'date',req:true,half:true},{k:'source',label:'Nguồn',type:'select',opts:{pubmed:'PubMed',openevidence:'OpenEvidence',khac:'Khác'},half:true},
+  {k:'question',label:'Câu hỏi lâm sàng (đã khử định danh)',type:'textarea',req:true},
+  {k:'findings',label:'Tóm tắt bằng chứng + PMID/DOI/link',type:'textarea'}];
+function evidenceHTMLp(p){
+  const SRC={pubmed:'PubMed',openevidence:'OpenEvidence',khac:'Khác'};
+  const v=[...(p.evidence||[])].sort((a,b)=>b.date.localeCompare(a.date));
+  return `<div class="note" style="margin:0 0 10px">Câu hỏi gửi PubMed/OpenEvidence phải <b>không chứa định danh</b> (tên, mã BN, ngày sinh, địa chỉ, ảnh mặt).</div>
+  <div class="row" style="margin-bottom:10px"><button class="pri" onclick="addEvidence('${p.id}')">＋ Thêm ghi chú bằng chứng</button></div>
+  <div class="card">${v.length?v.map(e=>`<div class="item"><div class="grow">
+    <div><b>${fmt(e.date)}</b> <span class="badge">${esc(SRC[e.source]||e.source||'')}</span></div>
+    <div style="white-space:pre-wrap">${esc(e.question||'')}</div>
+    ${e.findings?`<div class="mut" style="white-space:pre-wrap">${esc(e.findings)}</div>`:''}</div>
+    <div class="row" style="gap:4px"><button class="sm" onclick="editEvidence('${p.id}','${e.id}')">Sửa</button> <button class="sm danger" onclick="delItem('${p.id}','evidence','${e.id}')">Xóa</button></div></div>`).join(''):'<div class="empty">Chưa có ghi chú bằng chứng nào.</div>'}</div>`;
+}
+function addEvidence(id){ formModal('Thêm ghi chú bằng chứng',EVF,{date:today(),source:'pubmed'},async o=>{ const p=P(id); (p.evidence||=[]).push({id:uid(),...o}); touch(p); await commit(); }); }
+function editEvidence(id,eid){ const p=P(id), e=(p.evidence||[]).find(x=>x.id===eid); formModal('Sửa ghi chú bằng chứng',EVF,e,async o=>{ Object.assign(e,o); touch(p); await commit(); }); }
 
 /* ---------- Thuốc & đơn thuốc ---------- */
 const MF=[{k:'name',label:'Tên thuốc (biệt dược), hàm lượng',req:true,ph:'VD: Amlodipin 5 mg'},
@@ -591,7 +727,7 @@ function labsView(p){
 function imagingView(p){
   const cur=state.sub.imaging, n=p.imaging||[];
   const c=g=>n.filter(IMG_GRP(g)).length;
-  const bar=subBar('imaging',[['all','Tất cả'],['img','X-quang, siêu âm, CT, MRI'],['endo','Nội soi'],['gpb','Giải phẫu bệnh']],{all:n.length,img:c('img'),endo:c('endo'),gpb:c('gpb')});
+  const bar=subBar('imaging',[['all','Tất cả'],['img','Ảnh lâm sàng & CĐHA'],['endo','Nội soi'],['gpb','Giải phẫu bệnh']],{all:n.length,img:c('img'),endo:c('endo'),gpb:c('gpb')});
   return bar+imagingHTML(p,cur);
 }
 function careHTML(p){
@@ -663,6 +799,7 @@ function pickFiles(pid){ // pid = null: nhập chung, tự nhận bệnh nhân
 const GEM_MODELS=['gemini-3.5-flash','gemini-3.8-flash'];
 const GEM_MODEL=GEM_MODELS[0];
 const gemKey=()=>{ try{ return localStorage.getItem('sotay_gemini_key')||''; }catch(e){ return ''; } };
+const gemLabOn=()=>{ try{ return localStorage.getItem('sotay_gemini_lab')==='1'; }catch(e){ return false; } };
 const GEM_PROMPT=`Bạn đọc một tài liệu y tế tiếng Việt (ảnh chụp màn hình phần mềm bệnh viện, phiếu, giấy tờ hoặc PDF) để điền hồ sơ BỆNH NHÂN. Trả về JSON đúng các khóa sau, giá trị là chuỗi, để "" nếu tài liệu không có hoặc không chắc:
 - name: họ tên BỆNH NHÂN (viết hoa chữ cái đầu mỗi từ, đúng dấu tiếng Việt). Không lấy tên người bảo lãnh, người nhà, bác sĩ, người đo.
 - yob: năm sinh của bệnh nhân (4 chữ số). Nếu chỉ có tuổi thì tính từ năm hiện tại ${new Date().getFullYear()}.
@@ -673,10 +810,10 @@ const GEM_PROMPT=`Bạn đọc một tài liệu y tế tiếng Việt (ảnh ch
 - dx: chẩn đoán nếu có.
 - admitDate: ngày vào viện/tiếp đón dạng YYYY-MM-DD nếu có.
 Chỉ dùng thông tin thực sự có trong tài liệu, không bịa. Phân biệt đúng nhãn và giá trị khi bố cục theo cột (nhãn nằm trên, giá trị nằm dưới).`;
-async function geminiInfo(blob){
+async function geminiJson(blob,prompt){
   const key=gemKey(); if(!key) return null;
   const b64=await blobToB64(blob), mime=blob.type||'image/jpeg';
-  const body=JSON.stringify({contents:[{parts:[{text:GEM_PROMPT},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+  const body=JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
   let lastErr=null;
   /* Thử lần lượt từng mô hình; quá tải (503/429), lỗi hoặc treo thì chuyển sang mô hình kế tiếp */
   for(const model of GEM_MODELS){
@@ -692,6 +829,21 @@ async function geminiInfo(blob){
     finally{ clearTimeout(tm); }
   }
   throw lastErr;
+}
+async function geminiInfo(blob){ return geminiJson(blob,GEM_PROMPT); }
+/* Đọc NỘI DUNG phiếu xét nghiệm từ ảnh/PDF scan — chỉ gọi khi người dùng bật tùy chọn riêng trong Cài đặt */
+const GEM_LAB_PROMPT=`Bạn đọc phiếu kết quả xét nghiệm y tế tiếng Việt trong ảnh/PDF (có thể nhiều trang). Trả về JSON đúng cấu trúc sau, không thêm khóa khác:
+{"date":"YYYY-MM-DD nếu thấy ngày kết quả, không thì để rỗng","labs":[{"test":"tên chỉ số viết như trên phiếu","value":12.5,"unit":"đơn vị như trên phiếu","lo":4,"hi":10}]}
+Quy tắc: value là số (dùng dấu chấm thập phân); lo/hi lấy khoảng tham chiếu in trên phiếu, không thấy thì null; chỉ lấy chỉ số thực sự nhìn thấy, không suy đoán/bịa số; bỏ qua thông tin hành chính bệnh nhân.`;
+async function geminiLabs(blob){
+  const g=await geminiJson(blob,GEM_LAB_PROMPT); if(!g||!Array.isArray(g.labs)) return null;
+  const labs=[];
+  for(const r of g.labs){
+    const test=String(r.test||'').trim().slice(0,40), value=num(r.value);
+    if(!test||value==null) continue;
+    labs.push({inc:true,test,value,unit:String(r.unit||'').trim().slice(0,20),lo:r.lo==null?null:num(r.lo),hi:r.hi==null?null:num(r.hi)});
+  }
+  return {date:/^\d{4}-\d{2}-\d{2}$/.test(g.date||'')?g.date:'', labs};
 }
 /* Ghép kết quả từ một máy đọc (g) vào hồ sơ đang xem lại */
 function applyInfo(a, g, src){
@@ -726,6 +878,11 @@ async function processFiles(pid, files){
       const r=await extractFromFile(f, m=>setProgress(pre+m));
       const a=analyze(r.text); if(r.qr && a.kind==='img') a.img.link=r.qr;
       if(gemKey()){ setProgress(pre+'Gemini đang đọc và suy luận…'); await geminiMerge(a, r.blob); }
+      if(gemKey() && gemLabOn()){ setProgress(pre+'Gemini đang đọc nội dung phiếu…');
+        try{ const gl=await geminiLabs(r.blob);
+          if(gl && gl.labs.length){ a.labs=gl.labs; if(gl.date) a.date=gl.date; if(a.kind!=='img') a.kind='lab'; a.reader=(a.reader?a.reader+', ':'')+'Gemini (nội dung)'; a.geminiErr=''; }
+        }catch(e){ a.geminiErr=e.message; }
+      }
       items.push({a, extra:{files:[{name:r.name,type:r.type,blob:r.blob,text:r.text}], source:r.src, preview:r.type.startsWith('image/')?r.blob:null, ctxPid:pid, qrFound:!!r.qr}});
     }
     reviewQueue=items.slice(1);
@@ -1274,6 +1431,7 @@ function openSettings(){
         <b>🤖 Gemini đọc ảnh/PDF</b>
         <div class="mut" style="margin:4px 0 6px">Dán khóa API Gemini của bạn. Khóa chỉ lưu trong trình duyệt này, không đồng bộ và không nằm trong file sao lưu. Ảnh được gửi sang Google để đọc; nên dùng khóa gói trả phí vì ảnh có thông tin bệnh nhân. Để trống = chỉ dùng OCR trên máy.</div>
         <input id="gemkey" type="password" autocomplete="off" placeholder="Khóa API Gemini" value="${esc(gemKey())}" style="width:100%">
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px"><input type="checkbox" id="gemlab" style="width:auto;margin-top:3px" ${gemLabOn()?'checked':''}><span>Cho phép Gemini đọc <b>nội dung xét nghiệm/CĐHA</b> của file scan (gửi ảnh/PDF sang Google). Mặc định tắt — chỉ bật khi bạn chấp nhận dữ liệu được gửi đi.</span></label>
         <div style="display:flex;gap:8px;margin-top:6px"><button class="pri" onclick="saveGemKey()">Lưu khóa</button><button onclick="testGemKey()">Thử kết nối</button></div>
         <div id="gemmsg" class="mut"></div>
       </div>
@@ -1283,7 +1441,7 @@ function openSettings(){
     </div>
     <div class="actions"><button onclick="closeModal()">Đóng</button></div>`);
 }
-function saveGemKey(){ const v=document.getElementById('gemkey').value.trim(); try{ if(v) localStorage.setItem('sotay_gemini_key',v); else localStorage.removeItem('sotay_gemini_key'); document.getElementById('gemmsg').textContent=v?'Đã lưu khóa.':'Đã xóa khóa, chỉ dùng OCR trên máy.'; }catch(e){ document.getElementById('gemmsg').textContent='Không lưu được: '+e.message; } }
+function saveGemKey(){ const v=document.getElementById('gemkey').value.trim(); try{ if(v) localStorage.setItem('sotay_gemini_key',v); else localStorage.removeItem('sotay_gemini_key'); const cb=document.getElementById('gemlab'); if(cb){ if(cb.checked) localStorage.setItem('sotay_gemini_lab','1'); else localStorage.removeItem('sotay_gemini_lab'); } document.getElementById('gemmsg').textContent=v?'Đã lưu khóa.':'Đã xóa khóa, chỉ dùng OCR trên máy.'; }catch(e){ document.getElementById('gemmsg').textContent='Không lưu được: '+e.message; } }
 async function testGemKey(){ const m=document.getElementById('gemmsg'); saveGemKey(); if(!gemKey()){ m.textContent='Chưa có khóa.'; return; }
   m.textContent='Đang thử…';
   try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEM_MODEL}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':gemKey()},body:JSON.stringify({contents:[{parts:[{text:'Trả lời đúng một từ: OK'}]}]})});
