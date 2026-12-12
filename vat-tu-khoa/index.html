@@ -500,11 +500,23 @@ function loanDialog(presetId,dir){
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div id="l_err" class="bad" style="font-size:13px"></div><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
+/* Bắt buộc ảnh xác nhận khi mượn/cho mượn/trả máy: kiểm tra ngay trong hàm lưu (không chỉ dựa vào lớp chặn nút bấm ở cuối trang),
+   chưa chọn ảnh hoặc ảnh chọn vào xử lý không được thì dừng, không tạo phiếu và không ghi nhật ký. */
+function needPhoto(inpId,errId){
+  const inp=document.getElementById(inpId);
+  if(inp&&inp.files&&inp.files.length) return true;
+  const e=document.getElementById(errId);
+  if(e) e.textContent='Vui lòng chụp hoặc tải lên ảnh xác nhận trước khi lưu!';
+  alert('Bắt buộc phải chụp hoặc tải lên ảnh xác nhận trước khi lưu!');
+  if(inp) inp.click();
+  return false;
+}
 async function saveLoan2(presetId){
+  if(!needPhoto('l_ph','l_err')) return;
   const v=n=>{const e=document.getElementById(n);return e?e.value.trim():'';};
   let id=presetId, name=(byId(presetId)||{}).name||'';
   if(!id){
@@ -523,6 +535,7 @@ async function saveLoan2(presetId){
   if(dir==='out'){ const it=byId(id), tong=it?num(it.qty):null;
     if(tong!==null){ const da=loanSum(id,'out'); if(da+qty>tong) return alert(`Không thể cho mượn thêm ${qty}: tổng ${tong}, đang cho mượn ${da}. Chỉ cho mượn thêm tối đa ${Math.max(0,tong-da)}.`); } }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
+  if(!photos.length){ document.getElementById('l_err').textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
   const L=[dept,who].filter(Boolean).join(' – ');
   const text=dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`;
   const loanRef=db.collection('loans').doc();
@@ -554,7 +567,9 @@ async function saveReturn(id){
   const err=document.getElementById('r_err');
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
+  if(!needPhoto('r_ph','r_err')) return;
   const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận về':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
+  if(!photos.length){ err.textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
   const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnTime:stampVN().slice(11),returnNote:note,returnPhotos:photos};
   const text=`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${r}${r<have?' (còn '+(have-r)+')':''}${note?' — '+note:''}`;
   let doneLoanId=id;
