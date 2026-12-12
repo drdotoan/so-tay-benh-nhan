@@ -142,7 +142,7 @@ const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy kh�
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
-let logLim=1000,handLim=300,unsubLog=null,unsubHand=null;
+let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p2=n=>String(n).padStart(2,'0');
@@ -222,7 +222,7 @@ function startApp(){
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
-  db.collection('loans').orderBy('at','desc').limit(300).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); render(); });
+  subLoans();
   subLogs(); subHandovers();
   if(role==='admin') db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
   render();
@@ -237,7 +237,11 @@ function subHandovers(){
   if(unsubHand) try{ unsubHand(); }catch(e){}
   unsubHand=db.collection('handovers').orderBy('at','desc').limit(handLim).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
 }
-function loadMoreHist(){ logLim+=1000; handLim+=300; subLogs(); subHandovers(); }
+function subLoans(){
+  if(unsubLoans) try{ unsubLoans(); }catch(e){}
+  unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); render(); });
+}
+function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
 /* ---- Hiển thị ---- */
 /* Danh mục máy thở theo sổ tài sản khoa 2026 (sheet "Máy thở"): [tổng, hỏng]. Admin mở app lần đầu thì tự cập nhật một lần cho từng mục (catalogV=2), sau đó nhân viên sửa tự do. */
@@ -1028,8 +1032,25 @@ function dayLabel(d){
   const pre=d===today()?'Hôm nay':d===ymdOf(y.getTime())?'Hôm qua':'';
   return `${pre?pre+' · ':''}${wd.charAt(0).toUpperCase()+wd.slice(1)} ${dt.toLocaleDateString('vi-VN',{day:'numeric',month:'numeric',year:'numeric'})}`;
 }
+/* Tìm phiếu mượn/trả của một dòng nhật ký để hiện ảnh kèm theo.
+   Nhật ký mới có loanId nên tra thẳng; nhật ký cũ chưa có loanId thì ghép theo máy + chiều cho/mượn + khoa/người trong nội dung nhật ký,
+   ưu tiên phiếu có đúng số lượng và thời điểm gần nhất (phiếu và nhật ký được ghi liên tiếp nhau nên chỉ cách nhau vài giây). */
+function loanOfLog(l){
+  if(l.loanId){ const f=loans.find(z=>z.id===l.loanId); if(f) return f; }
+  const ms=tmOf(l.at); if(!ms||!l.itemId) return null;
+  const t=l.text||'', isRet=/đã trả|^Đã trả/.test(t);
+  const dir=t.startsWith('Mượn của')||t.startsWith('Đã trả')?'in':'out';
+  const qm=!isRet?t.match(/(\d+)\s*$/):(t.match(/đã trả (\d+)/i)||t.match(/Đã trả .*?(\d+)(?:\s*\(|\s*—|$)/));
+  const q=qm?Number(qm[1]):null;
+  const timed=loans.filter(z=>z.itemId===l.itemId&&z.dir===dir&&(!isRet||z.returned)&&(!lname(z)||t.includes(lname(z))))
+    .map(z=>({z,d:Math.abs(ms-tmOf(isRet?z.returnedAt:z.at))}))
+    .filter(x=>x.d&&x.d<=10*60*1000).sort((a,b)=>a.d-b.d);
+  if(!timed.length) return null;
+  const exact=q===null?null:timed.find(x=>Number(x.z.qty)===q);
+  return (exact||timed[0]).z;
+}
 function logEventHTML(l){
-  const loan=l.loanId?loans.find(z=>z.id===l.loanId):null;
+  const loan=loanOfLog(l);
   let extra='';
   if(loan){
     const isRet=/đã trả|^Đã trả/.test(l.text||'');
@@ -1076,7 +1097,7 @@ function histHTML(){
     body+=e.html;
   }
   if(curDay) body+='</div>';
-  const more=(logs.length>=logLim||handovers.length>=handLim)?`<div class="row" style="margin-top:10px"><span class="muted">Đang hiện ${logs.length} dòng nhật ký · ${handovers.length} phiếu bàn giao gần nhất</span><button class="btn" onclick="loadMoreHist()">Tải thêm lịch sử cũ</button></div>`:'';
+  const more=(logs.length>=logLim||handovers.length>=handLim||loans.length>=loanLim)?`<div class="row" style="margin-top:10px"><span class="muted">Đang hiện ${logs.length} dòng nhật ký · ${handovers.length} phiếu bàn giao · ${loans.length} phiếu mượn/trả gần nhất</span><button class="btn" onclick="loadMoreHist()">Tải thêm lịch sử cũ</button></div>`:'';
   return `<div style="margin-bottom:8px"><input type="search" placeholder="Tìm trong lịch sử (máy, thuốc, khoa, người...) — để trống để xem tất cả" oninput="histFilter(this.value)">
     <p class="hint" style="margin-top:4px">Mọi sự việc theo thứ tự thời gian, mới nhất ở trên. Lịch sử được giữ nguyên, không bị xóa khi sang ngày mới.</p></div>
     ${body||'<p class="muted">Chưa có lịch sử nào.</p>'}${more}`;
