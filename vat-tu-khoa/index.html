@@ -218,7 +218,7 @@ function startApp(){
   if(role==='leader') tab='dash';
   db.collection('items').onSnapshot(s=>{
     items=s.docs.map(d=>({id:d.id,...d.data()}));
-    migrateBom(); syncMtCatalog();
+    migrateBom(); migrateEquip(); syncMtCatalog();
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
@@ -254,6 +254,13 @@ function syncMtCatalog(){
         .then(()=>addLog(x,`Cập nhật theo sổ tài sản: tổng ${c[0]}, hỏng ${c[1]}`)).catch(()=>migrated.delete(x.id)); } }
 }
 const migrated=new Set();
+function migrateEquip(){ /* Máy khác dùng cùng bộ cột và quy trình mượn/trả như máy thở: bổ sung loanable/inUse cho dữ liệu cũ (chạy một lần mỗi máy) */
+  if(!canWrite()) return;
+  for(const x of items){ if(x.kind==='equip'&&x.group!=='Máy thở'&&!x.loanable&&num(x.inUse)===null&&!migrated.has('eq'+x.id)){ migrated.add('eq'+x.id);
+    db.collection('items').doc(x.id).update({loanable:true,inUse:0}).catch(()=>migrated.delete('eq'+x.id)); }
+    else if(x.kind==='equip'&&x.group!=='Máy thở'&&!x.loanable&&!migrated.has('eq'+x.id)){ migrated.add('eq'+x.id);
+      db.collection('items').doc(x.id).update({loanable:true}).catch(()=>migrated.delete('eq'+x.id)); } }
+}
 function migrateBom(){ /* chuyển 'Bơm tiêm điện' từ Vật tư sang nhóm Máy thở + bơm tiêm điện (chạy một lần, dữ liệu cũ) */
   if(!canWrite()) return;
   for(const x of items){ if(x.name==='Bơm tiêm điện'&&x.kind==='sup'&&!migrated.has(x.id)){ migrated.add(x.id);
@@ -354,7 +361,7 @@ function saveReturnSel(){
   if(!ph || !ph.files || !ph.files.length){ document.getElementById('r_err').textContent='Vui lòng chụp hoặc tải lên ảnh xác nhận trước khi lưu!'; return; }
   saveReturn(c.value);
 }
-const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Hỏng'],other:['Cơ số','Nhận','Dùng','Thiếu']};
+const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
@@ -385,10 +392,10 @@ function rowHTML(x){
   const ex=expSoon(x)?` <span class="${days(x.expiry)<0?'bad':'warn'}" style="font-size:12px">${days(x.expiry)<0?'Hết hạn':'HSD '+days(x.expiry)+'n'}</span>`:'';
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
   const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
-  if(x.kind==='equip'&&x.loanable){ const fr=free(x);
-    return `<div class="item g4" style="--n:6">${name}${plain('Tổng',num(x.qty)??'–')}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
-  if(x.kind==='equip'){
-    return `<div class="item g4" style="--n:2">${name}${cellIn(x,'qty','Tổng')}${cellIn(x,'broken','Hỏng')}</div>`; }
+  if(x.kind==='equip'){ const fr=free(x);
+    /* Máy thở: Cơ số chỉ hiện (admin sửa ở form Sửa). Máy khác: Cơ số sửa thẳng trên bảng như trước. */
+    const tong=x.group==='Máy thở'?plain('Cơ số',num(x.qty)??'–'):cellIn(x,'qty','Cơ số');
+    return `<div class="item g4" style="--n:6">${name}${tong}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   const sh=short(x);
   return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
 }
@@ -432,7 +439,7 @@ function dashHTML(){
   const expH=exp.map(x=>`<div class="card row"><span>${esc(x.name)}</span><span class="${days(x.expiry)<0?'bad':'warn'}">HSD ${esc(x.expiry)}</span></div>`).join('');
   const mtL=items.filter(x=>x.kind==='equip'&&x.group==='Máy thở'), ohL=items.filter(x=>x.kind==='equip'&&x.group!=='Máy thở');
   const mtH=mtL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Dùng</td><td>Hỏng</td><td>Còn lại</td></tr>${[...mtL].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))).map(x=>`<tr><td>${esc(x.name)} <span class="muted">${subOf(x)===SUBS[0]?'':'· '+subOf(x)}</span></td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td>${free(x)}</td></tr>`).join('')}</table></div>`:'';
-  const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Hỏng</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td></tr>`).join('')}</table></div>`:'';
+  const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Cơ số</td><td>Đang dùng</td><td>Hỏng</td><td>Cho mượn</td><td>Mượn</td><td>Còn lại</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td>${loanSum(x.id,'out')||'—'}</td><td>${loanSum(x.id,'in')||'—'}</td><td>${free(x)}</td></tr>`).join('')}</table></div>`:'';
   const loanH=ol.map(l=>`<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${pname(l)} · ${esc(l.date)}</div></div>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('');
   const logH=logs.slice(0,15).map(l=>`<div class="muted" style="padding:3px 0">${fmt(l.at)} · <b>${esc(l.itemName)}</b> — ${esc(l.text)} (${esc(l.by)})</div>`).join('');
   const parts=[['Thiếu (cần tìm lại)',needH],['Cần lĩnh bù',restH],[MTL,mtL.length?ventBanner()+mtH:''],['Máy khác',ohH],['Đang cho / mượn',loanH],['Hoạt động gần đây',logH]]
@@ -629,7 +636,7 @@ async function saveForm(id,k){
     await addLog({id,...data},diffs.length?diffs.join('; '):'Sửa thông tin');
   }
   else{
-    if(k==='equip'){ data.inUse=0; data.broken=0; data.loanable=data.group==='Máy thở'; } else data.qty=null;
+    if(k==='equip'){ data.inUse=0; data.broken=0; data.loanable=true; } else data.qty=null;
     const r=await db.collection('items').add(data); await addLog({id:r.id,...data},'Thêm mới');
   }
   closeDlg();
@@ -644,7 +651,7 @@ async function seedAll(){
   for(const [kind,name,unit,group,std,qty0,broken0] of SEED){
     if(have.has(kind+'|'+name.toLowerCase())) continue;
     b.set(db.collection('items').doc(),kind==='equip'
-      ?{kind,name,unit,group,qty:qty0==null?null:Number(qty0),inUse:0,broken:Number(broken0||0),catalogV:2,location:'',note:'',loanable:LOANABLE.includes(name)||group==='Máy thở',updatedBy:me.name,updatedAt:serverTs()}
+      ?{kind,name,unit,group,qty:qty0==null?null:Number(qty0),inUse:0,broken:Number(broken0||0),catalogV:2,location:'',note:'',loanable:true,updatedBy:me.name,updatedAt:serverTs()}
       :{kind,name,unit,group,std:std?Number(std):null,qty:null,expiry:'',location:'',note:'',loanable:LOANABLE.includes(name),updatedBy:me.name,updatedAt:serverTs()});
   }
   await b.commit();
