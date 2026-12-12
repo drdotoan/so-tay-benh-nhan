@@ -38,8 +38,11 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 /* Trực quan trong tab Máy thở: biểu đồ cột đứng xếp chồng theo từng loại máy (cao đúng cơ số; đoạn mượn về viền đứt nằm trên đỉnh cột, không tính vào cơ số) */
 /* Bảng nhiệt tab Máy thở: đọc và SỬA SỐ ngay trong ô */
 .heatwrap{background:#fff;border-radius:10px;padding:6px;box-shadow:0 1px 2px #0001;margin-bottom:6px;overflow-x:auto}
-.heat{border-collapse:separate;border-spacing:0;width:100%;min-width:600px;font-size:12.5px}
+.heat{border-collapse:separate;border-spacing:0;width:100%;min-width:600px;table-layout:fixed;font-size:12.5px}
 .heat th{background:#1f5f8b;color:#fff;font-weight:500;padding:8px 5px;text-align:center;white-space:nowrap;font-size:12px;line-height:1.25}
+/* Chia cột đều nhau để bảng cân đối trên màn hình máy tính: tên máy ~1/3, 6 cột số chia đều phần còn lại */
+.heat th:not(.hnm){width:11%}
+.heat th.hnm{width:34%}
 .heat th.hnm{text-align:left;padding-left:10px}
 .heat th:last-child,.heat td:last-child{padding-right:10px;min-width:66px}
 .heat td{height:34px;padding:0;border-bottom:1px solid #fff;text-align:center}
@@ -88,9 +91,12 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
   #app[style*="block"]{display:flex!important;align-items:flex-start}
   nav{flex-direction:column;gap:4px;width:186px;flex:none;align-self:stretch;position:sticky;top:0;height:100vh;box-sizing:border-box;border-bottom:none;border-right:1px solid #ddd;padding:12px 10px}
   nav button{flex:none;text-align:left;padding:9px 12px}
-  main{flex:1;min-width:0;max-width:880px;margin:0;padding:14px 20px}
+  main{flex:1;min-width:0;max-width:1080px;margin:0 auto;padding:18px 24px}
 }
 @media(max-width:560px){
+  header{flex-wrap:wrap}
+  nav{overflow-x:auto}
+  nav button{flex:0 0 auto;white-space:nowrap;padding:7px 11px}
   main{padding:8px 6px}
   .g4{grid-template-columns:repeat(var(--n,4),minmax(0,1fr))}
   .item.g4 .nm{grid-column:1/-1}
@@ -140,6 +146,9 @@ else{
   const KEY='vt_demo_v4';
   let store=JSON.parse(localStorage.getItem(KEY)||'{}');
   store.users=store.users||{}; store.users.demo={email:'demo@local',name:'Người dùng thử',role:'admin'};
+  /* vài tài khoản mẫu để thử chọn người nhận khi bàn giao (chỉ trong chế độ dùng thử) */
+  store.users.dd1=store.users.dd1||{email:'dieuduong.a@demo.local',name:'Điều dưỡng A',role:'staff'};
+  store.users.bs2=store.users.bs2||{email:'bacsi.b@demo.local',name:'Bác sĩ B',role:'staff'};
   const subs=[], persist=()=>localStorage.setItem(KEY,JSON.stringify(store));
   const rid=()=>Math.random().toString(36).slice(2,12);
   const apply=(v,old)=>v&&v.__inc!==undefined?(Number(old)||0)+v.__inc:v;
@@ -864,12 +873,16 @@ function openHand(pre){
   releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
   /* Người giao: mặc định chính tài khoản đang đăng nhập (không sửa được).
-     Người nhận: bắt buộc chọn một tài khoản trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
-  const recips=handRecips();
+     Người nhận: bắt buộc chọn một tài khoản KHÁC trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
+  const isMe=r=>!!me&&((!!r.email&&!!me.email&&r.email.toLowerCase()===me.email.toLowerCase())||(!!r.name&&r.name===me.name));
+  const all=handRecips(), recips=all.filter(r=>!isMe(r));   // không cho chọn chính mình
+  const onlyMe=all.length>0&&!recips.length;
   const cur=recips.find(r=>r.name===pre.nhan||r.email===pre.nhan);
   const nhanField=recips.length
     ? `<div><label>Người nhận</label><select id="h_nhan"><option value="">— Chọn tài khoản người nhận —</option>${recips.map(r=>`<option value="${esc(r.name)}"${cur&&cur.name===r.name?' selected':''}>${esc(r.name)}${r.email?' · '+esc(r.email):''}</option>`).join('')}</select></div>`
-    : `<div><label>Người nhận</label><input id="h_nhan" value="${esc(pre.nhan||'')}" placeholder="Chưa tải được danh sách tài khoản"></div>`;
+    : onlyMe
+      ? `<div><label>Người nhận</label><select id="h_nhan" disabled><option value="">Chưa có tài khoản nào khác</option></select></div>`
+      : `<div><label>Người nhận</label><input id="h_nhan" value="" placeholder="Chưa tải được danh sách tài khoản"></div>`;
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
@@ -877,7 +890,8 @@ function openHand(pre){
     <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
-    ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt. Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`:''}
+    ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt (không tính tài khoản đang bàn giao). Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`
+      : onlyMe?`<div class="hint" style="color:#b45309">Chưa có tài khoản nào khác để nhận bàn giao. Vào mục Người dùng để duyệt thêm tài khoản, rồi mở lại form này.</div>`:''}
     <p class="muted">Bước tiếp theo là xem lại file bàn giao. Chỉ sau khi bạn bấm đồng ý, các mục mới được lưu, Nhận/Dùng mới được đặt lại và file Word mới được gửi lên Drive.</p>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
   document.getElementById('h_kind').value=pre.kind||'drug';
@@ -888,6 +902,8 @@ async function previewHand(){
   const f={giao:(me&&(me.name||me.email))||v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
   if(!f.nhan) return alert('Chọn người nhận trong danh sách tài khoản.');
   if(!f.giao) return alert('Chưa xác định được người giao (tài khoản đăng nhập).');
+  /* Người nhận và người bàn giao không thể là cùng một người */
+  if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
   let lk; try{ lk=await acquireHandLock(f.kind); }catch(e){ return alert('Không kiểm tra được trạng thái bàn giao: '+e.message); }
   if(!lk.ok){ const hm=new Date(lk.at).toTimeString().slice(0,5);
     return alert(`${lk.by||'Người khác'} đang bàn giao "${KIND_NAME[f.kind]}" (từ ${hm}). Hãy chờ họ xong rồi bàn giao, hoặc chọn loại khác.`); }
