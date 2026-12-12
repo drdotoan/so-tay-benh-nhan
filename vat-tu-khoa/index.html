@@ -39,6 +39,7 @@ input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;
 .heat{border-collapse:separate;border-spacing:0;width:100%;min-width:620px;font-size:13px}
 .heat th{background:#1f5f8b;color:#fff;font-weight:600;padding:7px 4px;text-align:center;white-space:nowrap;font-size:12.5px}
 .heat th.hnm{text-align:left;padding-left:8px}
+.heat th:last-child,.heat td:last-child{padding-right:10px;min-width:72px}
 .heat td{height:38px;padding:0;border-bottom:1px solid #fff;text-align:center}
 .heat td.nm{text-align:left;padding:4px 8px;background:#f1f4f7;line-height:1.2;min-width:132px}
 .heat td.nm b{font-size:13.5px}
@@ -235,21 +236,22 @@ function mtChartHTML(){
   };
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}">
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b></td>
-    ${freeCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${qtyCell(d)}</tr>`;
+    ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
-  /* Tách nhóm: HFNC và bơm tiêm điện KHÔNG tính vào máy thở, mỗi nhóm có tổng riêng */
+  /* Tách nhóm: HFNC và bơm tiêm điện KHÔNG tính vào máy thở, mỗi nhóm có tổng riêng.
+     Riêng HFNC và bơm tiêm điện: không in hàng tiêu đề nhóm; bơm tiêm điện chỉ 1 loại nên bỏ luôn dòng tổng. */
   const TL={[SUBS[0]]:'máy thở (xâm nhập)',[SUBS[1]]:'HFNC (không xâm nhập)',[SUBS[2]]:'bơm tiêm điện'};
   const body=SUBS.map(g=>{
     const list=data.filter(d=>d.sub===g); if(!list.length) return '';
     const t=sumOf(list);
-    return `<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`
-      +list.map(machineRow).join('')
-      +`<tr class="tot"><td class="nm">Tổng ${esc(TL[g]||g.toLowerCase())}</td><td>${t.fr}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td>${t.tot}</td></tr>`;
+    const head=g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'';
+    const foot=g===SUBS[2]?'':`<tr class="tot"><td class="nm">Tổng ${esc(TL[g]||g.toLowerCase())}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td>${t.fr}</td></tr>`;
+    return head+list.map(machineRow).join('')+foot;
   }).join('');
   return `<div class="heatwrap"><table class="heat">
-      <thead><tr><th class="hnm">Máy</th><th>Còn trống</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Cơ số</th></tr></thead>
+      <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="legend"><span><i style="background:${C.fr}"></i>Còn trống</span><span><i style="background:${C.use}"></i>Đang dùng</span><span><i style="background:${C.brk}"></i>Hỏng</span><span><i style="background:${C.out}"></i>Cho mượn</span><span><i style="background:#fff;border:2px dashed ${C.use};width:5px;height:5px"></i>Mượn về (gạch chéo, không thuộc cơ số khoa)</span><span class="muted">HFNC và bơm tiêm điện để riêng, không tính vào máy thở.</span><span class="muted">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu.</span></div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu.</div>`;
 }
 const pname=l=>esc(lname(l));
 
