@@ -33,14 +33,16 @@ input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;
 .vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:14px;box-shadow:0 1px 2px #0001}
 .vstrip b{font-size:18px}
 .vstrip.inl{flex:1;min-width:0;margin:0;font-size:13px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Tổng quan trực quan: thẻ máy còn trống theo nhóm + thanh tỉ lệ trạng thái */
-.avgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px;margin-bottom:4px}
-.avcard{cursor:pointer;margin-bottom:0}
-.avcard:hover{box-shadow:0 2px 8px #0003}
-.avnum{font-size:36px;font-weight:800;line-height:1}
-.stack{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#e5e9ee;margin:6px 0 4px}
-.stack span{display:block;height:100%}
-.s-free{background:#2e7d32}.s-use{background:#1f5f8b}.s-broken{background:#c62828}.s-out{background:#f59e0b}
+/* Trực quan trong tab Máy thở: đồng hồ vòng tỉ lệ theo nhóm (khác kiểu thẻ+thanh ngang) */
+.gauges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:#fff;border-radius:12px;padding:12px 6px 8px;box-shadow:0 1px 2px #0001;margin-bottom:8px}
+.gauge{flex:1 1 150px;max-width:210px;text-align:center}
+.gwrap{position:relative;width:122px;height:122px;margin:0 auto}
+.gwrap svg{width:100%;height:100%;display:block}
+.gcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.gcenter b{font-size:34px;line-height:1}
+.gcenter span{font-size:11px;color:#666}
+.glab{font-weight:700;margin-top:5px}
+.gsub{font-size:12px;color:#555}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#555;margin:4px 0 2px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px}
 
@@ -179,6 +181,28 @@ const attention=x=>short(x)>0||expSoon(x)||(x.kind==='equip'&&(num(x.broken)||0)
 const grpStat=list=>{ const g={total:0,inUse:0,broken:0,out:0,inn:0,free:0};
   for(const x of list){ g.total+=num(x.qty)||0; g.inUse+=num(x.inUse)||0; g.broken+=num(x.broken)||0;
     g.out+=loanSum(x.id,'out'); g.inn+=loanSum(x.id,'in'); g.free+=free(x); } return g; };
+/* Trực quan trong tab Máy thở + bơm tiêm điện: đồng hồ vòng tròn cho từng nhóm.
+   Vòng chia thành các cung màu theo Còn trống/Đang dùng/Cho mượn/Hỏng (tỉ lệ trên tổng số máy của nhóm, tính cả số mượn về),
+   số còn trống ở giữa vòng. Chỉ hiện thông tin, thao tác mượn/trả vẫn ở danh sách phía dưới. */
+function mtVisualHTML(){
+  const all=itemsOf('mt');
+  const groups=[['Máy thở (xâm nhập)',all.filter(isVent)],['HFNC (không xâm nhập)',all.filter(x=>/HFNC/i.test(x.name||''))],['Bơm tiêm điện',all.filter(x=>/bơm tiêm điện/i.test(x.name||''))]].filter(g=>g[1].length);
+  if(!groups.length) return '';
+  const C=2*Math.PI*34;
+  const gauges=groups.map(([lab,list])=>{
+    const g=grpStat(list), fr=Math.max(0,g.free), den=Math.max(1,fr+g.inUse+g.out+g.broken);
+    const segs=[[fr,'#2e7d32'],[g.inUse,'#1f5f8b'],[g.out,'#f59e0b'],[g.broken,'#c62828']];
+    let start=0;
+    const arcs=segs.map(([v,col])=>{ if(!(v>0)) return ''; const len=v/den*C;
+      const s=`<circle cx="42" cy="42" r="34" fill="none" stroke="${col}" stroke-width="10" stroke-dasharray="${Math.max(0,len-1.5).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(C-start).toFixed(1)}"/>`;
+      start+=len; return s; }).join('');
+    const col=g.free>0?'#2e7d32':g.free<0?'#c62828':'#b26a00';
+    return `<div class="gauge"><div class="gwrap"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="#e5e9ee" stroke-width="10"/><g transform="rotate(-90 42 42)">${arcs}</g></svg><div class="gcenter"><b style="color:${col}">${g.free}</b><span>còn trống</span></div></div>
+      <div class="glab">${lab}</div><div class="gsub">${g.total} tổng · Dùng ${g.inUse} · Hỏng ${g.broken} · Cho mượn ${g.out}${g.inn?` · Mượn về ${g.inn}`:''}</div></div>`;
+  }).join('');
+  return `<div class="gauges">${gauges}</div>
+    <div class="legend"><span><i style="background:#2e7d32"></i>Còn trống</span><span><i style="background:#1f5f8b"></i>Đang dùng</span><span><i style="background:#f59e0b"></i>Cho mượn</span><span><i style="background:#c62828"></i>Hỏng</span></div>`;
+}
 const pname=l=>esc(lname(l));
 
 /* ---- Đăng nhập ---- */
@@ -331,7 +355,7 @@ function listHTML(k){
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
   const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
-  return `${bar}
+  return `${k==='mt'?mtVisualHTML():''}${bar}
     ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
@@ -448,17 +472,6 @@ function dashHTML(){
   const eq=items.filter(x=>x.kind==='equip'), rest=items.filter(x=>x.kind!=='equip'&&num(x.used)>0), need=items.filter(x=>short(x)>0), exp=items.filter(expSoon), ol=openLoans();
   const sum=f=>eq.reduce((a,x)=>a+(num(x[f])||0),0);
   const tile=(n,l,c,sub='')=>`<div class="card stat"><b class="${n&&c?c:''}">${n}</b>${l}${sub?`<div class="muted" style="font-size:11px">${sub}</div>`:''}</div>`;
-  /* Thẻ "máy còn trống" theo nhóm: số to có màu + thanh tỉ lệ Trống/Đang dùng/Hỏng/Cho mượn; bấm thẻ nhảy sang tab của máy (chỉ điều hướng, không thao tác mượn/trả tại Tổng quan) */
-  const mtAll=items.filter(x=>x.kind==='equip'&&x.group==='Máy thở');
-  const avGroups=[['Máy thở (xâm nhập)',mtAll.filter(isVent),'mt'],['HFNC (không xâm nhập)',mtAll.filter(x=>/HFNC/i.test(x.name||'')),'mt'],['Bơm tiêm điện',mtAll.filter(x=>/bơm tiêm điện/i.test(x.name||'')),'mt'],['Máy khác',items.filter(x=>x.kind==='equip'&&x.group!=='Máy thở'),'equip']].filter(g=>g[1].length);
-  const avH=avGroups.length?`<div class="avgrid">${avGroups.map(([lab,list,tk])=>{ const g=grpStat(list), den=g.free+g.inUse+g.broken+g.out;
-      const seg=(v,cl)=>v>0&&den>0?`<span class="${cl}" style="width:${Math.round(v/den*1000)/10}%"></span>`:'';
-      const col=g.free>0?'#2e7d32':g.free<0?'#c62828':'#b26a00';
-      return `<div class="card avcard" onclick="go('${tk}')" title="Mở tab ${lab}"><div class="muted" style="font-weight:700">${lab}</div>
-        <div class="row" style="align-items:flex-end;gap:6px"><span class="avnum" style="color:${col}">${g.free}</span><span class="muted">còn trống / ${g.total} tổng</span></div>
-        <div class="stack">${seg(g.inUse,'s-use')}${seg(g.out,'s-out')}${seg(g.broken,'s-broken')}${seg(Math.max(0,g.free),'s-free')}</div>
-        <div class="muted" style="font-size:12px">Dùng ${g.inUse} · Hỏng ${g.broken} · Cho mượn ${g.out}${g.inn?` · Mượn của nơi khác ${g.inn}`:''}</div></div>`; }).join('')}</div>
-    <div class="legend"><span><i style="background:#2e7d32"></i>Còn trống</span><span><i style="background:#1f5f8b"></i>Đang dùng</span><span><i style="background:#c62828"></i>Hỏng</span><span><i style="background:#f59e0b"></i>Cho mượn</span></div>`:'';
   const needH=need.map(x=>`<div class="card row"><span>${esc(x.name)} <span class="muted">(${KIND[x.kind]})</span></span><span class="bad">thiếu ${short(x)} ${esc(x.unit||'')}</span></div>`).join('');
   const restH=rest.map(x=>`<div class="card row"><span>${esc(x.name)} <span class="muted">(${KIND[x.kind]})</span></span><span class="warn">đã dùng ${x.used} ${esc(x.unit||'')}</span></div>`).join('');
   const expH=exp.map(x=>`<div class="card row"><span>${esc(x.name)}</span><span class="${days(x.expiry)<0?'bad':'warn'}">HSD ${esc(x.expiry)}</span></div>`).join('');
@@ -471,7 +484,7 @@ function dashHTML(){
   const logH=logs.slice(0,15).map(l=>{ const ms=tmOf(l.at), day=ms?ymdOf(ms):'';
     const when=!ms?'':day===today()?timeOf(ms):day===ymdOf(Date.now()-864e5)?'Hôm qua '+timeOf(ms):fmt(l.at).slice(0,16);
     return `<div style="padding:3px 0;border-bottom:1px solid #f0f0f0"><span class="muted">${when}</span> · <b>${esc(l.itemName)}</b> — ${esc(l.text)} <span class="muted">(${esc(l.by||'')})</span></div>`; }).join('');
-  const parts=[['Máy còn trống theo nhóm',avH],['Thiếu (cần tìm lại)',needH],['Cần lĩnh bù',restH],[MTL,mtL.length?ventBanner()+mtH:''],['Máy khác',ohH],['Đang cho / mượn',loanH],['Hoạt động gần đây',logH]]
+  const parts=[['Thiếu (cần tìm lại)',needH],['Cần lĩnh bù',restH],[MTL,mtL.length?ventBanner()+mtH:''],['Máy khác',ohH],['Đang cho / mượn',loanH],['Hoạt động gần đây',logH]]
     .filter(p=>p[1]).map(([t,h])=>`<h3>${t}</h3>${h}`).join('');
   return `<div class="stats">${tile(need.length,'Thiếu','bad','mục thuốc/vật tư')}${tile(rest.length,'Cần lĩnh bù','warn','mục cần lĩnh bù')}${tile(sum('broken'),'Máy hỏng','bad','máy/thiết bị hỏng')}${tile(ol.length,'Đang cho / mượn','','phiếu đang mở')}</div>
     <p class="hint">Cập nhật tự động theo thời gian thực.</p>
