@@ -246,8 +246,9 @@ function heatHTML(k){
     const a=Math.min(0.82,0.16+0.62*(v/Math.max(1,tot))); return [rgba(hex,a), a>0.52?'#ffffff':'#1d252c']; };
 
   const freeCell=d=>{ const s=d.fr>0?[rgba(C.fr,Math.min(0.5,0.08+0.42*(d.fr/Math.max(1,d.tot)))),'#1c6b21']
-      :d.fr<0?[rgba(C.brk,0.18),'#a3231c']:['#f4f6f8','#a86800'];
-    return `<td style="background:${s[0]};color:${s[1]}" title="Còn trống = cơ số − đang dùng − cho mượn − hỏng + mượn về"><div class="va">${d.fr}</div></td>`; };
+      :d.fr<0?['#ffe5e5','#b3261e']:['#f4f6f8','#a86800'];
+    const warn=d.fr<0?'<span style="position:relative;top:1px;margin-left:2px">⚠</span>':'';
+    return `<td style="background:${s[0]};color:${s[1]}" title="Còn trống = cơ số − đang dùng − cho mượn − hỏng + mượn về${d.fr<0?' (số âm: kiểm tra lại số liệu nhập)':''}"><div class="va">${warn}${d.fr}</div></td>`; };
   const numCell=(d,field,key,hex,label)=>{
     const [b,c]=bg(d[key],hex,d.tot);
     if(!canWrite()) return `<td style="background:${b};color:${c}" title="${label}"><div class="va">${d[key]||'·'}</div></td>`;
@@ -278,7 +279,7 @@ function heatHTML(k){
   return `<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?(Cơ số cũng sửa được):''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về${items.some(x=>{const r=x.kind==='equip'?heatHTML('equip'):heatHTML('mt')};r.match(/<\\/td>/)||(r.match(/\\b[1-9]\\b/)&&r.split(/<[^>]+>/g/).some(t=>t.match(/<div class=\"va\">([^<]+)<\\/div>/))&&RegExp.$1*1<0)?' (có ô âm cần kiểm tra)':''))}</div>`;
 }
 const mtChartHTML=()=>heatHTML('mt');
 const pname=l=>esc(lname(l));
