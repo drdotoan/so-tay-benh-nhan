@@ -112,7 +112,7 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
 }
 </style></head><body>
 <header><div><b>Vật tư &amp; Máy móc khoa</b><div id="who" class="muted" style="color:#dfe"></div></div>
-<div><button class="btn" id="btnHand" style="display:none;margin-right:6px;background:#f59e0b;color:#1a1a1a;font-weight:700;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></header>
+<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:700;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:700;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
 <div id="app" style="display:none"><nav id="tabs"></nav><main id="main"></main></div>
 <div id="dlg"><div id="dlgbody"></div></div>
@@ -238,14 +238,14 @@ function mtChartHTML(){
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b></td>
     ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
-  /* Tách nhóm: HFNC và bơm tiêm điện KHÔNG tính vào máy thở, mỗi nhóm có tổng riêng.
-     Riêng HFNC và bơm tiêm điện: không in hàng tiêu đề nhóm; bơm tiêm điện chỉ 1 loại nên bỏ luôn dòng tổng. */
-  const TL={[SUBS[0]]:'máy thở (xâm nhập)',[SUBS[1]]:'HFNC (không xâm nhập)',[SUBS[2]]:'bơm tiêm điện'};
+  /* Tách nhóm: HFNC và bơm tiêm điện KHÔNG tính vào máy thở.
+     Chỉ còn tiêu đề nhóm máy thở và một dòng tổng máy thở; HFNC/bơm tiêm điện nằm rời bên dưới, không có dòng tổng. */
+  const TL={[SUBS[0]]:'máy thở',[SUBS[1]]:'HFNC (không xâm nhập)',[SUBS[2]]:'bơm tiêm điện'};
   const body=SUBS.map(g=>{
     const list=data.filter(d=>d.sub===g); if(!list.length) return '';
     const t=sumOf(list);
     const head=g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'';
-    const foot=g===SUBS[2]?'':`<tr class="tot"><td class="nm">Tổng ${esc(TL[g]||g.toLowerCase())}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td>${t.fr}</td></tr>`;
+    const foot=g===SUBS[0]?`<tr class="tot"><td class="nm">Tổng ${esc(TL[g])}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td>${t.fr}</td></tr>`:'';
     return head+list.map(machineRow).join('')+foot;
   }).join('');
   return `<div class="heatwrap"><table class="heat">
@@ -363,6 +363,11 @@ function render(force){
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
   document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
+  /* Nút thao tác nhanh của tab Máy thở nằm trên thanh tiêu đề cho gọn (chỉ hiện đúng tab đó) */
+  const mtOn=tab==='mt'&&canWrite();
+  const bL=document.getElementById('btnLoan'), bN=document.getElementById('btnNewMt');
+  if(bL) bL.style.display=mtOn?'inline-block':'none';
+  if(bN) bN.style.display=mtOn&&role==='admin'?'inline-block':'none';
 }
 if(document.addEventListener) document.addEventListener('focusout',()=>{ if(pending) setTimeout(render,200); });
 function go(k){ tab=k; render(); }
@@ -404,9 +409,10 @@ function listHTML(k){
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
-  const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
-  /* Tab Máy thở: bảng nhiệt vừa trực quan vừa sửa được số, không cần bảng thống kê riêng bên dưới nữa */
-  if(k==='mt') return `${mtChartHTML()}${bar}${all.length?'':(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
+  const bar=k==='mt'?'':`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
+  /* Tab Máy thở: bảng nhiệt vừa trực quan vừa sửa được số, không cần bảng thống kê riêng bên dưới;
+     hai nút thao tác nhanh đã đưa lên thanh tiêu đề cho gọn. */
+  if(k==='mt') return `${mtChartHTML()}${all.length?'':(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
   return `${bar}
     ${list.length?hdr(k)+list.map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
