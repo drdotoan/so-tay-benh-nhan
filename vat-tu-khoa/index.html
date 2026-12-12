@@ -117,7 +117,7 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
 }
 </style></head><body>
 <header><div><b>Vật tư &amp; Máy móc khoa</b><div id="who" class="muted" style="color:#dfe"></div></div>
-<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:700;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:700;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
+<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:700;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:700;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
 <div id="app" style="display:none"><nav id="tabs"></nav><main id="main"></main></div>
 <div id="dlg"><div id="dlgbody"></div></div>
@@ -190,7 +190,7 @@ const loanSum=(id,dir)=>openLoans().filter(l=>l.itemId===id&&l.dir===dir).reduce
 const short=x=>(x.kind==='equip'||num(x.std)===null||num(x.qty)===null)?0:Math.max(0,x.std+loanSum(x.id,'in')-x.qty-(num(x.used)||0)-loanSum(x.id,'out'));
 const expSoon=x=>x.kind==='drug'&&x.expiry&&days(x.expiry)<=60;
 const free=x=>(num(x.qty)||0)+loanSum(x.id,'in')-loanSum(x.id,'out')-(num(x.inUse)||0)-(num(x.broken)||0);
-const isVent=x=>x.kind==='equip'&&x.group==='Máy thở'&&!/HFNC|bơm tiêm điện/i.test(x.name||'');
+const isVent=x=>x.kind==='equip'&&x.group==='Máy thở'&&(x.cat==='vent'?true:x.cat==='other'?false:!/HFNC|bơm tiêm điện|monitor|màn hình theo dõi/i.test(x.name||''));
 const ventStat=(src)=>{ const v=(src||items).filter(isVent); const f=y=>(src?(num(y.free)??0):free(y));
   return {free:v.reduce((a,x)=>a+f(x),0),total:v.reduce((a,x)=>a+(num(x.qty)||0),0),inUse:v.reduce((a,x)=>a+(num(x.inUse)||0),0),broken:v.reduce((a,x)=>a+(num(x.broken)||0),0)}; };
 const ventBanner=(inline)=>{ const t=ventStat(), c=t.free>0?'#2e7d32':'#c62828';
@@ -201,21 +201,30 @@ const attention=x=>short(x)>0||expSoon(x)||(x.kind==='equip'&&(num(x.broken)||0)
 const grpStat=list=>{ const g={total:0,inUse:0,broken:0,out:0,inn:0,free:0};
   for(const x of list){ g.total+=num(x.qty)||0; g.inUse+=num(x.inUse)||0; g.broken+=num(x.broken)||0;
     g.out+=loanSum(x.id,'out'); g.inn+=loanSum(x.id,'in'); g.free+=free(x); } return g; };
-/* Bảng nhiệt ở tab Máy thở + bơm tiêm điện: vừa trực quan vừa SỬA SỐ ĐƯỢC NGAY TRONG Ô.
-   Mỗi hàng một loại máy, mỗi cột một trạng thái; ô càng đậm số càng lớn so với cùng cột.
+/* Bảng nhiệt dùng chung cho tab Máy thở + bơm tiêm điện (k='mt') và tab Máy khác (k='equip'):
+   vừa trực quan vừa SỬA SỐ ĐƯỢC NGAY TRONG Ô. Mỗi hàng một loại máy, mỗi cột một trạng thái;
+   ô càng đậm số càng lớn so với chính loại máy đó.
    - Còn trống = Cơ số − Đang dùng − Hỏng − Cho mượn (máy mượn về KHÔNG cộng vào đây), chỉ hiện, không sửa.
    - Đang dùng / Hỏng: ô nhập số, lưu qua setField() nên vẫn ghi vào Lịch sử như trước.
    - Cơ số: chỉ admin sửa được (staff thấy số).
    - Cho mượn / Mượn về: số tổng hợp từ phiếu mượn nên bấm vào ô để mở phiếu (cho mượn, đã trả / nhận về).
-   - Nút 📝 (ghi chú + ảnh) và ⋯ (chi tiết, phiếu mượn) nằm ngay trong ô tên máy. */
-function mtChartHTML(){
-  const all=[...itemsOf('mt')].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi'));
+   - Nút 📝 (ghi chú + ảnh) và ⋯ (chi tiết, phiếu mượn) nằm ngay trong ô tên máy.
+   - k='mt' nhóm theo SUBS (chỉ in tiêu đề nhóm máy thở, dòng tổng đặt ngay dưới nhóm máy thở);
+     k='equip' nhóm theo "Nhóm phụ trách" và có một dòng tổng ở cuối bảng. */
+function heatHTML(k){
+  const isMt=k==='mt';
+  const grpOf=x=>isMt?subOf(x):(x.group||'');
+  const all=[...itemsOf(k)].sort((a,b)=>{
+    const ga=grpOf(a), gb=grpOf(b);
+    return isMt ? (SUBS.indexOf(ga)-SUBS.indexOf(gb)||a.name.localeCompare(b.name,'vi'))
+                : (String(ga).localeCompare(String(gb),'vi')||a.name.localeCompare(b.name,'vi'));
+  });
   if(!all.length) return '';
   const data=all.map(x=>{
     const tot=Math.max(0,num(x.qty)||0); let left=tot;
     const part=n=>{ const k=Math.max(0,Math.min(n,left)); left-=k; return k; };
     const use=part(Math.max(0,num(x.inUse)||0)), brk=part(Math.max(0,num(x.broken)||0)), out=part(loanSum(x.id,'out'));
-    return {x,tot,use,brk,out,inn:loanSum(x.id,'in'),fr:left,sub:subOf(x)};
+    return {x,tot,use,brk,out,inn:loanSum(x.id,'in'),fr:left,sub:grpOf(x)};
   });
   const C={fr:'#2e7d32',use:'#1f5f8b',out:'#f59e0b',brk:'#c62828'};
   const rgba=(h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a.toFixed(2)})`;
@@ -243,21 +252,23 @@ function mtChartHTML(){
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b></td>
     ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
-  /* Tách nhóm: HFNC và bơm tiêm điện KHÔNG tính vào máy thở.
-     Chỉ còn tiêu đề nhóm máy thở và một dòng tổng máy thở; HFNC/bơm tiêm điện nằm rời bên dưới, không có dòng tổng. */
-  const TL={[SUBS[0]]:'máy thở',[SUBS[1]]:'HFNC (không xâm nhập)',[SUBS[2]]:'bơm tiêm điện'};
-  const body=SUBS.map(g=>{
+  /* Hàng tổng: nền xanh xám + kẻ đậm, số Còn trống là ô xanh đậm chữ trắng cho dễ bắt */
+  const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"><b>${t.fr}</b></td></tr>`;
+  /* Máy thở: HFNC và bơm tiêm điện KHÔNG tính vào máy thở nên không in tiêu đề nhóm và không gộp vào dòng tổng.
+     Máy khác: nhóm theo "Nhóm phụ trách", một dòng tổng duy nhất ở cuối bảng. */
+  const groups=isMt?SUBS:[...new Set(data.map(d=>d.sub))];
+  const body=groups.map(g=>{
     const list=data.filter(d=>d.sub===g); if(!list.length) return '';
-    const t=sumOf(list);
-    const head=g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'';
-    const foot=g===SUBS[0]?`<tr class="tot"><td class="nm">Tổng máy thở</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"><b>${t.fr}</b></td></tr>`:'';
+    const head=isMt?(g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:''):(g?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'');
+    const foot=isMt&&g===SUBS[0]?totalRow('Tổng máy thở',sumOf(list)):'';
     return head+list.map(machineRow).join('')+foot;
-  }).join('');
+  }).join('')+(!isMt?totalRow('Tổng máy khác',sumOf(data)):'');
   return `<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu.</div>`;
 }
+const mtChartHTML=()=>heatHTML('mt');
 const pname=l=>esc(lname(l));
 
 /* ---- Đăng nhập ---- */
@@ -368,8 +379,8 @@ function render(force){
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
   document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
   document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():listHTML(tab);
-  /* Nút thao tác nhanh của tab Máy thở nằm trên thanh tiêu đề cho gọn (chỉ hiện đúng tab đó) */
-  const mtOn=tab==='mt'&&canWrite();
+  /* Nút thao tác nhanh của 2 tab Máy (Máy thở + bơm tiêm điện, Máy khác) nằm trên thanh tiêu đề cho gọn */
+  const mtOn=(tab==='mt'||tab==='equip')&&canWrite();
   const bL=document.getElementById('btnLoan'), bN=document.getElementById('btnNewMt');
   if(bL) bL.style.display=mtOn?'inline-block':'none';
   if(bN) bN.style.display=mtOn&&role==='admin'?'inline-block':'none';
@@ -404,8 +415,11 @@ function addBtn(k){
 }
 function seedBtn(){ return (!items.length&&role==='admin')?'<p class="muted">Chưa có dữ liệu.</p><button class="btn" onclick="seedAll()">Nạp danh mục ban đầu</button>':''; }
 
-const SUBS=['Máy thở (xâm nhập)','HFNC (không xâm nhập)','Bơm tiêm điện'];
-const subOf=x=>/bơm tiêm điện/i.test(x.name||'')?SUBS[2]:/HFNC/i.test(x.name||'')?SUBS[1]:SUBS[0];
+const SUBS=['Máy thở (xâm nhập)','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy khác'];
+/* Phân loại: ưu tiên lựa chọn "Máy thở / Máy khác" trong form (x.cat); máy cũ chưa có thì đoán theo tên. */
+const autoCat=x=>x.cat||(x.group==='Máy thở'?(/HFNC|bơm tiêm điện|monitor|màn hình theo dõi/i.test(x.name||'')?'other':'vent'):'other');
+const subOf=x=>x.cat==='other'?SUBS[4]:x.cat==='vent'?SUBS[0]
+  :/bơm tiêm điện/i.test(x.name||'')?SUBS[2]:/HFNC/i.test(x.name||'')?SUBS[1]:/monitor|màn hình theo dõi/i.test(x.name||'')?SUBS[3]:SUBS[0];
 const itemsOf=k=>k==='mt'?items.filter(x=>x.kind==='equip'&&x.group==='Máy thở'):k==='equip'?items.filter(x=>x.kind==='equip'&&x.group!=='Máy thở'):items.filter(x=>x.kind===k);
 function listHTML(k){
   const f=F[k], all=itemsOf(k);
@@ -414,10 +428,10 @@ function listHTML(k){
   const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&gOf(x)===f.slice(2)))
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
-  const bar=k==='mt'?'':`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
-  /* Tab Máy thở: bảng nhiệt vừa trực quan vừa sửa được số, không cần bảng thống kê riêng bên dưới;
-     hai nút thao tác nhanh đã đưa lên thanh tiêu đề cho gọn. */
-  if(k==='mt') return `${mtChartHTML()}${all.length?'':(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
+  const bar=(k==='mt'||k==='equip')?'':`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
+  /* Hai tab Máy (Máy thở + bơm tiêm điện, Máy khác) dùng chung một bảng nhiệt vừa trực quan vừa sửa được số;
+     các nút thao tác nhanh đã đưa lên thanh tiêu đề cho gọn. */
+  if(k==='mt'||k==='equip') return `${heatHTML(k)}${all.length?'':(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
   return `${bar}
     ${list.length?hdr(k)+list.map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
@@ -640,7 +654,7 @@ async function saveLoan2(presetId){
     if(!sel) return alert('Chọn máy.');
     if(sel==='__new__'){
       name=v('l_new'); if(!name) return alert('Nhập tên máy.');
-      const r=await db.collection('items').add({kind:'equip',name,group:'Máy thở',unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()});
+      const r=await db.collection('items').add({kind:'equip',name,group:(tab==='equip'?'Máy khác':'Máy thở'),unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()});
       id=r.id;
     } else { id=sel; name=(byId(sel)||{}).name||''; }
   }
@@ -717,7 +731,11 @@ function openForm(id,kind){
   if(role!=='admin') return;
   const x=id?byId(id):{kind:kind==='mt'?'equip':kind,group:kind==='mt'?'Máy thở':''}, k=x.kind;
   const f=(lab,name,type,val,cls='')=>`<div class="${cls}"><label>${lab}</label><input id="f_${name}" type="${type}" ${type==='number'?'min="0"':''} value="${esc(val??'')}"></div>`;
-  let b=`<h3 style="margin-top:0">${id?'Sửa':'Thêm'} — ${KIND[k]}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+f('Nhóm phụ trách','group','text',x.group)+f('Đơn vị','unit','text',x.unit);
+  /* Máy: chọn rõ "Máy thở" (vào danh sách máy thở, tính vào số máy thở) hay "Máy khác" (nằm ở cuối bảng, không tính) */
+  const cat=id?autoCat(x):(tab==='mt'?'vent':'other');
+  const catSel=`<div class="full"><label>Đây là máy gì?</label><select id="f_cat"><option value="vent"${cat==='vent'?' selected':''}>Máy thở — vào danh sách máy thở, tính vào số máy thở</option><option value="other"${cat==='other'?' selected':''}>Máy khác — xuống cuối bảng, không tính vào máy thở</option></select></div>`;
+  const ttl=k==='equip'?(id?'Sửa máy':'Thêm máy'):(id?'Sửa':'Thêm')+' — '+KIND[k];
+  let b=`<h3 style="margin-top:0">${ttl}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+(k==='equip'?catSel:f('Nhóm phụ trách','group','text',x.group))+f('Đơn vị','unit','text',x.unit);
   b+=k==='equip'?f('Tổng số máy của khoa','qty','number',x.qty):f('Cơ số','std','number',x.std);
   if(k==='drug') b+=f('Hạn dùng','expiry','date',x.expiry);
   b+=f('Vị trí','location','text',x.location)+`<div class="full"><label>Ghi chú</label><input id="f_note" value="${esc(x.note)}"></div></div>
@@ -728,12 +746,21 @@ function openForm(id,kind){
 async function saveForm(id,k){
   const v=n=>{const e=document.getElementById('f_'+n); return e?e.value.trim():'';};
   if(!v('name')) return alert('Nhập tên.');
+  const o=id?(byId(id)||{}):{};
   const data={kind:k,name:v('name'),group:v('group'),unit:v('unit'),location:v('location'),note:v('note'),updatedBy:me.name,updatedAt:serverTs()};
+  if(k==='equip'){
+    /* Máy thở -> nhóm "Máy thở" (lên danh sách máy thở, tính vào số máy thở).
+       Máy khác -> ở lại cuối bảng đang xem: thêm từ tab Máy thở thì vẫn ở nhóm Máy thở nhưng xếp cuối và không tính. */
+    const cat=v('cat')==='other'?'other':'vent';
+    data.cat=cat;
+    data.group=cat==='vent'?'Máy thở':(o.group==='Máy thở'?'Máy thở':(id?'Máy khác':(tab==='mt'?'Máy thở':'Máy khác')));
+  }
   if(k==='equip') data.qty=num(v('qty')); else data.std=num(v('std'));
   if(k==='drug') data.expiry=v('expiry');
   if(id){
-    const o=byId(id)||{}, diffs=[];
+    const diffs=[];
     if(o.name!==data.name) diffs.push(`Tên: ${o.name||'—'} → ${data.name}`);
+    if(k==='equip'&&(o.cat||autoCat(o))!==data.cat) diffs.push(`Loại máy: ${(o.cat||autoCat(o))==='vent'?'Máy thở':'Máy khác'} → ${data.cat==='vent'?'Máy thở':'Máy khác'}`);
     if(k==='equip'&&num(o.qty)!==num(data.qty)) diffs.push(`Tổng số: ${o.qty??'—'} → ${data.qty??'—'}`);
     if(k!=='equip'&&num(o.std)!==num(data.std)) diffs.push(`Cơ số: ${o.std??'—'} → ${data.std??'—'}`);
     if(k==='drug'&&(o.expiry||'')!==(data.expiry||'')) diffs.push(`Hạn dùng: ${o.expiry||'—'} → ${data.expiry||'—'}`);
