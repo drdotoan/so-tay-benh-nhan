@@ -33,16 +33,15 @@ input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;
 .vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:14px;box-shadow:0 1px 2px #0001}
 .vstrip b{font-size:18px}
 .vstrip.inl{flex:1;min-width:0;margin:0;font-size:13px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Trực quan trong tab Máy thở: đồng hồ vòng tỉ lệ theo nhóm (khác kiểu thẻ+thanh ngang) */
-.gauges{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:#fff;border-radius:12px;padding:12px 6px 8px;box-shadow:0 1px 2px #0001;margin-bottom:8px}
-.gauge{flex:1 1 150px;max-width:210px;text-align:center}
-.gwrap{position:relative;width:122px;height:122px;margin:0 auto}
-.gwrap svg{width:100%;height:100%;display:block}
-.gcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.gcenter b{font-size:34px;line-height:1}
-.gcenter span{font-size:11px;color:#666}
-.glab{font-weight:700;margin-top:5px}
-.gsub{font-size:12px;color:#555}
+/* Trực quan trong tab Máy thở: mỗi loại máy một ô với các ô vuông nhỏ đúng số máy (mỗi ô một màu trạng thái; máy mượn về là ô viền đứt, không tính vào cơ số của khoa) */
+.umachines{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;background:#fff;border-radius:12px;padding:10px;box-shadow:0 1px 2px #0001;margin-bottom:4px}
+.umach{border:1px solid #e3e8ee;border-radius:10px;padding:8px 10px}
+.uname{font-weight:700}
+.udots{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 4px;min-height:16px}
+.udot{width:16px;height:16px;border-radius:4px;background:#2e7d32;box-sizing:border-box}
+.u-use{background:#1f5f8b}.u-broken{background:#c62828}.u-out{background:#f59e0b}
+.u-in{background:#fff;border:2px dashed #1f5f8b}
+.ucnt{font-size:12px;color:#444}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#555;margin:4px 0 2px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px}
 
@@ -181,27 +180,30 @@ const attention=x=>short(x)>0||expSoon(x)||(x.kind==='equip'&&(num(x.broken)||0)
 const grpStat=list=>{ const g={total:0,inUse:0,broken:0,out:0,inn:0,free:0};
   for(const x of list){ g.total+=num(x.qty)||0; g.inUse+=num(x.inUse)||0; g.broken+=num(x.broken)||0;
     g.out+=loanSum(x.id,'out'); g.inn+=loanSum(x.id,'in'); g.free+=free(x); } return g; };
-/* Trực quan trong tab Máy thở + bơm tiêm điện: đồng hồ vòng tròn cho từng nhóm.
-   Vòng chia thành các cung màu theo Còn trống/Đang dùng/Cho mượn/Hỏng (tỉ lệ trên tổng số máy của nhóm, tính cả số mượn về),
-   số còn trống ở giữa vòng. Chỉ hiện thông tin, thao tác mượn/trả vẫn ở danh sách phía dưới. */
-function mtVisualHTML(){
-  const all=itemsOf('mt');
-  const groups=[['Máy thở (xâm nhập)',all.filter(isVent)],['HFNC (không xâm nhập)',all.filter(x=>/HFNC/i.test(x.name||''))],['Bơm tiêm điện',all.filter(x=>/bơm tiêm điện/i.test(x.name||''))]].filter(g=>g[1].length);
-  if(!groups.length) return '';
-  const C=2*Math.PI*34;
-  const gauges=groups.map(([lab,list])=>{
-    const g=grpStat(list), fr=Math.max(0,g.free), den=Math.max(1,fr+g.inUse+g.out+g.broken);
-    const segs=[[fr,'#2e7d32'],[g.inUse,'#1f5f8b'],[g.out,'#f59e0b'],[g.broken,'#c62828']];
-    let start=0;
-    const arcs=segs.map(([v,col])=>{ if(!(v>0)) return ''; const len=v/den*C;
-      const s=`<circle cx="42" cy="42" r="34" fill="none" stroke="${col}" stroke-width="10" stroke-dasharray="${Math.max(0,len-1.5).toFixed(1)} ${C.toFixed(1)}" stroke-dashoffset="${(C-start).toFixed(1)}"/>`;
-      start+=len; return s; }).join('');
-    const col=g.free>0?'#2e7d32':g.free<0?'#c62828':'#b26a00';
-    return `<div class="gauge"><div class="gwrap"><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="#e5e9ee" stroke-width="10"/><g transform="rotate(-90 42 42)">${arcs}</g></svg><div class="gcenter"><b style="color:${col}">${g.free}</b><span>còn trống</span></div></div>
-      <div class="glab">${lab}</div><div class="gsub">${g.total} tổng · Dùng ${g.inUse} · Hỏng ${g.broken} · Cho mượn ${g.out}${g.inn?` · Mượn về ${g.inn}`:''}</div></div>`;
+/* Trực quan trong tab Máy thở + bơm tiêm điện: từng loại máy một ô, trong ô là các ô vuông nhỏ đúng bằng cơ số của loại máy đó,
+   mỗi ô một màu trạng thái (còn trống/đang dùng/hỏng/cho mượn) — nhìn là biết trong 5 chiếc Savina có mấy chiếc hỏng, mấy chiếc trống.
+   Máy MƯỢN VỀ hiện riêng bằng ô viền đứt ở cuối hàng, không tính vào cơ số của khoa nên không làm sai tỉ lệ.
+   Dòng chữ dưới mỗi ô tính riêng trên cơ số của khoa: Còn của khoa = Cơ số − Đang dùng − Hỏng − Cho mượn.
+   Chỉ hiện thông tin; thao tác sửa số/mượn/trả vẫn ở danh sách phía dưới. */
+function mtUnitsHTML(){
+  const all=[...itemsOf('mt')].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi'));
+  if(!all.length) return '';
+  const cards=all.map(x=>{
+    const tot=Math.max(0,num(x.qty)||0), use=Math.max(0,num(x.inUse)||0), brk=Math.max(0,num(x.broken)||0);
+    const out=loanSum(x.id,'out'), inn=loanSum(x.id,'in'), freeOwn=tot-use-brk-out;
+    let dots='', left=tot;
+    const put=(n,cl)=>{ const k=Math.min(Math.max(0,n),left); left-=k; for(let i=0;i<k;i++) dots+=`<span class="udot ${cl}"></span>`; };
+    put(use,'u-use'); put(brk,'u-broken'); put(out,'u-out');
+    for(let i=0;i<left;i++) dots+=`<span class="udot u-free"></span>`;
+    for(let i=0;i<inn;i++) dots+=`<span class="udot u-in" title="Máy mượn về"></span>`;
+    if(!tot&&!inn) dots=`<span class="muted" style="font-size:12px">Chưa nhập cơ số</span>`;
+    const fcol=freeOwn>0?'#2e7d32':freeOwn<0?'#c62828':'#b26a00';
+    return `<div class="umach"><div class="uname">${esc(x.name)}</div><div class="muted" style="font-size:11px">${subOf(x)} · cơ số ${tot}</div>
+      <div class="udots">${dots}</div>
+      <div class="ucnt">Còn của khoa <b style="color:${fcol}">${freeOwn}</b> · Dùng ${use} · Hỏng ${brk} · Cho mượn ${out}${inn?` · <b>Mượn về ${inn}</b>`:''}</div></div>`;
   }).join('');
-  return `<div class="gauges">${gauges}</div>
-    <div class="legend"><span><i style="background:#2e7d32"></i>Còn trống</span><span><i style="background:#1f5f8b"></i>Đang dùng</span><span><i style="background:#f59e0b"></i>Cho mượn</span><span><i style="background:#c62828"></i>Hỏng</span></div>`;
+  return `<div class="umachines">${cards}</div>
+    <div class="legend"><span><i style="background:#2e7d32"></i>Còn trống</span><span><i style="background:#1f5f8b"></i>Đang dùng</span><span><i style="background:#c62828"></i>Hỏng</span><span><i style="background:#f59e0b"></i>Cho mượn</span><span><i style="background:#fff;border:2px dashed #1f5f8b;width:5px;height:5px"></i>Mượn về (viền đứt, không thuộc cơ số khoa)</span></div>`;
 }
 const pname=l=>esc(lname(l));
 
@@ -355,7 +357,7 @@ function listHTML(k){
                 .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
   const search=(k==='drug'||k==='sup')?`<input class="srch grow" type="search" placeholder="Tìm tên ${k==='drug'?'thuốc':'vật tư'}..." oninput="filterRows(this.value)">`:'';
   const bar=k==='mt'?`<div class="bar">${ventBanner(true)}${canWrite()?addBtn(k):''}</div>`:`<div class="bar">${search||'<span class="grow"></span>'}${canWrite()?addBtn(k):''}</div>`;
-  return `${k==='mt'?mtVisualHTML():''}${bar}
+  return `${k==='mt'?mtUnitsHTML():''}${bar}
     ${list.length?hdr(k)+(k==='mt'?[...list].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))||a.name.localeCompare(b.name,'vi')):list).map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
