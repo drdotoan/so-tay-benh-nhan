@@ -2,91 +2,93 @@
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vật tư & Máy móc khoa</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;background:#f4f6f8;color:#222}
-header{background:#1f5f8b;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-nav{display:flex;gap:6px;padding:8px 12px;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:2}
-nav button{flex:1;border:1px solid #1f5f8b;background:#fff;color:#1f5f8b;padding:9px 4px;border-radius:8px;cursor:pointer;font-size:15px}
+body{font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,Helvetica,sans-serif;font-size:14px;line-height:1.45;margin:0;background:#f4f6f8;color:#222}
+/* Chữ đậm chỉ để mức vừa (500) cho nhẹ mắt; phân cấp bằng cỡ chữ và màu */
+b,strong{font-weight:500}
+header{background:#1f5f8b;color:#fff;padding:7px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+nav{display:flex;gap:5px;padding:8px 10px;background:#fff;border-bottom:1px solid #ddd;position:sticky;top:0;z-index:2}
+nav button{flex:1;border:1px solid #1f5f8b;background:#fff;color:#1f5f8b;padding:7px 8px;border-radius:7px;cursor:pointer;font-size:13.5px;font-weight:400}
 nav button.on{background:#1f5f8b;color:#fff}
-.fbtn{border:1px solid #1f5f8b;background:#fff;color:#1f5f8b;padding:5px 10px;border-radius:14px;cursor:pointer;font-size:13px;margin:0 2px 4px 0}
+.fbtn{border:1px solid #1f5f8b;background:#fff;color:#1f5f8b;padding:4px 11px;border-radius:14px;cursor:pointer;font-size:12.5px;margin:0 3px 5px 0}
 .fbtn.on{background:#1f5f8b;color:#fff}
-main{padding:10px 12px;max-width:820px;margin:auto}
-.card{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:6px;box-shadow:0 1px 2px #0001}
-.item{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;gap:8px;box-shadow:0 1px 2px #0001}
-.nm{flex:1;min-width:0;cursor:pointer}.sub{font-size:12px;margin-top:2px}
+main{padding:12px 14px;max-width:840px;margin:auto}
+.card{background:#fff;border-radius:9px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0001}
+.item{background:#fff;border-radius:9px;padding:7px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 1px 2px #0001}
+.nm{flex:1;min-width:0;cursor:pointer}.sub{font-size:12px;margin-top:3px}
 .nums{display:flex;gap:6px;align-items:center;flex-shrink:0}
 .nb{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#666}
-.nb input{width:62px;text-align:center;padding:6px 2px;font-size:16px}
+.nb input{width:60px;text-align:center;padding:5px 2px;font-size:15px}
 .row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
-.bad{color:#b00020;font-weight:600}.warn{color:#b26a00;font-weight:600}.muted{color:#666;font-size:13px}
+.bad{color:#b00020}.warn{color:#b26a00}.muted{color:#666;font-size:12.5px}
 .tag{background:#e8f0f7;color:#1f5f8b;border-radius:10px;padding:1px 7px;font-size:12px}
-.btn{border:0;background:#1f5f8b;color:#fff;padding:8px 13px;border-radius:6px;cursor:pointer;font-size:14px}
-.ghost{border:1px solid #999;background:#fff;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:14px}
-input,select{padding:7px;border:1px solid #bbb;border-radius:6px;font-size:15px;width:100%;box-sizing:border-box}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form label{font-size:13px;color:#555;display:block}.full{grid-column:1/-1}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.stat{text-align:center;margin:0;padding:6px 4px;font-size:12px;color:#555;line-height:1.2}.stat b{font-size:20px;display:block}
-.bar{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.btn{border:0;background:#1f5f8b;color:#fff;padding:7px 13px;border-radius:7px;cursor:pointer;font-size:13.5px}
+.ghost{border:1px solid #9aa7b1;background:#fff;padding:6px 11px;border-radius:7px;cursor:pointer;font-size:13.5px}
+input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:14px;width:100%;box-sizing:border-box}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form label{font-size:12.5px;color:#5b6770;display:block;margin-bottom:3px}.full{grid-column:1/-1}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{text-align:center;margin:0;padding:8px 4px;font-size:11.5px;color:#5b6770;line-height:1.3}.stat b{font-size:18px;display:block;margin-bottom:2px}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .bar .grow{flex:1;min-width:0}
-.btn.sm,.ghost.sm{padding:6px 10px;font-size:13px;white-space:nowrap}
-.srch{padding:6px 10px;margin-bottom:4px}
-.hint{font-size:12px;color:#777;margin:2px 0 6px}
-.vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:14px;box-shadow:0 1px 2px #0001}
-.vstrip b{font-size:18px}
-.vstrip.inl{flex:1;min-width:0;margin:0;font-size:13px;padding:5px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn.sm,.ghost.sm{padding:5px 10px;font-size:12.5px;white-space:nowrap}
+.srch{padding:6px 10px;margin-bottom:6px}
+.hint{font-size:12px;color:#777;margin:3px 0 8px}
+.vstrip{background:#fff;border-left:4px solid;border-radius:8px;padding:7px 11px;margin-bottom:8px;font-size:13px;box-shadow:0 1px 2px #0001}
+.vstrip b{font-size:16.5px}
+.vstrip.inl{flex:1;min-width:0;margin:0;font-size:12.5px;padding:6px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Trực quan trong tab Máy thở: biểu đồ cột đứng xếp chồng theo từng loại máy (cao đúng cơ số; đoạn mượn về viền đứt nằm trên đỉnh cột, không tính vào cơ số) */
 /* Bảng nhiệt tab Máy thở: đọc và SỬA SỐ ngay trong ô */
-.heatwrap{background:#fff;border-radius:12px;padding:8px;box-shadow:0 1px 2px #0001;margin-bottom:4px;overflow-x:auto}
-.heat{border-collapse:separate;border-spacing:0;width:100%;min-width:620px;font-size:13px}
-.heat th{background:#1f5f8b;color:#fff;font-weight:600;padding:7px 4px;text-align:center;white-space:nowrap;font-size:12.5px}
-.heat th.hnm{text-align:left;padding-left:8px}
-.heat th:last-child,.heat td:last-child{padding-right:10px;min-width:72px}
-.heat td{height:38px;padding:0;border-bottom:1px solid #fff;text-align:center}
-.heat td.nm{text-align:left;padding:4px 8px;background:#f1f4f7;line-height:1.2;min-width:132px}
-.heat td.nm b{font-size:13.5px}
-.heat td.nm .sub{font-size:10.5px;color:#6b7784}
-.heat .ibtn{background:transparent;border:0;padding:0 3px;font-size:14px;cursor:pointer;opacity:.7;float:right;line-height:1.2}
+.heatwrap{background:#fff;border-radius:10px;padding:6px;box-shadow:0 1px 2px #0001;margin-bottom:6px;overflow-x:auto}
+.heat{border-collapse:separate;border-spacing:0;width:100%;min-width:600px;font-size:12.5px}
+.heat th{background:#1f5f8b;color:#fff;font-weight:500;padding:8px 5px;text-align:center;white-space:nowrap;font-size:12px;line-height:1.25}
+.heat th.hnm{text-align:left;padding-left:10px}
+.heat th:last-child,.heat td:last-child{padding-right:10px;min-width:66px}
+.heat td{height:34px;padding:0;border-bottom:1px solid #fff;text-align:center}
+.heat td.nm{text-align:left;padding:5px 10px;background:#f1f4f7;line-height:1.3;min-width:136px;font-size:12.5px}
+.heat td.nm b{font-size:12.5px;font-weight:500}
+.heat td.nm .sub{font-size:11px;color:#6b7784}
+.heat .ibtn{background:transparent;border:0;padding:0 3px;font-size:13px;cursor:pointer;opacity:.65;float:right;line-height:1.2}
 .heat .ibtn:hover{opacity:1}
-.heat td:not(.nm){min-width:58px}
-.heat .va{font-weight:700;font-size:15px;padding:0 4px}
-.heat input.hnum{width:100%;height:38px;border:0;background:transparent;color:inherit;text-align:center;font:inherit;font-weight:700;font-size:15px;padding:0;border-radius:0;appearance:textfield;min-width:0}
+.heat td:not(.nm){min-width:54px}
+.heat .va{font-weight:500;font-size:13.5px;padding:0 4px}
+.heat input.hnum{width:100%;height:34px;border:0;background:transparent;color:inherit;text-align:center;font:inherit;font-weight:500;font-size:13.5px;padding:0;border-radius:0;appearance:textfield;min-width:0}
 .heat input.hnum::-webkit-outer-spin-button,.heat input.hnum::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .heat input.hnum:focus{outline:2px solid #1f5f8b;outline-offset:-2px;background:#fff;color:#111}
-.heat button.hb{width:100%;height:38px;border:0;background:transparent;color:#1d3b4d;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
-.heat button.hb.z{color:#c2cad1;font-weight:600}
+.heat button.hb{width:100%;height:34px;border:0;background:transparent;color:#1d3b4d;font:inherit;font-weight:500;font-size:13.5px;cursor:pointer}
+.heat button.hb.z{color:#c2cad1;font-weight:400}
 .heat button.hb:active{background:#00000012}
 .heat td.hin{background-image:repeating-linear-gradient(45deg,#dbe7f3 0 6px,#fff 6px 12px)}
 /* Hàng tổng máy thở: nền xanh xám nhạt + kẻ đậm phía trên, số Còn trống trong ô xanh đậm chữ trắng */
-.heat tr.tot td{background:#e6eef4;color:#0f2b3a;font-weight:800;height:44px;font-size:15px;border-top:2px solid #14364a;border-bottom:1px solid #cfdbe4}
-.heat tr.tot td.nm{background:#e6eef4;color:#25485f;font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;padding-left:10px}
+.heat tr.tot td{background:#e6eef4;color:#0f2b3a;font-weight:500;height:38px;font-size:13.5px;border-top:2px solid #14364a;border-bottom:1px solid #cfdbe4}
+.heat tr.tot td.nm{background:#e6eef4;color:#25485f;font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;padding-left:10px}
 .heat tr.tot td.hin{background:#e6eef4}
 .heat tr.tot td.tfree{text-align:center;padding:0 4px}
-.heat tr.tot td.tfree b{display:inline-block;min-width:54px;padding:3px 11px;border-radius:8px;background:#1e7b3c;color:#fff;font-size:21px;line-height:1.25;text-align:center;box-shadow:0 1px 3px #00000024}
+.heat tr.tot td.tfree b{display:inline-block;min-width:46px;padding:2px 10px;border-radius:7px;background:#1e7b3c;color:#fff;font-size:17px;font-weight:500;line-height:1.3;text-align:center;box-shadow:0 1px 3px #00000024}
 .heat tr.tot td.tfree.no b{background:#b3261e}
-.heat tr.grp td{background:#dbe4ec;color:#173f5f;font-weight:800;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;height:26px;text-align:left;padding:0 8px}
+.heat tr.grp td{background:#dbe4ec;color:#173f5f;font-weight:500;font-size:11px;letter-spacing:.05em;text-transform:uppercase;height:24px;text-align:left;padding:0 10px}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:#555;margin:4px 0 2px}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px}
 
 .bar .btn.sm,.bar .ghost.sm{flex-shrink:0}
-.tb{width:100%;border-collapse:collapse}.tb td{padding:4px 6px;border-bottom:1px solid #eee;text-align:center}.tb td:first-child{text-align:left}
+.tb{width:100%;border-collapse:collapse}.tb td{padding:6px 7px;border-bottom:1px solid #eef1f4;text-align:center}.tb td:first-child{text-align:left}
 #dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:5}
-#dlg>div{background:#fff;border-radius:10px;padding:14px;max-width:960px;width:95vw;max-height:90vh;overflow:auto}
-h3{margin:14px 0 6px;font-size:16px}
+#dlg>div{background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto}
+h3{margin:16px 0 8px;font-size:14.5px;font-weight:500}
 .g4{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,4),64px);gap:4px;align-items:center}
-.item.g4{background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:5px;box-shadow:0 1px 2px #0001}
-.hdr.g4{font-size:12px;color:#666;text-align:center;padding:0 10px;margin-bottom:2px}
+.item.g4{background:#fff;border-radius:9px;padding:7px 11px;margin-bottom:6px;box-shadow:0 1px 2px #0001}
+.hdr.g4{font-size:11.5px;color:#666;text-align:center;padding:0 10px;margin-bottom:3px}
 .hdr.g4 div:first-child{text-align:left}
 .lb2{display:none}
 .cell{text-align:center}
 .item .nm{cursor:pointer;min-width:0;word-break:break-word}
-.item .nm b{font-size:15px}
-input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:border-box}
-.cc{font-size:16px}
+.item .nm b{font-size:13.5px;font-weight:500}
+input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:border-box}
+.cc{font-size:14.5px}
 /* máy tính: menu thành cột dọc bên trái */
 @media(min-width:900px){
   #app[style*="block"]{display:flex!important;align-items:flex-start}
-  nav{flex-direction:column;gap:6px;width:190px;flex:none;align-self:stretch;position:sticky;top:0;height:100vh;box-sizing:border-box;border-bottom:none;border-right:1px solid #ddd;padding:12px}
-  nav button{flex:none;text-align:left;padding:10px 12px}
-  main{flex:1;min-width:0;max-width:860px;margin:0;padding:12px 18px}
+  nav{flex-direction:column;gap:4px;width:186px;flex:none;align-self:stretch;position:sticky;top:0;height:100vh;box-sizing:border-box;border-bottom:none;border-right:1px solid #ddd;padding:12px 10px}
+  nav button{flex:none;text-align:left;padding:9px 12px}
+  main{flex:1;min-width:0;max-width:880px;margin:0;padding:14px 20px}
 }
 @media(max-width:560px){
   main{padding:8px 6px}
@@ -117,7 +119,7 @@ input.c{width:100%;padding:8px 0;text-align:center;font-size:16px;box-sizing:bor
 }
 </style></head><body>
 <header><div><b>Vật tư &amp; Máy móc khoa</b><div id="who" class="muted" style="color:#dfe"></div></div>
-<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:700;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:700;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
+<div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
 <div id="app" style="display:none"><nav id="tabs"></nav><main id="main"></main></div>
 <div id="dlg"><div id="dlgbody"></div></div>
@@ -328,7 +330,8 @@ function startApp(){
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
   subLoans();
   subLogs(); subHandovers();
-  if(role==='admin') db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
+  /* Danh sách tài khoản cần cho cả người bàn giao (chọn người nhận); nếu không đọc được thì form bàn giao tự lùi về ô nhập tay */
+  if(canWrite()) db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
   render();
 }
 
@@ -396,7 +399,7 @@ function usersHTML(){
     const self=u.id===me.uid;
     return `<div class="row" style="padding:8px 0;border-top:1px solid #eee;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0">
       <b>${esc(u.name||'(chưa có tên)')}</b>${self?' <span class="muted">(bạn)</span>':''}<br><span class="muted">${esc(u.email||'')}</span><br>
-      <span class="${u.role==='pending'?'':'muted'}"${u.role==='pending'?' style="color:#b45309;font-weight:700"':''}>${esc(ROLE_NAME[u.role]||u.role||'')}</span></div>
+      <span class="${u.role==='pending'?'':'muted'}"${u.role==='pending'?' style="color:#b45309;font-weight:500"':''}>${esc(ROLE_NAME[u.role]||u.role||'')}</span></div>
       <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">${self?'':btn(u,'staff','Nhân viên')+btn(u,'admin','Quản trị')+btn(u,'leader','Chỉ xem','ghost')+btn(u,'rejected','Từ chối','ghost')}</div></div>`; }).join(''):'<p class="muted">Chưa có ai.</p>'}
     <p class="muted" style="margin-bottom:0">Nhân viên: nhập và sửa dữ liệu. Quản trị: thêm quyền duyệt người, sửa danh mục. Chỉ xem: xem tổng quan.</p></div>`;
 }
@@ -464,7 +467,7 @@ function retPick(id,dir){
     <p class="muted" style="margin:6px 0 8px">${out?'Tích máy và khoa đang mượn của mình, rồi bấm Đã nhận về.':'Tích máy và khoa mình đang mượn, rồi bấm Đã trả.'}</p>${rows}
     <div class="form"><div class="full"><label>Số lượng ${out?'nhận về':'trả'} <span id="r_max" class="muted"></span></label><input id="r_qty" type="number" min="1" step="1" value=""><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><div style="display:flex;gap:8px;margin:6px 0"><button type="button" class="ghost" style="flex:1" onclick="const i=document.getElementById('r_ph');i.removeAttribute('capture');i.click()">🖼️ Chọn ảnh có sẵn</button><button type="button" class="btn" style="flex:1" onclick="const i=document.getElementById('r_ph');i.setAttribute('capture','environment');i.click()">📷 Mở máy ảnh chụp</button></div><input id="r_ph" type="file" accept="image/*" style="display:none"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><div style="display:flex;gap:8px;margin:6px 0"><button type="button" class="ghost" style="flex:1" onclick="const i=document.getElementById('r_ph');i.removeAttribute('capture');i.click()">🖼️ Chọn ảnh có sẵn</button><button type="button" class="btn" style="flex:1" onclick="const i=document.getElementById('r_ph');i.setAttribute('capture','environment');i.click()">📷 Mở máy ảnh chụp</button></div><input id="r_ph" type="file" accept="image/*" style="display:none"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturnSel()">${out?'Đã nhận về':'Đã trả'}</button></div></div>`);
   if(ls.length===1) retSel(document.querySelector('input[name=r_loan]'));
 }
@@ -521,7 +524,7 @@ function editTuaNote(id){
   openDlg(`<h3 style="margin-top:0">Ghi chú — ${esc(x.name)}</h3>
     <p class="muted">Ví dụ: khoa Nội mượn 5 ống; Dược chưa cấp, hẹn mai; máy đã trả khoa HSTC.</p>
     <textarea id="tn_t" rows="3" style="width:100%">${esc(x.tuaNote||'')}</textarea>
-    <div style="margin-top:8px"><label>Ảnh đính kèm (tối đa 2, ví dụ ảnh người mượn thuốc)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ ${x.kind==='equip'?'máy và tất cả phụ kiện đi kèm':'vật tư và các phụ kiện kèm theo'} trong cùng một ảnh.</div><input id="tn_ph" type="file" accept="image/*" multiple></div>
+    <div style="margin-top:8px"><label>Ảnh đính kèm (tối đa 2, ví dụ ảnh người mượn thuốc)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ ${x.kind==='equip'?'máy và tất cả phụ kiện đi kèm':'vật tư và các phụ kiện kèm theo'} trong cùng một ảnh.</div><input id="tn_ph" type="file" accept="image/*" multiple></div>
     ${have?`<div style="margin-top:6px">Đã có: ${have}</div>`:''}
     <div class="row" style="margin-top:12px"><div>${(x.tuaNote||have)?`<button class="ghost" style="color:#b00020" onclick="saveTuaNote('${id}',true)">Xóa ghi chú và ảnh</button>`:''}</div><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveTuaNote('${id}')">Lưu</button></div></div>`);
 }
@@ -553,8 +556,8 @@ function dashHTML(){
   const restH=rest.map(x=>`<div class="card row"><span>${esc(x.name)} <span class="muted">(${KIND[x.kind]})</span></span><span class="warn">đã dùng ${x.used} ${esc(x.unit||'')}</span></div>`).join('');
   const expH=exp.map(x=>`<div class="card row"><span>${esc(x.name)}</span><span class="${days(x.expiry)<0?'bad':'warn'}">HSD ${esc(x.expiry)}</span></div>`).join('');
   const mtL=items.filter(x=>x.kind==='equip'&&x.group==='Máy thở'), ohL=items.filter(x=>x.kind==='equip'&&x.group!=='Máy thở');
-  const mtH=mtL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Dùng</td><td>Hỏng</td><td>Còn lại</td></tr>${[...mtL].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))).map(x=>{ const fr=free(x); return `<tr><td>${esc(x.name)} <span class="muted">${subOf(x)===SUBS[0]?'':'· '+subOf(x)}</span></td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td class="${fr<0?'bad':fr===0?'warn':''}" style="${fr>0?'color:#2e7d32;font-weight:700':''}">${fr}</td></tr>`; }).join('')}</table></div>`:'';
-  const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Cơ số</td><td>Đang dùng</td><td>Hỏng</td><td>Cho mượn</td><td>Mượn</td><td>Còn lại</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td>${loanSum(x.id,'out')||'—'}</td><td>${loanSum(x.id,'in')||'—'}</td><td class="${free(x)<0?'bad':free(x)===0?'warn':''}" style="${free(x)>0?'color:#2e7d32;font-weight:700':''}">${free(x)}</td></tr>`).join('')}</table></div>`:'';
+  const mtH=mtL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Tổng</td><td>Dùng</td><td>Hỏng</td><td>Còn lại</td></tr>${[...mtL].sort((a,b)=>SUBS.indexOf(subOf(a))-SUBS.indexOf(subOf(b))).map(x=>{ const fr=free(x); return `<tr><td>${esc(x.name)} <span class="muted">${subOf(x)===SUBS[0]?'':'· '+subOf(x)}</span></td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td class="${fr<0?'bad':fr===0?'warn':''}" style="${fr>0?'color:#2e7d32;font-weight:500':''}">${fr}</td></tr>`; }).join('')}</table></div>`:'';
+  const ohH=ohL.length?`<div class="card"><table class="tb"><tr class="muted"><td>Máy</td><td>Cơ số</td><td>Đang dùng</td><td>Hỏng</td><td>Cho mượn</td><td>Mượn</td><td>Còn lại</td></tr>${ohL.map(x=>`<tr><td>${esc(x.name)}</td><td>${num(x.qty)??'—'}</td><td>${num(x.inUse)||0}</td><td class="${num(x.broken)?'bad':''}">${num(x.broken)||0}</td><td>${loanSum(x.id,'out')||'—'}</td><td>${loanSum(x.id,'in')||'—'}</td><td class="${free(x)<0?'bad':free(x)===0?'warn':''}" style="${free(x)>0?'color:#2e7d32;font-weight:500':''}">${free(x)}</td></tr>`).join('')}</table></div>`:'';
   /* Tổng quan chỉ ghi nhận hiện trạng, không trả/nhận máy tại đây: thao tác trả/nhận làm trong tab của máy (Máy thở + bơm tiêm điện / Máy khác) */
   const loanH=(ol.length?`<p class="muted" style="margin:2px 0 6px">Chỉ ghi nhận hiện trạng — trả/nhận máy thực hiện trong tab của máy đó.</p>`:'')+ol.map(l=>{ const it=byId(l.itemId), sec=it?(it.group==='Máy thở'?MTL:'Máy khác'):'';
     return `<div class="card row"><div><b>${esc(l.itemName)}</b> · SL ${esc(l.qty)}${sec?` <span class="tag">${sec}</span>`:''}<div class="muted">${l.dir==='out'?'Cho':'Mượn của'} ${pname(l)} · ${esc(l.date)}</div></div></div>`; }).join('');
@@ -630,7 +633,7 @@ function loanDialog(presetId,dir){
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div id="l_err" class="bad" style="font-size:13px"></div><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div id="l_err" class="bad" style="font-size:13px"></div><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
@@ -687,7 +690,7 @@ function returnLoan(id){
     <div class="muted">${esc(l.itemName)} · SL ${esc(l.qty)} · ${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} (${esc(l.date)})</div>
     <div class="form"><div class="full"><label>Số lượng ${l.dir==='out'?'nhận lại':'trả'} (tối đa ${esc(l.qty)})</label><input id="r_qty" type="number" min="1" max="${esc(l.qty)}" step="1" value="${esc(l.qty)}"><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturn('${id}')">Xác nhận đã trả</button></div></div>`);
 }
 async function saveReturn(id){
@@ -851,16 +854,30 @@ async function releaseHandLock(){
     await db.runTransaction(async t=>{ const s=await t.get(ref); if(s.exists&&s.data().uid===me.uid) t.delete(ref); });
   }catch(e){}
 }
+/* Tài khoản đã được duyệt, dùng cho ô "Người nhận" (chọn trong danh sách, không gõ tay) */
+function handRecips(){
+  return users.filter(u=>['staff','leader','admin'].includes(u.role))
+    .map(u=>({name:u.name||u.email||'?',email:u.email||''}))
+    .sort((a,b)=>a.name.localeCompare(b.name,'vi'));
+}
 function openHand(pre){
   releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
+  /* Người giao: mặc định chính tài khoản đang đăng nhập (không sửa được).
+     Người nhận: bắt buộc chọn một tài khoản trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
+  const recips=handRecips();
+  const cur=recips.find(r=>r.name===pre.nhan||r.email===pre.nhan);
+  const nhanField=recips.length
+    ? `<div><label>Người nhận</label><select id="h_nhan"><option value="">— Chọn tài khoản người nhận —</option>${recips.map(r=>`<option value="${esc(r.name)}"${cur&&cur.name===r.name?' selected':''}>${esc(r.name)}${r.email?' · '+esc(r.email):''}</option>`).join('')}</select></div>`
+    : `<div><label>Người nhận</label><input id="h_nhan" value="${esc(pre.nhan||'')}" placeholder="Chưa tải được danh sách tài khoản"></div>`;
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
-    <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&me.email||'')}" readonly style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
-    <div><label>Người nhận</label><input id="h_nhan" value="${esc(pre.nhan||'')}"></div>
+    <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
+    ${nhanField}
     <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
+    ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt. Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`:''}
     <p class="muted">Bước tiếp theo là xem lại file bàn giao. Chỉ sau khi bạn bấm đồng ý, các mục mới được lưu, Nhận/Dùng mới được đặt lại và file Word mới được gửi lên Drive.</p>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
   document.getElementById('h_kind').value=pre.kind||'drug';
@@ -868,8 +885,9 @@ function openHand(pre){
 /* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
 async function previewHand(){
   const v=id=>document.getElementById(id).value.trim();
-  const f={giao:(me&&me.email)||v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
-  if(!f.giao&&!f.nhan) return alert('Nhập người giao hoặc người nhận.');
+  const f={giao:(me&&(me.name||me.email))||v('h_giao'),nhan:v('h_nhan'),kind:document.getElementById('h_kind').value,tg:v('h_tg'),note:v('h_note')};
+  if(!f.nhan) return alert('Chọn người nhận trong danh sách tài khoản.');
+  if(!f.giao) return alert('Chưa xác định được người giao (tài khoản đăng nhập).');
   let lk; try{ lk=await acquireHandLock(f.kind); }catch(e){ return alert('Không kiểm tra được trạng thái bàn giao: '+e.message); }
   if(!lk.ok){ const hm=new Date(lk.at).toTimeString().slice(0,5);
     return alert(`${lk.by||'Người khác'} đang bàn giao "${KIND_NAME[f.kind]}" (từ ${hm}). Hãy chờ họ xong rồi bàn giao, hoặc chọn loại khác.`); }
@@ -918,11 +936,11 @@ function docPreviewHTML(rec){
   for(const [key,label,cs,ck] of parts){
     const B=handBlocks([rec],cs,ck);
     h+=`<div style="background:#fff;border-radius:6px;padding:12px;margin-bottom:10px">
-      <div style="font-weight:700;font-size:15px;margin-bottom:6px">Bàn giao: ${esc(label)} · ${esc(tgOf(rec).slice(0,10))} ${esc(tgOf(rec).slice(11,16))}</div>`;
+      <div style="font-weight:500;font-size:14px;margin-bottom:6px">Bàn giao: ${esc(label)} · ${esc(tgOf(rec).slice(0,10))} ${esc(tgOf(rec).slice(11,16))}</div>`;
     if(!B){ h+='<p class="muted">Không có mục nào thuộc loại này.</p></div>'; continue; }
     for(const b of B){
       if(b.t==='info'){ closeT(); h+=`<div style="font-size:13px;margin:4px 0">Người giao: <b>${esc(b.giao||'—')}</b> · Người nhận: <b>${esc(b.nhan||'—')}</b>${b.note?`<br>Ghi chú: ${esc(b.note)}`:''}</div>`; }
-      else if(b.t==='cat'){ closeT(); h+=`<div style="font-weight:700;margin-top:10px;color:#1f5f8b">${esc(b.text)}</div>`; }
+      else if(b.t==='cat'){ closeT(); h+=`<div style="font-weight:500;margin-top:10px;color:#1f5f8b">${esc(b.text)}</div>`; }
       else if(b.t==='head'){ closeT(); open=true; h+=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr>${b.cells.map(c=>`<th style="text-align:left;border-bottom:2px solid #999;padding:3px 4px">${esc(c)}</th>`).join('')}</tr>`; }
       else if(b.t==='row'){ h+=`<tr>${b.cells.map(c=>`<td style="border-bottom:1px solid #eee;padding:3px 4px">${esc(c)}</td>`).join('')}</tr>`; }
       else if(b.t==='sum'){ closeT(); h+=`<div style="font-size:13px;margin-top:4px">${esc(b.text)}: <b>${esc(b.value)}</b></div>`; }
