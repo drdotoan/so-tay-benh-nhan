@@ -60,6 +60,10 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 .heat button.hb.z{color:#c2cad1;font-weight:400}
 .heat button.hb:active{background:#00000012}
 .heat td.hin{background-image:repeating-linear-gradient(45deg,#dbe7f3 0 6px,#fff 6px 12px)}
+/* Ô Còn trống âm: đỏ đặc toàn ô + số lớn để không thể bỏ sót (kèm banner trên bảng và chặn lưu ở các hàm save) */
+.heat td.negfree{background:#b3261e;color:#fff}
+.heat td.negfree .va{font-size:20px;color:#fff;line-height:1.1}
+.heat td.negfree .nwarn{font-size:16px;margin-right:2px}
 /* Hàng tổng máy thở: nền xanh xám nhạt + kẻ đậm phía trên, số Còn trống trong ô xanh đậm chữ trắng */
 .heat tr.tot td{background:#e6eef4;color:#0f2b3a;font-weight:500;height:38px;font-size:13.5px;border-top:2px solid #14364a;border-bottom:1px solid #cfdbe4}
 .heat tr.tot td.nm{background:#e6eef4;color:#25485f;font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;padding-left:10px}
@@ -201,6 +205,15 @@ const loanSum=(id,dir)=>openLoans().filter(l=>l.itemId===id&&l.dir===dir).reduce
 const short=x=>(x.kind==='equip'||num(x.std)===null||num(x.qty)===null)?0:Math.max(0,x.std+loanSum(x.id,'in')-x.qty-(num(x.used)||0)-loanSum(x.id,'out'));
 const expSoon=x=>x.kind==='drug'&&x.expiry&&days(x.expiry)<=60;
 const free=x=>(num(x.qty)||0)+loanSum(x.id,'in')-loanSum(x.id,'out')-(num(x.inUse)||0)-(num(x.broken)||0);
+/* Tính Còn trống SAU thay đổi (patch: qty/inUse/broken mới, outDelta/innDelta thêm/bớt phiếu) để CHẶN lưu khi kết quả âm: bắt buộc sửa số liệu đúng, không chấp nhận lỗi */
+function freeParts(x,patch={}){
+  const q=patch.qty!==undefined?(num(patch.qty)||0):(num(x.qty)||0);
+  const u=patch.inUse!==undefined?(num(patch.inUse)||0):(num(x.inUse)||0);
+  const b=patch.broken!==undefined?(num(patch.broken)||0):(num(x.broken)||0);
+  const out=Math.max(0,loanSum(x.id,'out')+(patch.outDelta||0)), inn=Math.max(0,loanSum(x.id,'in')+(patch.innDelta||0));
+  return {q,u,b,out,inn,fr:q-u-b-out+inn};
+}
+const freeBreakdown=p=>`${p.fr} (Cơ số ${p.q} − Đang dùng ${p.u} − Cho mượn ${p.out} − Hỏng ${p.b} + Mượn về ${p.inn})`;
 const isVent=x=>x.kind==='equip'&&x.group==='Máy thở'&&(x.cat==='vent'?true:x.cat==='other'?false:!/HFNC|bơm tiêm điện|monitor|màn hình theo dõi/i.test(x.name||''));
 const ventStat=(src)=>{ const v=(src||items).filter(isVent); const f=y=>(src?(num(y.free)??0):free(y));
   return {free:v.reduce((a,x)=>a+f(x),0),total:v.reduce((a,x)=>a+(num(x.qty)||0),0),inUse:v.reduce((a,x)=>a+(num(x.inUse)||0),0),broken:v.reduce((a,x)=>a+(num(x.broken)||0),0)}; };
@@ -245,10 +258,11 @@ function heatHTML(k){
   const bg=(v,hex,tot)=>{ if(!(v>0)) return ['#f7f8fa','#b9c1c8'];
     const a=Math.min(0.82,0.16+0.62*(v/Math.max(1,tot))); return [rgba(hex,a), a>0.52?'#ffffff':'#1d252c']; };
 
-  const freeCell=d=>{ const s=d.fr>0?[rgba(C.fr,Math.min(0.5,0.08+0.42*(d.fr/Math.max(1,d.tot)))),'#1c6b21']
-      :d.fr<0?['#ffe5e5','#b3261e']:['#f4f6f8','#a86800'];
-    const warn=d.fr<0?'<span style="position:relative;top:1px;margin-left:2px">⚠</span>':'';
-    return `<td style="background:${s[0]};color:${s[1]}" title="Còn trống = cơ số − đang dùng − cho mượn − hỏng + mượn về${d.fr<0?' (số âm: kiểm tra lại số liệu nhập)':''}"><div class="va">${warn}${d.fr}</div></td>`; };
+  /* Ô âm: đỏ đặc toàn ô, số lớn 20px (CSS .negfree) — nổi bật nhất, không thể bỏ sót */
+  const freeCell=d=>{
+    if(d.fr<0) return `<td class="negfree" title="Còn trống âm (${d.fr}): số liệu chưa đúng — sửa lại Đang dùng / Hỏng / Cơ số. Còn trống = cơ số − đang dùng − cho mượn − hỏng + mượn về"><div class="va"><span class="nwarn">⚠</span>${d.fr}</div></td>`;
+    const s=d.fr>0?[rgba(C.fr,Math.min(0.5,0.08+0.42*(d.fr/Math.max(1,d.tot)))),'#1c6b21']:['#f4f6f8','#a86800'];
+    return `<td style="background:${s[0]};color:${s[1]}" title="Còn trống = cơ số − đang dùng − cho mượn − hỏng + mượn về"><div class="va">${d.fr}</div></td>`; };
   const numCell=(d,field,key,hex,label)=>{
     const [b,c]=bg(d[key],hex,d.tot);
     if(!canWrite()) return `<td style="background:${b};color:${c}" title="${label}"><div class="va">${d[key]||'·'}</div></td>`;
@@ -266,7 +280,7 @@ function heatHTML(k){
     ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
   /* Hàng tổng: nền xanh xám + kẻ đậm, số Còn trống là ô xanh đậm chữ trắng cho dễ bắt */
-  const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"><b>${t.fr}</b></td></tr>`;
+  const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"${t.fr<0?' title="Tổng Còn trống âm: kiểm tra lại các máy đang âm ở trên"':''}>${t.fr<0?'<span style="color:#b3261e;font-size:16px;margin-right:3px">⚠</span>':''}<b>${t.fr}</b></td></tr>`;
   /* Máy thở: HFNC và bơm tiêm điện KHÔNG tính vào máy thở nên không in tiêu đề nhóm và không gộp vào dòng tổng.
      Máy khác: nhóm theo "Nhóm phụ trách", một dòng tổng duy nhất ở cuối bảng. */
   const groups=isMt?SUBS:[...new Set(data.map(d=>d.sub))];
@@ -279,7 +293,7 @@ function heatHTML(k){
   return `<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.${data.some(d=>d.fr<0)?' <span style="color:#b3261e">⚠ Có ô Còn trống âm — kiểm tra lại số liệu nhập.</span>':''}</div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
 }
 const mtChartHTML=()=>heatHTML('mt');
 const pname=l=>esc(lname(l));
@@ -594,6 +608,13 @@ async function setField(id,field,raw){
   const v=num(raw), old=num(x[field]);
   if(v===old) return;
   if(v!==null&&(isNaN(v)||v<0)){ render(); return alert('Nhập số không âm.'); }
+  /* Máy: chặn mọi sửa số làm Còn trống thành âm — bắt buộc sửa đúng, không chấp nhận lỗi */
+  if(x.kind==='equip'&&['qty','inUse','broken'].includes(field)){
+    const p=freeParts(x,{[field]:v});
+    if(p.fr<0){ render();
+      const lim=field==='inUse'?`Đang dùng tối đa ${p.q-(num(x.broken)||0)-p.out+p.inn}`:field==='broken'?`Hỏng tối đa ${p.q-(num(x.inUse)||0)-p.out+p.inn}`:`Cơ số tối thiểu ${p.u+p.b+p.out-p.inn}`;
+      return alert(`Không lưu được: “${x.name}” sẽ có Còn trống âm ${p.fr}.\n${freeBreakdown(p)}\n${lim}. Sửa lại số rồi lưu.`); }
+  }
   const L={used:'Đã dùng',qty:x.kind==='equip'?'Tổng số':'Thực nhận',inUse:'Đang dùng',broken:'Hỏng'};
   const text=`${L[field]||field}: ${old??'—'} → ${v??'—'}`;
   const [lref,ldata]=logRefData(x,text,{field,oldVal:old,newVal:v});
@@ -676,8 +697,10 @@ async function saveLoan2(presetId){
   if(!(qty>0)) return alert('Nhập số lượng.');
   if(!Number.isInteger(qty)) return alert('Số lượng phải là số nguyên.');
   if(!dept&&!who) return alert('Nhập khoa hoặc người.');
-  if(dir==='out'){ const it=byId(id), tong=it?num(it.qty):null;
-    if(tong!==null){ const da=loanSum(id,'out'); if(da+qty>tong) return alert(`Không thể cho mượn thêm ${qty}: tổng ${tong}, đang cho mượn ${da}. Chỉ cho mượn thêm tối đa ${Math.max(0,tong-da)}.`); } }
+  /* Cho mượn: chặn khi làm Còn trống thành âm (kể cả đang dùng/hỏng), không chỉ vượt Cơ số */
+  if(dir==='out'){ const it=byId(id);
+    if(it){ const avail=free(it), p=freeParts(it,{outDelta:qty});
+      if(p.fr<0) return alert(`Không cho mượn được ${qty} “${name}”: Còn trống hiện ${avail}, cho mượn thêm sẽ thành ${p.fr}.\n${freeBreakdown(p)}\nChỉ cho mượn tối đa ${Math.max(0,avail)}. Sửa lại số liệu (Đang dùng/Hỏng/Cơ số) nếu số này chưa đúng.`); } }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
   if(!photos.length){ document.getElementById('l_err').textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
   const L=[dept,who].filter(Boolean).join(' – ');
@@ -711,6 +734,10 @@ async function saveReturn(id){
   const err=document.getElementById('r_err');
   if(!Number.isInteger(r)||r<1){ err.textContent='Nhập số lượng từ 1 trở lên'; return; }
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
+  /* Trả máy mượn về làm giảm Mượn về: chặn nếu sẽ khiến Còn trống âm (phải giảm Đang dùng/Hỏng trước) */
+  if(l.dir==='in'){ const it=byId(l.itemId);
+    if(it){ const p=freeParts(it,{innDelta:-r});
+      if(p.fr<0){ const msg=`Không trả được ${r} “${l.itemName}”: sẽ có Còn trống âm ${p.fr}. ${freeBreakdown(p)}. Giảm Đang dùng/Hỏng (hoặc tăng Cơ số) cho Còn trống không âm rồi hãy trả.`; err.textContent=msg; return alert(msg); } } }
   if(!needPhoto('r_ph','r_err')) return;
   const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận về':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
   if(!photos.length){ err.textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
@@ -770,6 +797,11 @@ async function saveForm(id,k){
     data.group=cat==='vent'?'Máy thở':(o.group==='Máy thở'?'Máy thở':(id?'Máy khác':(tab==='mt'?'Máy thở':'Máy khác')));
   }
   if(k==='equip') data.qty=num(v('qty')); else data.std=num(v('std'));
+  /* Máy: chặn lưu khi Cơ số mới làm Còn trống thành âm (máy mới mặc định Đang dùng/Hỏng = 0) */
+  if(k==='equip'){
+    const p=id?freeParts(o,{qty:data.qty}):{q:num(data.qty)||0,u:0,b:0,out:0,inn:0,fr:num(data.qty)||0};
+    if(p.fr<0) return alert(`Không lưu được: “${data.name}” sẽ có Còn trống âm ${p.fr}.\n${freeBreakdown(p)}\nCơ số tối thiểu ${p.u+p.b+p.out-p.inn}. Sửa lại số rồi lưu.`);
+  }
   if(k==='drug') data.expiry=v('expiry');
   if(id){
     const diffs=[];
