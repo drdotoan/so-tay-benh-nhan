@@ -116,9 +116,9 @@ else{
       const run=()=>{ let docs=Object.entries(store[c]||{}).map(([id,d])=>({id,data:()=>d,_d:d}));
         if(ord) docs.sort((x,y)=>(ord[1]==='desc'?-1:1)*((x._d[ord[0]]||0)-(y._d[ord[0]]||0)));
         if(lim) docs=docs.slice(0,lim); cb({docs}); };
-      subs.push(run); run(); return ()=>{};
+      subs.push(run); run(); return ()=>{ const i=subs.indexOf(run); if(i>=0) subs.splice(i,1); };
     }});
-  const docRef=(c,id)=>({
+  const docRef=(c,id)=>({id,
     get:async()=>({exists:!!(store[c]&&store[c][id]),data:()=>store[c]&&store[c][id]}),
     set:async d=>{(store[c]=store[c]||{})[id]={...d}; persist(); notify();},
     update:async d=>{const o=(store[c]||{})[id]||{}; const n={...o}; for(const k in d) n[k]=apply(d[k],o[k]); (store[c]=store[c]||{})[id]=n; persist(); notify();},
@@ -142,6 +142,7 @@ const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy kh�
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
+let logLim=1000,handLim=300,unsubLog=null,unsubHand=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p2=n=>String(n).padStart(2,'0');
@@ -222,11 +223,21 @@ function startApp(){
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
   db.collection('loans').orderBy('at','desc').limit(300).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); render(); });
-  db.collection('log').orderBy('at','desc').limit(1000).onSnapshot(s=>{ logs=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='dash'||tab==='hist') render(); });
-  db.collection('handovers').orderBy('at','desc').limit(300).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
+  subLogs(); subHandovers();
   if(role==='admin') db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
   render();
 }
+
+/* Lịch sử được giữ toàn bộ theo thời gian (không lọc theo ngày); chỉ phân trang tải thêm khi đã chạm giới hạn nạp. */
+function subLogs(){
+  if(unsubLog) try{ unsubLog(); }catch(e){}
+  unsubLog=db.collection('log').orderBy('at','desc').limit(logLim).onSnapshot(s=>{ logs=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='dash'||tab==='hist') render(); },e=>{});
+}
+function subHandovers(){
+  if(unsubHand) try{ unsubHand(); }catch(e){}
+  unsubHand=db.collection('handovers').orderBy('at','desc').limit(handLim).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
+}
+function loadMoreHist(){ logLim+=1000; handLim+=300; subLogs(); subHandovers(); }
 
 /* ---- Hiển thị ---- */
 /* Danh mục máy thở theo sổ tài sản khoa 2026 (sheet "Máy thở"): [tổng, hỏng]. Admin mở app lần đầu thì tự cập nhật một lần cho từng mục (catalogV=2), sau đó nhân viên sửa tự do. */
@@ -428,15 +439,29 @@ function dashHTML(){
 }
 
 /* ---- Thao tác ---- */
-function addLog(item,text){ return db.collection('log').add({itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs()}); }
+function addLog(item,text,extra={}){ return db.collection('log').add({itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs(),...extra}); }
+/* Chuẩn bị sẵn một mục nhật ký để ghi CÙNG batch với thay đổi dữ liệu: thay đổi trạng thái (Đang dùng/Hỏng/Cho mượn/Mượn...) luôn đi kèm một dòng trong Lịch sử, không bị sót nếu một lệnh lỗi. */
+function logRefData(item,text,extra={}){
+  const ref=db.collection('log').doc();
+  return [ref,{itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs(),...extra}];
+}
 async function setField(id,field,raw){
   const x=byId(id); if(!x||!canWrite()) return;
   const v=num(raw), old=num(x[field]);
   if(v===old) return;
   if(v!==null&&(isNaN(v)||v<0)){ render(); return alert('Nhập số không âm.'); }
-  await db.collection('items').doc(id).update({[field]:v,updatedBy:me.name,updatedAt:serverTs()});
-  const L={used:'Đã dùng',qty:x.kind==='equip'?'Tổng số':'Thực nhận',inUse:'Đang dùng',broken:'Hỏng / bảo trì'};
-  await addLog(x,`${L[field]}: ${old??'—'} → ${v??'—'}`);
+  const L={used:'Đã dùng',qty:x.kind==='equip'?'Tổng số':'Thực nhận',inUse:'Đang dùng',broken:'Hỏng'};
+  const text=`${L[field]||field}: ${old??'—'} → ${v??'—'}`;
+  const [lref,ldata]=logRefData(x,text,{field,oldVal:old,newVal:v});
+  try{
+    const b=db.batch();
+    b.update(db.collection('items').doc(id),{[field]:v,updatedBy:me.name,updatedAt:serverTs()});
+    b.set(lref,ldata);
+    await b.commit();
+  }catch(e){
+    await db.collection('items').doc(id).update({[field]:v,updatedBy:me.name,updatedAt:serverTs()});
+    await addLog(x,text,{field,oldVal:old,newVal:v});
+  }
 }
 
 function openItem(id){
@@ -498,9 +523,19 @@ async function saveLoan2(presetId){
   if(dir==='out'){ const it=byId(id), tong=it?num(it.qty):null;
     if(tong!==null){ const da=loanSum(id,'out'); if(da+qty>tong) return alert(`Không thể cho mượn thêm ${qty}: tổng ${tong}, đang cho mượn ${da}. Chỉ cho mượn thêm tối đa ${Math.max(0,tong-da)}.`); } }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
-  await db.collection('loans').add({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
   const L=[dept,who].filter(Boolean).join(' – ');
-  await addLog({id,name,kind:'equip'},dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`);
+  const text=dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`;
+  const loanRef=db.collection('loans').doc();
+  const [lref,ldata]=logRefData({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
+  try{
+    const b=db.batch();
+    b.set(loanRef,{itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    b.set(lref,ldata);
+    await b.commit();
+  }catch(e){
+    await db.collection('loans').doc(loanRef.id).set({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    await addLog({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
+  }
   closeDlg();
 }
 function returnLoan(id){
@@ -521,14 +556,29 @@ async function saveReturn(id){
   if(r>have){ err.textContent='Chỉ còn '+have+' đang '+(l.dir==='out'?'cho mượn':'mượn')+', không thể trả '+r; return; }
   const photos=await uploadPhotos(document.getElementById('r_ph'),[stampVN(),(l.dir==='out'?'Nhận về':'Trả lại'),l.itemName,l.dept,l.who],`Trả · ${l.itemName} · SL ${r} · ${lname(l)} · ${today()}`);
   const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnTime:stampVN().slice(11),returnNote:note,returnPhotos:photos};
-  if(r===have) await db.collection('loans').doc(id).update(ret);
-  else{
-    const {id:_i,...rest}=l, b=db.batch();
-    b.update(db.collection('loans').doc(id),{qty:have-r});
-    b.set(db.collection('loans').doc(),{...rest,...ret,qty:r});
+  const text=`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${r}${r<have?' (còn '+(have-r)+')':''}${note?' — '+note:''}`;
+  let doneLoanId=id;
+  try{
+    const b=db.batch();
+    if(r===have) b.update(db.collection('loans').doc(id),ret);
+    else{
+      const {id:_i,...rest}=l, nref=db.collection('loans').doc(); doneLoanId=nref.id;
+      b.update(db.collection('loans').doc(id),{qty:have-r});
+      b.set(nref,{...rest,...ret,qty:r});
+    }
+    const [lref,ldata]=logRefData({id:l.itemId,name:l.itemName,kind:l.kind},text,{loanId:doneLoanId,dir:l.dir,qty:r});
+    b.set(lref,ldata);
     await b.commit();
+  }catch(e){
+    if(r===have) await db.collection('loans').doc(id).update(ret);
+    else{
+      const {id:_i,...rest}=l, b2=db.batch();
+      b2.update(db.collection('loans').doc(id),{qty:have-r});
+      b2.set(db.collection('loans').doc(doneLoanId),{...rest,...ret,qty:r});
+      await b2.commit();
+    }
+    await addLog({id:l.itemId,name:l.itemName,kind:l.kind},text,{loanId:doneLoanId,dir:l.dir,qty:r});
   }
-  await addLog({id:l.itemId,name:l.itemName,kind:l.kind},`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${r}${r<have?' (còn '+(have-r)+')':''}${note?' — '+note:''}`);
   closeDlg();
 }
 
@@ -550,7 +600,15 @@ async function saveForm(id,k){
   const data={kind:k,name:v('name'),group:v('group'),unit:v('unit'),location:v('location'),note:v('note'),updatedBy:me.name,updatedAt:serverTs()};
   if(k==='equip') data.qty=num(v('qty')); else data.std=num(v('std'));
   if(k==='drug') data.expiry=v('expiry');
-  if(id){ await db.collection('items').doc(id).update(data); await addLog({id,...data},'Sửa thông tin'); }
+  if(id){
+    const o=byId(id)||{}, diffs=[];
+    if(o.name!==data.name) diffs.push(`Tên: ${o.name||'—'} → ${data.name}`);
+    if(k==='equip'&&num(o.qty)!==num(data.qty)) diffs.push(`Tổng số: ${o.qty??'—'} → ${data.qty??'—'}`);
+    if(k!=='equip'&&num(o.std)!==num(data.std)) diffs.push(`Cơ số: ${o.std??'—'} → ${data.std??'—'}`);
+    if(k==='drug'&&(o.expiry||'')!==(data.expiry||'')) diffs.push(`Hạn dùng: ${o.expiry||'—'} → ${data.expiry||'—'}`);
+    await db.collection('items').doc(id).update(data);
+    await addLog({id,...data},diffs.length?diffs.join('; '):'Sửa thông tin');
+  }
   else{
     if(k==='equip'){ data.inUse=0; data.broken=0; data.loanable=data.group==='Máy thở'; } else data.qty=null;
     const r=await db.collection('items').add(data); await addLog({id:r.id,...data},'Thêm mới');
@@ -589,25 +647,26 @@ function handRowVals(it){
 const nowDT=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;};
 const tgOf=h=>h.tgBG||h.tgGiao||'';
 const fmtDT=s=>{if(!s) return '';const [dt,tm]=s.split('T');return `${tm||''} ${dt.split('-').reverse().join('/')}`;};
+function handCard(h,open){
+  const its=[...(h.items||[])].sort((a,b)=>CORD(catOf(a))-CORD(catOf(b))||a.name.localeCompare(b.name,'vi'));
+  const groups={}; for(const it of its) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
+  let tables='';
+  for(const c of Object.keys(groups)){
+    const cols=handCols(groups[c][0]);
+    const rows=groups[c].map(it=>{ const v=handRowVals(it); const bi=cols.indexOf('Thiếu');
+      return `<tr><td>${esc(it.name)}${it.note?`<div class="muted" style="color:#8a5a00">📝 ${esc(it.note)}</div>`:''}</td>${v.map((x,i)=>`<td class="${i===bi&&x?'bad':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('');
+    tables+=`<h4 style="margin:10px 0 4px">${catLabel(c)}</h4><div style="overflow-x:auto"><table class="tb"><tr class="muted"><td>Tên</td>${cols.map(x=>`<td>${x}</td>`).join('')}</tr>${rows}</table></div>${c==='Máy thở'?`<div class="muted" style="margin-top:4px">Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện): <b>${ventStat(groups[c]).free}</b></div>`:''}`;
+  }
+  const chips=(h.cats||[]).map(c=>`<span class="tag">${CATS[c]||c}</span>`).join(' ');
+  const ds=esc(nrm(`Bàn giao tua ${h.giao||''} ${h.nhan||''} ${h.note||''} ${its.map(i=>i.name).join(' ')}`));
+  return `<details class="card hist-ev" data-s="${ds}" ${open?'open':''}><summary>${chips} ${fmtDT(tgOf(h))} · giao <b>${esc(h.giao||'—')}</b> → nhận <b>${esc(h.nhan||'—')}</b></summary>
+    ${h.note?`<p class="muted">${esc(h.note)}</p>`:''}<div class="muted">Ghi bởi ${esc(h.by||'')}</div>
+    ${tables}<div class="row" style="margin-top:8px"><span></span><button class="ghost sm" onclick="exportOneHand('${h.id}')">Xuất file Word bàn giao này</button></div></details>`;
+}
 function handHTML(){
   const d=hdate||today();
   const list=handovers.filter(h=>tgOf(h).slice(0,10)===d).sort((a,b)=>tgOf(a)<tgOf(b)?-1:1);
-  const cards=list.map(h=>{
-    const its=[...(h.items||[])].sort((a,b)=>CORD(catOf(a))-CORD(catOf(b))||a.name.localeCompare(b.name,'vi'));
-    const groups={}; for(const it of its) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
-    let tables='';
-    for(const c of Object.keys(groups)){
-      const cols=handCols(groups[c][0]);
-      const rows=groups[c].map(it=>{ const v=handRowVals(it); const bi=cols.indexOf('Thiếu');
-        return `<tr><td>${esc(it.name)}${it.note?`<div class="muted" style="color:#8a5a00">📝 ${esc(it.note)}</div>`:''}</td>${v.map((x,i)=>`<td class="${i===bi&&x?'bad':''}">${esc(x)}</td>`).join('')}</tr>`; }).join('');
-      tables+=`<h4 style="margin:10px 0 4px">${catLabel(c)}</h4><div style="overflow-x:auto"><table class="tb"><tr class="muted"><td>Tên</td>${cols.map(x=>`<td>${x}</td>`).join('')}</tr>${rows}</table></div>${c==='Máy thở'?`<div class="muted" style="margin-top:4px">Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện): <b>${ventStat(groups[c]).free}</b></div>`:''}`;
-    }
-    const chips=(h.cats||[]).map(c=>`<span class="tag">${CATS[c]||c}</span>`).join(' ');
-    return `<details class="card" ${list.length===1?'open':''}><summary>${chips} ${fmtDT(tgOf(h))} · giao <b>${esc(h.giao||'—')}</b> → nhận <b>${esc(h.nhan||'—')}</b></summary>
-      ${h.note?`<p class="muted">${esc(h.note)}</p>`:''}<div class="muted">Ghi bởi ${esc(h.by||'')}</div>
-      ${tables}</details>`;
-  }).join('');
-  return cards||`<p class="muted">Chưa có bàn giao.</p>`;
+  return list.map(h=>handCard(h,list.length===1)).join('')||`<p class="muted">Chưa có bàn giao.</p>`;
 }
 let pendingHand=null;
 /* Khoá bàn giao theo loại: 2 người bàn giao 2 loại khác nhau (thuốc / máy) thì song song được;
@@ -843,11 +902,20 @@ function makeDocx(title,blocks){
   const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
   return zipStore([['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rels)],['word/document.xml',enc.encode(doc)]]);
 }
+function dlDocx(fs){
+  fs.forEach(([n,bytes],i)=>setTimeout(()=>{ const blob=new Blob([bytes],{type:DOCX_MIME});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=n; document.body.appendChild(a); a.click(); a.remove(); },i*400));
+}
 function exportHand(){
   const d=hdate||today(), fs=handFiles(d);
   if(!fs.length) return alert('Chưa có bàn giao ngày '+d);
-  fs.forEach(([n,bytes],i)=>setTimeout(()=>{ const blob=new Blob([bytes],{type:DOCX_MIME});
-    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=n; document.body.appendChild(a); a.click(); a.remove(); },i*400));
+  dlDocx(fs);
+}
+function exportOneHand(id){
+  const h=handovers.find(x=>x.id===id); if(!h) return;
+  const fs=handFilesOf([h]);
+  if(!fs.length) return alert('Không có mục nào để xuất file.');
+  dlDocx(fs);
 }
 
 /* ---- Google Drive: lưu CSV theo ngày vào thư mục "Bàn giao khoa" ---- */
@@ -932,20 +1000,71 @@ async function saveDayToDrive(d){
   }catch(e){ alert(e.message); }
 }
 
-/* ---- Lịch sử ---- */
+/* ---- Lịch sử: một dòng thời gian duy nhất, mới nhất trước, gộp theo ngày.
+   Gồm mọi nhật ký đã ghi (Đang dùng/Hỏng đổi số, Cho mượn/Mượn, Trả/Nhận lại, lĩnh bù, ghi chú, sửa thông tin...)
+   xen với các phiếu bàn giao tua. Không lọc theo ngày và không tự xóa khi sang ngày mới:
+   nhật ký nằm trong Firestore (rules chỉ cho tạo, không cho sửa/xóa) và luôn hiện ở đây. ---- */
 const ymdOf=ms=>{const t=new Date(ms),p=n=>String(n).padStart(2,'0');return `${t.getFullYear()}-${p(t.getMonth()+1)}-${p(t.getDate())}`;};
+const timeOf=ms=>new Date(ms).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
+function dayLabel(d){
+  const dt=new Date(d+'T00:00:00');
+  const y=new Date(); y.setDate(y.getDate()-1);
+  const wd=dt.toLocaleDateString('vi-VN',{weekday:'long'});
+  const pre=d===today()?'Hôm nay':d===ymdOf(y.getTime())?'Hôm qua':'';
+  return `${pre?pre+' · ':''}${wd.charAt(0).toUpperCase()+wd.slice(1)} ${dt.toLocaleDateString('vi-VN',{day:'numeric',month:'numeric',year:'numeric'})}`;
+}
+function logEventHTML(l){
+  const loan=l.loanId?loans.find(z=>z.id===l.loanId):null;
+  let extra='';
+  if(loan){
+    const isRet=/đã trả|^Đã trả/.test(l.text||'');
+    if(isRet){
+      if(loan.returnNote) extra+=`<div class="muted" style="margin-top:2px">${loan.dir==='out'?'Nhận lại':'Trả'}: ${esc(loan.returnNote)}</div>`;
+      extra+=photoLinks({photos:loan.returnPhotos});
+    }else{
+      if(loan.note) extra+=`<div class="muted" style="margin-top:2px">Ghi chú: ${esc(loan.note)}</div>`;
+      extra+=photoLinks(loan);
+    }
+  }
+  return `<div class="card hist-ev" data-s="${esc(nrm(`${l.itemName||''} ${l.text||''} ${l.by||''}`))}"><span class="muted">${timeOf(tmOf(l.at))}</span> · <b>${esc(l.itemName)}</b> — ${esc(l.text)} <span class="muted">(${esc(l.by||'')})</span>${extra}</div>`;
+}
+function histEvents(){
+  const ev=[];
+  for(const h of handovers){
+    const day=tgOf(h).slice(0,10)||ymdOf(tmOf(h.at));
+    const ms=tgOf(h)?new Date(tgOf(h)).getTime():tmOf(h.at);
+    if(ms) ev.push({ms,day,html:handCard(h,false)});
+  }
+  for(const l of logs){
+    if(l.kind==='hand') continue; /* phiếu bàn giao đã có thẻ riêng phía trên, tránh lặp */
+    const ms=tmOf(l.at); if(!ms) continue;
+    ev.push({ms,day:ymdOf(ms),html:logEventHTML(l)});
+  }
+  ev.sort((a,b)=>b.ms-a.ms);
+  return ev;
+}
+function histFilter(q){
+  const t=nrm((q||'').trim());
+  document.querySelectorAll('.hist-ev').forEach(el=>{ el.style.display=!t||(el.dataset.s||'').includes(t)?'':'none'; });
+  document.querySelectorAll('.hist-grp').forEach(g=>{
+    const show=[...g.querySelectorAll('.hist-ev')].some(c=>c.style.display!=='none');
+    g.style.display=show?'':'none';
+    const prev=g.previousElementSibling;
+    if(prev&&prev.classList&&prev.classList.contains('hist-day')) prev.style.display=show?'':'none';
+  });
+}
 function histHTML(){
-  const d=hdate||today();
-  const dayLogs=logs.filter(l=>l.at&&ymdOf(tmOf(l.at))===d).sort((a,b)=>tmOf(a.at)-tmOf(b.at));
-  const made=loans.filter(l=>l.date===d);
-  const back=loans.filter(l=>l.returned&&l.returnedAt&&ymdOf(tmOf(l.returnedAt))===d);
-  const ln=l=>`<div class="card"><div>${l.dir==='out'?'Cho':'Mượn của'} <b>${esc(lname(l))}</b> · ${esc(l.itemName)} · SL ${esc(l.qty)}</div><div class="muted">${l.returned?'Đã trả '+esc(l.returnDate||''):'Đang mở'} · ${esc(l.by||'')}${l.note?' · '+esc(l.note):''}</div>${photoLinks(l)}${l.returned&&(l.returnNote||(l.returnPhotos||[]).length)?`<div class="muted" style="margin-top:4px">${l.dir==='out'?'Nhận lại':'Trả'}: ${esc(l.returnNote||'')}</div>${photoLinks({photos:l.returnPhotos})}`:''}</div>`;
-  return `<div class="row" style="margin-bottom:8px"><input type="date" value="${d}" style="width:auto" onchange="hdate=this.value;render(1)">
-    <div><button class="ghost" onclick="exportHand()">Xuất file Word bàn giao</button></div></div>
-    <h3>Bàn giao tua</h3>${handHTML()}
-    <h3>Mượn / cho mượn trong ngày</h3>${made.map(ln).join('')||'<p class="muted">Không có.</p>'}
-    <h3>Trả trong ngày</h3>${back.map(ln).join('')||'<p class="muted">Không có.</p>'}
-    <h3>Nhật ký thay đổi</h3>${dayLogs.map(l=>`<div class="muted" style="padding:3px 0">${fmt(l.at).slice(11)} · <b>${esc(l.itemName)}</b> — ${esc(l.text)} (${esc(l.by)})</div>`).join('')||'<p class="muted">Không có.</p>'}`;
+  const ev=histEvents();
+  let body='',curDay='';
+  for(const e of ev){
+    if(e.day!==curDay){ if(curDay) body+='</div>'; curDay=e.day; body+=`<h3 class="hist-day">${dayLabel(e.day)}</h3><div class="hist-grp">`; }
+    body+=e.html;
+  }
+  if(curDay) body+='</div>';
+  const more=(logs.length>=logLim||handovers.length>=handLim)?`<div class="row" style="margin-top:10px"><span class="muted">Đang hiện ${logs.length} dòng nhật ký · ${handovers.length} phiếu bàn giao gần nhất</span><button class="btn" onclick="loadMoreHist()">Tải thêm lịch sử cũ</button></div>`:'';
+  return `<div style="margin-bottom:8px"><input type="search" placeholder="Tìm trong lịch sử (máy, thuốc, khoa, người...) — để trống để xem tất cả" oninput="histFilter(this.value)">
+    <p class="hint" style="margin-top:4px">Mọi sự việc theo thứ tự thời gian, mới nhất ở trên. Lịch sử được giữ nguyên, không bị xóa khi sang ngày mới.</p></div>
+    ${body||'<p class="muted">Chưa có lịch sử nào.</p>'}${more}`;
 }
 
 function openDlg(html){ document.getElementById('dlgbody').innerHTML=html; document.getElementById('dlg').style.display='flex'; }
