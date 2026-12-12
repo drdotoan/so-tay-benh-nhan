@@ -126,6 +126,39 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
   .item.g4[style*="--n:4"] .lb2{display:none}
   .item.g4[style*="--n:4"] input.c{padding:4px 0;font-size:14px}
   .item.g4[style*="--n:4"] .cc{font-size:14px}
+  /* ---- Điện thoại: bảng nhiệt VỪA màn hình, không cuộn ngang (thay cho min-width 600px của máy tính) ---- */
+  nav{scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  input,select{font-size:16px} /* >=16px để iOS không tự phóng to khi chạm vào ô nhập */
+  #dlg{padding:6px}
+  #dlg>div{padding:12px;max-height:92dvh}
+  .heatwrap{overflow-x:hidden}
+  .heat{min-width:0;font-size:11.5px}
+  .heat th{white-space:normal;padding:6px 2px;font-size:10.5px;line-height:1.15}
+  .heat th.hnm{width:31%;padding-left:8px}
+  .heat th:not(.hnm){width:auto}
+  .heat th:last-child,.heat td:last-child{min-width:0;padding-right:6px}
+  .heat td{height:42px}
+  .heat td.nm{min-width:0;width:31%;padding:4px 6px;font-size:11.5px;line-height:1.25}
+  .heat td.nm b{font-size:11.5px}
+  .heat td:not(.nm){min-width:0}
+  .heat .va{font-size:13px;padding:0 2px}
+  .heat input.hnum,.heat button.hb{height:42px;font-size:16px}
+  .heat td.negfree .va{font-size:17px}
+  .heat td.negfree .nwarn{font-size:13px}
+  .heat tr.tot td{height:42px;font-size:12.5px}
+  .heat tr.tot td.tfree b{min-width:32px;padding:2px 6px;font-size:15px}
+  .heat tr.grp td{font-size:10px;padding:0 8px}
+  .heat .ibtn{font-size:12px;padding:0 2px}
+  /* Tổng quan: bảng .tb cho vừa bề rộng điện thoại */
+  .tb{font-size:11.5px}
+  .tb td{padding:5px 4px}
+  .tb td:first-child{min-width:104px}
+}
+@media(max-width:380px){
+  /* màn hình rất hẹp: cột số của Thuốc/Vật tư gọn lại 42px để tên mục còn chỗ đọc */
+  .hdr.g4[style*="--n:4"],.item.g4[style*="--n:4"]{grid-template-columns:minmax(0,1fr) repeat(4,42px)}
+  .heat td.negfree .va{font-size:16px}
 }
 </style></head><body>
 <header><div><b>Vật tư &amp; Máy móc khoa</b><div id="who" class="muted" style="color:#dfe"></div></div>
@@ -230,7 +263,7 @@ const grpStat=list=>{ const g={total:0,inUse:0,broken:0,out:0,inn:0,free:0};
    ô càng đậm số càng lớn so với chính loại máy đó.
    - Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về (số máy dùng được ngay tại khoa; máy mượn về đang ở khoa nên cộng vào), chỉ hiện, không sửa. Khớp với free() dùng ở Tổng quan/banner.
    - Đang dùng / Hỏng: ô nhập số, lưu qua setField() nên vẫn ghi vào Lịch sử như trước.
-   - Cơ số: chỉ admin sửa được (staff thấy số).
+   - Cơ số: số mặc định của khoa, chỉ hiện trong bảng; chỉ admin sửa được qua form Sửa (⋯ → Sửa), không sửa inline tại bảng.
    - Cho mượn / Mượn về: số tổng hợp từ phiếu mượn nên bấm vào ô để mở phiếu (cho mượn, đã trả / nhận về).
    - Nút 📝 (ghi chú + ảnh) và ⋯ (chi tiết, phiếu mượn) nằm ngay trong ô tên máy.
    - k='mt' nhóm theo SUBS (chỉ in tiêu đề nhóm máy thở, dòng tổng đặt ngay dưới nhóm máy thở);
@@ -270,10 +303,10 @@ function heatHTML(k){
   };
   const loanCell=(d,dir)=>{ const n=dir==='out'?d.out:d.inn;
     return `<td class="lbcell${dir==='in'&&n>0?' hin':''}"><button class="hb${n?'':' z'}" title="${dir==='out'?'Cho mượn — bấm để mở phiếu mượn / nhận về':'Mượn về — bấm để mở phiếu mượn / trả'}" onclick="openItem('${d.x.id}')">${n||'·'}</button></td>`; };
+  /* Cơ số là số mặc định của khoa: bảng chỉ HIỆN, không sửa inline kể cả với admin (admin sửa qua ⋯ → Sửa) */
   const qtyCell=d=>{
     const st='background:#eaeff4;color:#28323c';
-    if(role!=='admin') return `<td style="${st}" title="Cơ số"><div class="va">${d.tot}</div></td>`;
-    return `<td style="${st}" title="Cơ số — admin bấm để sửa"><input class="hnum" type="number" inputmode="numeric" min="0" step="1" value="${d.tot}" aria-label="Cơ số ${esc(d.x.name)}" onfocus="this.select()" onchange="setField('${d.x.id}','qty',this.value)"></td>`;
+    return `<td style="${st}" title="Cơ số mặc định của khoa${role==='admin'?' — admin sửa qua nút ⋯ → Sửa':''}"><div class="va">${d.tot}</div></td>`;
   };
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}">
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b></td>
@@ -293,7 +326,7 @@ function heatHTML(k){
   return `<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ; bấm ô Cho mượn / Mượn về để mở phiếu. Cơ số là số mặc định${role==='admin'?', chỉ admin sửa qua nút ⋯ → Sửa':''}. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
 }
 const mtChartHTML=()=>heatHTML('mt');
 const pname=l=>esc(lname(l));
@@ -378,6 +411,9 @@ function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); su
 /* ---- Hiển thị ---- */
 /* Danh mục máy thở theo sổ tài sản khoa 2026 (sheet "Máy thở"): [tổng, hỏng]. Admin mở app lần đầu thì tự cập nhật một lần cho từng mục (catalogV=2), sau đó nhân viên sửa tự do. */
 const MT_CATALOG={'Drager Evita V600':[1,0],'Drager Savina':[5,3],'Drager Savina 300':[5,2],'GE R860':[5,0],'Bennet 840':[2,2],'HT70':[2,2],'HFNC':[5,1]};
+/* Cơ số mặc định khi thêm máy mới mà không nhập: khớp theo tên với danh mục khoa (máy thở/HFNC/bơm tiêm + các máy khác trong SEED) */
+const DEFAULT_QTY={'Drager Evita V600':1,'Drager Savina':5,'Drager Savina 300':5,'Drager Oxylog 300':1,'GE R860':5,'Bennet 840':2,'HT70':2,'HFNC':5,'Bơm tiêm điện':13,'Xquang':1,'Máy sốc điện':1,'Đèn mổ':1,'Máy siêu âm':1,'Bình oxy':3,'Máy hút ẩm':3,'Máy lọc KK':1,'Khí dung':4,'Áp lực âm':2,'Máy hút di động':1,'Lưu điện':3,'SpO2 cầm tay':3,'ECMO':1,'Monitor':11,'Máy lọc máu Prismaflex':2,'Bộ mở khí quản':2,'Đèn NKQ':4};
+const defaultQtyOf=name=>{ const k=Object.keys(DEFAULT_QTY).find(k=>k.toLowerCase()===(name||'').trim().toLowerCase()); return k?DEFAULT_QTY[k]:null; };
 function syncMtCatalog(){
   if(role!=='admin') return;
   for(const x of items){ const c=x.kind==='equip'&&x.group==='Máy thở'&&MT_CATALOG[x.name];
@@ -608,6 +644,8 @@ async function setField(id,field,raw){
   const v=num(raw), old=num(x[field]);
   if(v===old) return;
   if(v!==null&&(isNaN(v)||v<0)){ render(); return alert('Nhập số không âm.'); }
+  /* Cơ số của máy là số mặc định: không sửa inline qua setField (chỉ admin sửa qua form Sửa) */
+  if(x.kind==='equip'&&field==='qty'){ render(); return alert('Cơ số là số mặc định của khoa — chỉ admin sửa được qua nút ⋯ → Sửa.'); }
   /* Máy: chặn mọi sửa số làm Còn trống thành âm — bắt buộc sửa đúng, không chấp nhận lỗi */
   if(x.kind==='equip'&&['qty','inUse','broken'].includes(field)){
     const p=freeParts(x,{[field]:v});
@@ -778,6 +816,7 @@ function openForm(id,kind){
   const ttl=k==='equip'?(id?'Sửa máy':'Thêm máy'):(id?'Sửa':'Thêm')+' — '+KIND[k];
   let b=`<h3 style="margin-top:0">${ttl}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+(k==='equip'?catSel:f('Nhóm phụ trách','group','text',x.group))+f('Đơn vị','unit','text',x.unit);
   b+=k==='equip'?f('Tổng số máy của khoa','qty','number',x.qty):f('Cơ số','std','number',x.std);
+  if(k==='equip'&&!id) b+=`<div class="full muted" style="font-size:12px">Để trống Cơ số: máy quen thuộc (Savina, HFNC, bơm tiêm điện, Monitor…) sẽ tự điền số mặc định của khoa.</div>`;
   if(k==='drug') b+=f('Hạn dùng','expiry','date',x.expiry);
   b+=f('Vị trí','location','text',x.location)+`<div class="full"><label>Ghi chú</label><input id="f_note" value="${esc(x.note)}"></div></div>
     <div class="row" style="margin-top:12px"><div>${id&&role==='admin'?`<button class="ghost" style="color:#b00020" onclick="delItem('${id}')">Xóa</button>`:''}</div>
@@ -797,6 +836,8 @@ async function saveForm(id,k){
     data.group=cat==='vent'?'Máy thở':(o.group==='Máy thở'?'Máy thở':(id?'Máy khác':(tab==='mt'?'Máy thở':'Máy khác')));
   }
   if(k==='equip') data.qty=num(v('qty')); else data.std=num(v('std'));
+  /* Thêm máy mới mà để trống Cơ số: điền mặc định theo tên trong danh mục khoa; tên lạ thì là 0 */
+  if(k==='equip'&&!id&&data.qty===null){ const dq=defaultQtyOf(data.name); data.qty=dq!==null?dq:0; }
   /* Máy: chặn lưu khi Cơ số mới làm Còn trống thành âm (máy mới mặc định Đang dùng/Hỏng = 0) */
   if(k==='equip'){
     const p=id?freeParts(o,{qty:data.qty}):{q:num(data.qty)||0,u:0,b:0,out:0,inn:0,fr:num(data.qty)||0};
