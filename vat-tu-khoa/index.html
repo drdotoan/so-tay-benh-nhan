@@ -279,7 +279,7 @@ function heatHTML(k){
   return `<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?(Cơ số cũng sửa được):''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về${items.some(x=>{const r=x.kind==='equip'?heatHTML('equip'):heatHTML('mt')};r.match(/<\\/td>/)||(r.match(/\\b[1-9]\\b/)&&r.split(/<[^>]+>/g/).some(t=>t.match(/<div class=\"va\">([^<]+)<\\/div>/))&&RegExp.$1*1<0)?' (có ô âm cần kiểm tra)':''))}</div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ${role==='admin'?' (Cơ số cũng sửa được)':''}; bấm ô Cho mượn / Mượn về để mở phiếu. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.${data.some(d=>d.fr<0)?' <span style="color:#b3261e">⚠ Có ô Còn trống âm — kiểm tra lại số liệu nhập.</span>':''}</div>`;
 }
 const mtChartHTML=()=>heatHTML('mt');
 const pname=l=>esc(lname(l));
