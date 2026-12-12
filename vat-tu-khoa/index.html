@@ -668,7 +668,7 @@ function returnLoan(id){
     <div class="muted">${esc(l.itemName)} · SL ${esc(l.qty)} · ${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))} (${esc(l.date)})</div>
     <div class="form"><div class="full"><label>Số lượng ${l.dir==='out'?'nhận lại':'trả'} (tối đa ${esc(l.qty)})</label><input id="r_qty" type="number" min="1" max="${esc(l.qty)}" step="1" value="${esc(l.qty)}"><div id="r_err" class="bad" style="font-size:13px"></div></div>
     <div class="full"><label>Ghi chú khi ${l.dir==='out'?'nhận lại':'trả'} (tình trạng máy, phụ kiện…)</label><input id="r_note"></div>
-    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><input id="r_ph" type="file" accept="image/*" multiple><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
+    <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:13px;font-weight:700;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="r_ph" type="file" accept="image/*"><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveReturn('${id}')">Xác nhận đã trả</button></div></div>`);
 }
 async function saveReturn(id){
