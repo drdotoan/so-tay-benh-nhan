@@ -64,6 +64,7 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 .heat td.negfree{background:#b3261e;color:#fff}
 .heat td.negfree .va{font-size:20px;color:#fff;line-height:1.1}
 .heat td.negfree .nwarn{font-size:16px;margin-right:2px}
+.dupBanner{background:#fff6e0;color:#7c4a03;border:1px solid #d9a400;border-radius:9px;padding:10px 13px;font-size:13.5px;margin-bottom:8px;line-height:1.45}
 /* Hàng tổng máy thở: nền xanh xám nhạt + kẻ đậm phía trên, số Còn trống trong ô xanh đậm chữ trắng */
 .heat tr.tot td{background:#e6eef4;color:#0f2b3a;font-weight:500;height:38px;font-size:13.5px;border-top:2px solid #14364a;border-bottom:1px solid #cfdbe4}
 .heat tr.tot td.nm{background:#e6eef4;color:#25485f;font-size:11px;font-weight:500;letter-spacing:.07em;text-transform:uppercase;padding-left:10px}
@@ -308,8 +309,9 @@ function heatHTML(k){
     const st='background:#eaeff4;color:#28323c';
     return `<td style="${st}" title="Cơ số mặc định của khoa${role==='admin'?' — admin sửa qua nút ⋯ → Sửa':''}"><div class="va">${d.tot}</div></td>`;
   };
+  const dupKeySet=new Set(dupGroups(data.map(d=>d.x)).map(g=>nameKey(g[0].name)));
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}">
-    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b></td>
+    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên máy này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}</td>
     ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
   /* Hàng tổng: nền xanh xám + kẻ đậm, số Còn trống là ô xanh đậm chữ trắng cho dễ bắt */
@@ -323,7 +325,9 @@ function heatHTML(k){
     const foot=isMt&&g===SUBS[0]?totalRow('Tổng máy thở',sumOf(list)):'';
     return head+list.map(machineRow).join('')+foot;
   }).join('')+(!isMt?totalRow('Tổng máy khác',sumOf(data)):'');
-  return `<div class="heatwrap"><table class="heat">
+  const dupList=dupGroups(data.map(d=>d.x));
+  const dupBanner=dupList.length?`<div class="dupBanner" role="alert">⚠ <b style="font-weight:500">Trùng tên máy:</b> ${dupList.map(g=>`${esc(g[0].name)} (${g.length} dòng)`).join(', ')}. Mỗi dòng là một bản ghi riêng nên bị liệt kê và cộng tổng nhiều lần — admin mở ⋯ → Sửa để kiểm tra, xoá dòng thừa (kiểm tra phiếu mượn của dòng đó trước khi xoá).</div>`:'';
+  return `${dupBanner}<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ; bấm ô Cho mượn / Mượn về để mở phiếu. Cơ số là số mặc định${role==='admin'?', chỉ admin sửa qua nút ⋯ → Sửa':''}. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
@@ -543,6 +547,9 @@ function saveReturnSel(){
 const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],other:['Cơ số','Nhận','Dùng','Thiếu']};
 const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
+/* Chuẩn hoá tên để phát hiện/chặn trùng tên: bỏ dấu, khoảng trắng thừa, phân biệt hoa thường */
+function nameKey(s){return nrm(s).trim().replace(/\s+/g,' ');}
+function dupGroups(list){ const m=new Map(); for(const x of list){ const k=nameKey(x.name); if(!k) continue; if(!m.has(k)) m.set(k,[]); m.get(k).push(x); } return [...m.values()].filter(a=>a.length>1); }
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
 /* ghi chú tự động trong ngày: ai trả / nhận lại máy, bao nhiêu (lấy từ phiếu đã trả hôm nay) */
 function retNotes(id){
@@ -727,8 +734,13 @@ async function saveLoan2(presetId){
     if(!sel) return alert('Chọn máy.');
     if(sel==='__new__'){
       name=v('l_new'); if(!name) return alert('Nhập tên máy.');
-      const r=await db.collection('items').add({kind:'equip',name,group:(tab==='equip'?'Máy khác':'Máy thở'),unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()});
-      id=r.id;
+      /* Tên đã có trong danh mục thì dùng lại dòng cũ, không tạo thêm dòng trùng tên */
+      const ex=items.find(x=>x.kind==='equip'&&nameKey(x.name)===nameKey(name));
+      if(ex){ id=ex.id; name=ex.name; }
+      else{
+        const r=await db.collection('items').add({kind:'equip',name,group:(tab==='equip'?'Máy khác':'Máy thở'),unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()});
+        id=r.id;
+      }
     } else { id=sel; name=(byId(sel)||{}).name||''; }
   }
   const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note');
@@ -826,6 +838,9 @@ function openForm(id,kind){
 async function saveForm(id,k){
   const v=n=>{const e=document.getElementById('f_'+n); return e?e.value.trim():'';};
   if(!v('name')) return alert('Nhập tên.');
+  /* Chặn trùng tên trong cùng loại: hai dòng trùng tên sẽ bị liệt kê và cộng tổng hai lần */
+  const dupHit=items.find(x=>x.kind===k&&x.id!==id&&nameKey(x.name)===nameKey(v('name')));
+  if(dupHit) return alert(`Đã có mục tên “${dupHit.name}” (${KIND[k]}). Không tạo/đổi sang tên trùng này — hãy sửa hoặc xoá dòng cũ trước nếu cần.`);
   const o=id?(byId(id)||{}):{};
   const data={kind:k,name:v('name'),group:v('group'),unit:v('unit'),location:v('location'),note:v('note'),updatedBy:me.name,updatedAt:serverTs()};
   if(k==='equip'){
@@ -862,14 +877,18 @@ async function saveForm(id,k){
 }
 async function delItem(id){
   if(role!=='admin') return;
-  const x=byId(id); if(!x||!confirm('Xóa "'+x.name+'"?')) return;
+  const x=byId(id); if(!x) return;
+  const ol=openLoans().filter(l=>l.itemId===id).length;
+  if(!confirm('Xóa "'+x.name+'"?'+(ol?`\nMáy này còn ${ol} phiếu mượn đang mở — xoá dòng này sẽ mất liên kết các phiếu đó (kiểm tra trước khi xoá).`:''))) return;
   await db.collection('items').doc(id).delete(); await addLog(x,'Xóa mục'); closeDlg();
 }
 async function seedAll(){
   const b=db.batch(), have=new Set(items.map(x=>x.kind+'|'+x.name.toLowerCase()));
   for(const [kind,name,unit,group,std,qty0,broken0] of SEED){
     if(have.has(kind+'|'+name.toLowerCase())) continue;
-    b.set(db.collection('items').doc(),kind==='equip'
+    /* ID cố định theo tên: nạp danh mục hai lần/khác admin bấm cùng lúc cũng ghi đè cùng một dòng, không tạo trùng */
+    const sid=kind+'-'+nameKey(name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    b.set(db.collection('items').doc(sid||undefined),kind==='equip'
       ?{kind,name,unit,group,qty:qty0==null?null:Number(qty0),inUse:0,broken:Number(broken0||0),catalogV:2,location:'',note:'',loanable:true,updatedBy:me.name,updatedAt:serverTs()}
       :{kind,name,unit,group,std:std?Number(std):null,qty:null,expiry:'',location:'',note:'',loanable:LOANABLE.includes(name),updatedBy:me.name,updatedAt:serverTs()});
   }
