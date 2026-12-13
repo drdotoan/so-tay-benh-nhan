@@ -911,10 +911,10 @@ async function delItem(id){
   await db.collection('items').doc(id).delete(); await addLog(x,'Xóa mục'); closeDlg();
 }
 async function seedAll(){
-  const b=db.batch(), have=new Set(items.map(x=>nameKey(x.name)));
+  const b=db.batch(), have=new Set(items.map(x=>nameKey(x.name))); let created=0;
   for(const [kind,name,unit,group,std,qty0,broken0] of SEED){
     if(have.has(nameKey(name))) continue;   /* tên đã có ở bất kỳ loại nào (Thuốc/Vật tư/Máy) thì bỏ qua */
-    have.add(nameKey(name));
+    have.add(nameKey(name)); created++;
     /* ID cố định theo tên trên toàn danh mục: nạp hai lần/khác admin bấm cùng lúc cũng ghi đè cùng một dòng, không tạo trùng */
     const sid=itemSlug(name);
     b.set(db.collection('items').doc(sid||undefined),kind==='equip'
@@ -922,6 +922,8 @@ async function seedAll(){
       :{kind,name,unit,group,std:std?Number(std):null,qty:null,expiry:'',location:'',note:'',loanable:LOANABLE.includes(name),updatedBy:me.name,updatedAt:serverTs()});
   }
   await b.commit();
+  /* Ghi tối thiểu một dòng Lịch sử cho lần nạp (trước đây seedAll không ghi log nên không truy được dấu vết) */
+  if(created) await addLog({id:'',name:'Danh mục ban đầu',kind:'equip'},`Nạp danh mục ban đầu: ${created} mục`);
 }
 /* ---- Bàn giao ca ---- */
 const tmOf=t=>t?(t.toDate?t.toDate():new Date(t)).getTime():0;
