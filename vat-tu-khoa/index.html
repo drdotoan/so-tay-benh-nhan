@@ -202,6 +202,7 @@ else{
   const docRef=(c,id)=>({id,
     get:async()=>({exists:!!(store[c]&&store[c][id]),data:()=>store[c]&&store[c][id]}),
     set:async d=>{(store[c]=store[c]||{})[id]={...d}; persist(); notify();},
+    create:async d=>{ if(store[c]&&store[c][id]){ const e=new Error('already exists'); e.code='already-exists'; throw e; } (store[c]=store[c]||{})[id]={...d}; persist(); notify(); },
     update:async d=>{const o=(store[c]||{})[id]||{}; const n={...o}; for(const k in d) n[k]=apply(d[k],o[k]); (store[c]=store[c]||{})[id]=n; persist(); notify();},
     delete:async()=>{ if(store[c]) delete store[c][id]; persist(); notify(); }});
   db={collection:c=>({...mkQuery(c),
@@ -309,7 +310,7 @@ function heatHTML(k){
     const st='background:#eaeff4;color:#28323c';
     return `<td style="${st}" title="Cơ số mặc định của khoa${role==='admin'?' — admin sửa qua nút ⋯ → Sửa':''}"><div class="va">${d.tot}</div></td>`;
   };
-  const dupKeySet=new Set(dupGroups(data.map(d=>d.x)).map(g=>nameKey(g[0].name)));
+  const dupKeySet=new Set(dupGroups(items).filter(g=>data.some(d=>nameKey(d.x.name)===nameKey(g[0].name))).map(g=>nameKey(g[0].name)));
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}">
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên máy này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}</td>
     ${qtyCell(d)}${numCell(d,'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
@@ -325,9 +326,7 @@ function heatHTML(k){
     const foot=isMt&&g===SUBS[0]?totalRow('Tổng máy thở',sumOf(list)):'';
     return head+list.map(machineRow).join('')+foot;
   }).join('')+(!isMt?totalRow('Tổng máy khác',sumOf(data)):'');
-  const dupList=dupGroups(data.map(d=>d.x));
-  const dupBanner=dupList.length?`<div class="dupBanner" role="alert">⚠ <b style="font-weight:500">Trùng tên máy:</b> ${dupList.map(g=>`${esc(g[0].name)} (${g.length} dòng)`).join(', ')}. Mỗi dòng là một bản ghi riêng nên bị liệt kê và cộng tổng nhiều lần — admin mở ⋯ → Sửa để kiểm tra, xoá dòng thừa (kiểm tra phiếu mượn của dòng đó trước khi xoá).</div>`:'';
-  return `${dupBanner}<div class="heatwrap"><table class="heat">
+  return `${dupBannerHTML(data.map(d=>d.x))}<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">Máy</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
     <div class="muted" style="font-size:12px;margin:4px 2px 0">Bấm ô Đang dùng / Hỏng để sửa tại chỗ; bấm ô Cho mượn / Mượn về để mở phiếu. Cơ số là số mặc định${role==='admin'?', chỉ admin sửa qua nút ⋯ → Sửa':''}. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.</div>`;
@@ -435,7 +434,7 @@ function migrateEquip(){ /* Máy khác dùng cùng bộ cột và quy trình mư
 }
 function migrateBom(){ /* chuyển 'Bơm tiêm điện' từ Vật tư sang nhóm Máy thở + bơm tiêm điện (chạy một lần, dữ liệu cũ) */
   if(!canWrite()) return;
-  for(const x of items){ if(x.name==='Bơm tiêm điện'&&x.kind==='sup'&&!migrated.has(x.id)){ migrated.add(x.id);
+  for(const x of items){ if(x.name==='Bơm tiêm điện'&&x.kind==='sup'&&!migrated.has(x.id)&&!items.some(y=>y.kind==='equip'&&nameKey(y.name)===nameKey(x.name))){ migrated.add(x.id);
     db.collection('items').doc(x.id).update({kind:'equip',group:'Máy thở',unit:'',qty:num(x.qty)??num(x.std)??13,inUse:0,broken:0,std:null,used:null,loanable:true}).catch(()=>migrated.delete(x.id)); } }
 }
 function render(force){
@@ -500,7 +499,7 @@ function listHTML(k){
   /* Hai tab Máy (Máy thở + bơm tiêm điện, Máy khác) dùng chung một bảng nhiệt vừa trực quan vừa sửa được số;
      các nút thao tác nhanh đã đưa lên thanh tiêu đề cho gọn. */
   if(k==='mt'||k==='equip') return `${heatHTML(k)}${all.length?'':(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
-  return `${bar}
+  return `${dupBannerHTML(all)}${bar}
     ${list.length?hdr(k)+list.map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}`;
 }
 
@@ -550,6 +549,14 @@ function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u
 /* Chuẩn hoá tên để phát hiện/chặn trùng tên: bỏ dấu, khoảng trắng thừa, phân biệt hoa thường */
 function nameKey(s){return nrm(s).trim().replace(/\s+/g,' ');}
 function dupGroups(list){ const m=new Map(); for(const x of list){ const k=nameKey(x.name); if(!k) continue; if(!m.has(k)) m.set(k,[]); m.get(k).push(x); } return [...m.values()].filter(a=>a.length>1); }
+/* ID cố định theo tên (không phân biệt loại): hai người cùng tạo một tên thì Firestore chỉ cho một người tạo thành công */
+function itemSlug(name){ const s=nameKey(name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); return s||null; }
+function dupBannerHTML(tabItems){
+  const keys=new Set(tabItems.map(x=>nameKey(x.name)));
+  const dups=dupGroups(items).filter(g=>keys.has(nameKey(g[0].name)));
+  if(!dups.length) return '';
+  return `<div class="dupBanner" role="alert">⚠ <b style="font-weight:500">Trùng tên:</b> ${dups.map(g=>`${esc(g[0].name)} (${g.length} dòng)`).join(', ')}. Mỗi dòng là một bản ghi riêng nên bị liệt kê và cộng tổng nhiều lần — admin kiểm tra từng dòng, xoá dòng thừa (kiểm tra phiếu mượn của dòng đó trước khi xoá).</div>`;
+}
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
 /* ghi chú tự động trong ngày: ai trả / nhận lại máy, bao nhiêu (lấy từ phiếu đã trả hôm nay) */
 function retNotes(id){
@@ -577,7 +584,8 @@ function noteOf(x){
 function rowHTML(x){
   const ex=expSoon(x)?` <span class="${days(x.expiry)<0?'bad':'warn'}" style="font-size:12px">${days(x.expiry)<0?'Hết hạn':'HSD '+days(x.expiry)+'n'}</span>`:'';
   const loans=openLoans().filter(l=>l.itemId===x.id).map(l=>` <span class="tag">${l.dir==='out'?'Cho':'Mượn của'} ${esc(lname(l))}: ${esc(l.qty)}</span>`).join('');
-  const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> <span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
+  const dupBadge=items.filter(y=>nameKey(y.name)===nameKey(x.name)).length>1?'<span style="color:#b3261e">⚠ trùng</span> ':'';
+  const name=`<div class="nm" onclick="openItem('${x.id}')"><b>${esc(x.name)}</b> ${dupBadge}<span class="muted">${esc(x.unit||'')}</span>${ex}${loans}${noteLine(x)}</div>`;
   if(x.kind==='equip'){ const fr=free(x);
     /* Máy thở: Cơ số chỉ hiện (admin sửa ở form Sửa). Máy khác: Cơ số sửa thẳng trên bảng như trước. */
     const tong=x.group==='Máy thở'?plain('Cơ số',num(x.qty)??'–'):cellIn(x,'qty','Cơ số');
@@ -734,12 +742,22 @@ async function saveLoan2(presetId){
     if(!sel) return alert('Chọn máy.');
     if(sel==='__new__'){
       name=v('l_new'); if(!name) return alert('Nhập tên máy.');
-      /* Tên đã có trong danh mục thì dùng lại dòng cũ, không tạo thêm dòng trùng tên */
+      /* Tên đã có trong danh mục: máy thì dùng lại dòng cũ; thuốc/vật tư thì chặn (không tạo dòng máy trùng tên) */
       const ex=items.find(x=>x.kind==='equip'&&nameKey(x.name)===nameKey(name));
+      const exOther=!ex&&items.find(x=>nameKey(x.name)===nameKey(name));
+      if(exOther) return alert(`Đã có mục “${exOther.name}” (${KIND[exOther.kind]||exOther.kind}) trong danh mục. Không tạo thêm máy trùng tên này.`);
       if(ex){ id=ex.id; name=ex.name; }
       else{
-        const r=await db.collection('items').add({kind:'equip',name,group:(tab==='equip'?'Máy khác':'Máy thở'),unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()});
-        id=r.id;
+        const nd={kind:'equip',name,group:(tab==='equip'?'Máy khác':'Máy thở'),unit:'',qty:0,inUse:0,broken:0,loanable:true,location:'',note:'',updatedBy:me.name,updatedAt:serverTs()};
+        const slug=itemSlug(name);
+        if(slug){
+          try{ await db.collection('items').doc(slug).create(nd); id=slug; }
+          catch(e){ /* người khác vừa tạo cùng tên này: dùng lại dòng đó */
+            const snap=await db.collection('items').doc(slug).get().catch(()=>null);
+            if(snap&&snap.exists){ id=slug; name=(snap.data()||{}).name||name; }
+            else { const r=await db.collection('items').add(nd); id=r.id; }
+          }
+        } else { const r=await db.collection('items').add(nd); id=r.id; }
       }
     } else { id=sel; name=(byId(sel)||{}).name||''; }
   }
@@ -838,9 +856,9 @@ function openForm(id,kind){
 async function saveForm(id,k){
   const v=n=>{const e=document.getElementById('f_'+n); return e?e.value.trim():'';};
   if(!v('name')) return alert('Nhập tên.');
-  /* Chặn trùng tên trong cùng loại: hai dòng trùng tên sẽ bị liệt kê và cộng tổng hai lần */
-  const dupHit=items.find(x=>x.kind===k&&x.id!==id&&nameKey(x.name)===nameKey(v('name')));
-  if(dupHit) return alert(`Đã có mục tên “${dupHit.name}” (${KIND[k]}). Không tạo/đổi sang tên trùng này — hãy sửa hoặc xoá dòng cũ trước nếu cần.`);
+  /* Chặn trùng tên trên TOÀN BỘ danh mục (Thuốc + Vật tư + Máy): hai dòng trùng tên sẽ bị liệt kê và cộng tổng hai lần */
+  const dupHit=items.find(x=>x.id!==id&&nameKey(x.name)===nameKey(v('name')));
+  if(dupHit) return alert(`Đã có mục tên “${dupHit.name}” (${KIND[dupHit.kind]||dupHit.kind}). Không tạo/đổi sang tên trùng này — hãy sửa hoặc xoá dòng cũ trước nếu cần.`);
   const o=id?(byId(id)||{}):{};
   const data={kind:k,name:v('name'),group:v('group'),unit:v('unit'),location:v('location'),note:v('note'),updatedBy:me.name,updatedAt:serverTs()};
   if(k==='equip'){
@@ -871,7 +889,17 @@ async function saveForm(id,k){
   }
   else{
     if(k==='equip'){ data.inUse=0; data.broken=0; data.loanable=true; } else data.qty=null;
-    const r=await db.collection('items').add(data); await addLog({id:r.id,...data},'Thêm mới');
+    /* Tạo với ID cố định theo tên + create(): nếu người khác vừa thêm cùng tên này, Firestore từ chối tạo dòng thứ hai */
+    const slug=itemSlug(data.name); let rid=null;
+    try{
+      if(slug){ await db.collection('items').doc(slug).create(data); rid=slug; }
+    }catch(e){
+      let sameName=false;
+      try{ const snap=slug?await db.collection('items').doc(slug).get():null; if(snap&&snap.exists&&nameKey((snap.data()||{}).name)===nameKey(data.name)) sameName=true; }catch(_){}
+      if(sameName) return alert(`Đã có mục tên “${data.name}” (vừa được thêm). Không tạo thêm dòng trùng — tải lại trang để xem dòng đã có.`);
+    }
+    if(!rid){ const r=await db.collection('items').add(data); rid=r.id; }
+    await addLog({id:rid,...data},'Thêm mới');
   }
   closeDlg();
 }
@@ -883,11 +911,12 @@ async function delItem(id){
   await db.collection('items').doc(id).delete(); await addLog(x,'Xóa mục'); closeDlg();
 }
 async function seedAll(){
-  const b=db.batch(), have=new Set(items.map(x=>x.kind+'|'+x.name.toLowerCase()));
+  const b=db.batch(), have=new Set(items.map(x=>nameKey(x.name)));
   for(const [kind,name,unit,group,std,qty0,broken0] of SEED){
-    if(have.has(kind+'|'+name.toLowerCase())) continue;
-    /* ID cố định theo tên: nạp danh mục hai lần/khác admin bấm cùng lúc cũng ghi đè cùng một dòng, không tạo trùng */
-    const sid=kind+'-'+nameKey(name).replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+    if(have.has(nameKey(name))) continue;   /* tên đã có ở bất kỳ loại nào (Thuốc/Vật tư/Máy) thì bỏ qua */
+    have.add(nameKey(name));
+    /* ID cố định theo tên trên toàn danh mục: nạp hai lần/khác admin bấm cùng lúc cũng ghi đè cùng một dòng, không tạo trùng */
+    const sid=itemSlug(name);
     b.set(db.collection('items').doc(sid||undefined),kind==='equip'
       ?{kind,name,unit,group,qty:qty0==null?null:Number(qty0),inUse:0,broken:Number(broken0||0),catalogV:2,location:'',note:'',loanable:true,updatedBy:me.name,updatedAt:serverTs()}
       :{kind,name,unit,group,std:std?Number(std):null,qty:null,expiry:'',location:'',note:'',loanable:LOANABLE.includes(name),updatedBy:me.name,updatedAt:serverTs()});
