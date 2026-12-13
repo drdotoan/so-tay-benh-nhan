@@ -555,7 +555,27 @@ function dupBannerHTML(tabItems){
   const keys=new Set(tabItems.map(x=>nameKey(x.name)));
   const dups=dupGroups(items).filter(g=>keys.has(nameKey(g[0].name)));
   if(!dups.length) return '';
-  return `<div class="dupBanner" role="alert">⚠ <b style="font-weight:500">Trùng tên:</b> ${dups.map(g=>`${esc(g[0].name)} (${g.length} dòng)`).join(', ')}. Mỗi dòng là một bản ghi riêng nên bị liệt kê và cộng tổng nhiều lần — admin kiểm tra từng dòng, xoá dòng thừa (kiểm tra phiếu mượn của dòng đó trước khi xoá).</div>`;
+  return `<div class="dupBanner" role="alert">⚠ <b style="font-weight:500">Trùng tên:</b> ${dups.map(g=>`${esc(g[0].name)} (${g.length} dòng)`).join(', ')}. Mỗi dòng là một bản ghi riêng nên bị liệt kê và cộng tổng nhiều lần — admin kiểm tra từng dòng, xoá dòng thừa (kiểm tra phiếu mượn của dòng đó trước khi xoá).${role==='admin'?'<button class="btn sm" style="margin-left:8px;margin-top:4px" onclick="cleanupDups()">Dọn trùng ngay: giữ bản mới nhất, xoá bản cũ</button>':''}</div>`;
+}
+/* Dọn trùng toàn danh mục: mỗi tên trùng GIỮ bản ghi mới nhất (updatedAt; hoà thì ưu tiên dòng có phiếu mượn đang mở/chưa xoá), chuyển phiếu mượn ĐANG MỞ của dòng cũ sang dòng giữ lại rồi mới xoá dòng cũ, cuối cùng ghi một dòng tổng vào Lịch sử */
+async function cleanupDups(){
+  if(role!=='admin') return alert('Chỉ quản trị viên (admin) mới dọn trùng được.');
+  const groups=dupGroups(items);
+  if(!groups.length) return alert('Không còn tên nào trùng trong danh mục.');
+  const rank=x=>{
+    const ol=openLoans().filter(l=>l.itemId===x.id).length;
+    const act=(num(x.inUse)||0)+(num(x.broken)||0)+(num(x.used)||0);
+    return [tmOf(x.updatedAt), ol>0?1:0, act, x.id===itemSlug(x.name)?1:0];
+  };
+  const cmp=(a,b)=>{ const ra=rank(a), rb=rank(b); for(let i=0;i<ra.length;i++){ if(ra[i]!==rb[i]) return ra[i]-rb[i]; } return String(a.id).localeCompare(String(b.id)); };
+  const plan=groups.map(g=>{ const s=[...g].sort(cmp); return {keep:s[s.length-1], del:s.slice(0,-1)}; });
+  const delIds=plan.flatMap(p=>p.del.map(x=>x.id));
+  const moveLoans=plan.flatMap(p=>p.del.flatMap(x=>openLoans().filter(l=>l.itemId===x.id).map(l=>({loan:l,toId:p.keep.id,toName:p.keep.name}))));
+  if(!confirm(`Tìm thấy ${groups.length} tên trùng, ${delIds.length} dòng cũ sẽ bị xoá.\nGiữ lại bản mới nhất của từng tên; ${moveLoans.length} phiếu mượn đang mở của dòng cũ sẽ chuyển sang dòng giữ lại.\nTiếp tục dọn trùng?`)) return;
+  for(const m of moveLoans){ await db.collection('loans').doc(m.loan.id).update({itemId:m.toId,itemName:m.toName}); }
+  for(const id of delIds){ await db.collection('items').doc(id).delete(); }
+  await addLog({id:'',name:'Dọn trùng danh mục',kind:'equip'},`Đã xoá ${delIds.length} dòng trùng cũ, giữ bản mới nhất cho ${groups.length} tên: ${groups.map(g=>g[0].name).join(', ')}${moveLoans.length?`; chuyển ${moveLoans.length} phiếu mượn đang mở sang dòng giữ lại`:''}`);
+  alert(`Đã dọn trùng: xoá ${delIds.length} dòng cũ, giữ ${groups.length} dòng mới nhất.`);
 }
 function filterRows(q){ const t=nrm(q.trim()); document.querySelectorAll('.item[data-n]').forEach(el=>{ el.style.display=!t||el.dataset.n.includes(t)?'':'none'; }); }
 /* ghi chú tự động trong ngày: ai trả / nhận lại máy, bao nhiêu (lấy từ phiếu đã trả hôm nay) */
