@@ -1040,11 +1040,12 @@ function openForm(id,kind){
   const cat=id?autoCat(x):(tab==='mt'?'vent':'other');
   const catSel=`<div class="full"><label>Đây là máy gì?</label><select id="f_cat"><option value="vent"${cat==='vent'?' selected':''}>Máy thở — vào danh sách máy thở, tính vào số máy thở</option><option value="other"${cat==='other'?' selected':''}>Máy khác — xuống cuối bảng, không tính vào máy thở</option></select></div>`;
   const ttl=k==='equip'?(id?'Sửa máy':'Thêm máy'):(id?'Sửa':'Thêm')+' — '+KIND[k];
-  let b=`<h3 style="margin-top:0">${ttl}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+(k==='equip'?catSel:f('Nhóm phụ trách','group','text',x.group))+f('Đơn vị','unit','text',x.unit);
-  b+=k==='equip'?f('Tổng số máy của khoa','qty','number',x.qty):f('Cơ số','std','number',x.std);
-  if(k==='equip'&&!id) b+=`<div class="full muted" style="font-size:12px">Để trống Cơ số: máy quen thuộc (Savina, HFNC, bơm tiêm điện, Monitor…) sẽ tự điền số mặc định của khoa.</div>`;
+  /* Thêm máy mới: chỉ giữ đúng 3 trường (Tên, Đây là máy gì?, Số lượng); sửa máy và các loại khác giữ nguyên các ô còn lại */
+  const isNewEquip=k==='equip'&&!id;
+  let b=`<h3 style="margin-top:0">${ttl}</h3><div class="form">`+f('Tên','name','text',x.name,'full')+(k==='equip'?catSel:f('Nhóm phụ trách','group','text',x.group))+(isNewEquip?'':f('Đơn vị','unit','text',x.unit));
+  b+=k==='equip'?f('Số lượng','qty','number',x.qty):f('Cơ số','std','number',x.std);
   if(k==='drug') b+=f('Hạn dùng','expiry','date',x.expiry);
-  b+=f('Vị trí','location','text',x.location)+`<div class="full"><label>Ghi chú</label><input id="f_note" value="${esc(x.note)}"></div></div>
+  b+=(isNewEquip?'':f('Vị trí','location','text',x.location)+`<div class="full"><label>Ghi chú</label><input id="f_note" value="${esc(x.note)}"></div>`)+`</div>
     <div class="row" style="margin-top:12px"><div>${id&&role==='admin'?`<button class="ghost" style="color:#b00020" onclick="delItem('${id}')">Xóa</button>`:''}</div>
     <div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveForm(${id?`'${id}'`:'null'},'${k}')">Lưu</button></div></div>`;
   openDlg(b);
@@ -1056,7 +1057,8 @@ async function saveForm(id,k){
   const dupHit=items.find(x=>x.id!==id&&nameKey(x.name)===nameKey(v('name')));
   if(dupHit) return alert(`Đã có mục tên “${dupHit.name}” (${KIND[dupHit.kind]||dupHit.kind}). Không tạo/đổi sang tên trùng này — hãy sửa hoặc xoá dòng cũ trước nếu cần.`);
   const o=id?(byId(id)||{}):{};
-  const data={kind:k,name:v('name'),group:v('group'),unit:v('unit'),location:v('location'),note:v('note'),updatedBy:me.name,updatedAt:serverTs()};
+  /* Thêm máy mới không có ô Đơn vị/Vị trí/Ghi chú: để rỗng mặc định (v() cũng trả '' khi thiếu phần tử) để không lỗi trường cũ */
+  const data={kind:k,name:v('name'),group:v('group'),unit:(k==='equip'&&!id)?'':v('unit'),location:(k==='equip'&&!id)?'':v('location'),note:(k==='equip'&&!id)?'':v('note'),updatedBy:me.name,updatedAt:serverTs()};
   if(k==='equip'){
     /* Máy thở -> nhóm "Máy thở" (lên danh sách máy thở, tính vào số máy thở).
        Máy khác -> ở lại cuối bảng đang xem: thêm từ tab Máy thở thì vẫn ở nhóm Máy thở nhưng xếp cuối và không tính. */
@@ -1077,7 +1079,7 @@ async function saveForm(id,k){
     const diffs=[];
     if(o.name!==data.name) diffs.push(`Tên: ${o.name||'—'} → ${data.name}`);
     if(k==='equip'&&(o.cat||autoCat(o))!==data.cat) diffs.push(`Loại máy: ${(o.cat||autoCat(o))==='vent'?'Máy thở':'Máy khác'} → ${data.cat==='vent'?'Máy thở':'Máy khác'}`);
-    if(k==='equip'&&num(o.qty)!==num(data.qty)) diffs.push(`Tổng số: ${o.qty??'—'} → ${data.qty??'—'}`);
+    if(k==='equip'&&num(o.qty)!==num(data.qty)) diffs.push(`Số lượng: ${o.qty??'—'} → ${data.qty??'—'}`);
     if(k!=='equip'&&num(o.std)!==num(data.std)) diffs.push(`Cơ số: ${o.std??'—'} → ${data.std??'—'}`);
     if(k==='drug'&&(o.expiry||'')!==(data.expiry||'')) diffs.push(`Hạn dùng: ${o.expiry||'—'} → ${data.expiry||'—'}`);
     await db.collection('items').doc(id).update(data);
