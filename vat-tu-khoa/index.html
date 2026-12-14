@@ -202,13 +202,6 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .bm.bor{background:#f5f3ff;border:1.5px dashed #7c3aed;color:#5b21b6;font-size:9.5px}
 .mdl .bm.sel{box-shadow:0 0 0 3px var(--brand)}
 .mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:18px;height:18px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer;z-index:10;pointer-events:auto}
-.mdl .btđAgg{display:flex;flex-direction:column;gap:2px;max-width:100%;box-sizing:border-box;min-width:0;overflow:visible;flex:0 1 auto;padding-right:6px}
-.mdl .btđAgg .btđHead{display:flex;align-items:center;gap:4px;font-weight:700;min-width:0;white-space:nowrap}
-.mdl .btđRow{display:flex;align-items:center;gap:4px;font-size:11px;max-width:100%;box-sizing:border-box;min-width:0}
-.mdl .btđRow>span:first-child{flex:1 1 auto;overflow:visible;text-overflow:clip;white-space:nowrap;min-width:0;font-size:10px}
-.mdl .btđRow button{position:relative;z-index:10;cursor:pointer;width:18px;height:18px;flex:none}
-/* Giường hẹp (HL2/106...): dòng BTĐ xếp dọc — mã máy chiếm trọn chiều ngang, nút × xuống dòng dưới bên phải, không bị bóp mất chữ như layout ngang */
-@container (max-width:72px){.mdl .btđRow{flex-direction:column;align-items:flex-start;gap:1px}.mdl .btđRow button{align-self:flex-end}.mdl .bm.btđAgg{padding-right:4px}.mdl .btđRow>span:first-child{font-size:9px}.mdl .btđAgg .btđHead{font-size:10px}}
 .mdl .bmX:hover{background:#dc2626;border-color:#dc2626;color:#fff}
 .mdl .shelves{border:1px solid #e2e8f0;border-radius:10px}
 .mdl .mrow{display:grid;grid-template-columns:124px minmax(0,1fr);gap:6px;align-items:center;padding:5px 6px;border-top:1px solid #e2e8f0}
@@ -231,7 +224,6 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 /* Phần tử con (icon SVG, số thứ tự, nhãn) không chặn kéo: bấm/chạm bất cứ điểm nào trên ô đều kích hoạt dragstart của thẻ cha (nút × vẫn nhận click riêng) */
 .mdl .cell .ic,.mdl .cell .ic svg,.mdl .cell .pos,.mdl .cell .lbl,.mdl .cell svg{pointer-events:none}
 .mdl .bm svg,.mdl .bm>span{pointer-events:none}
-.mdl .btđRow>span,.mdl .btđRow svg,.mdl .btđAgg .btđHead{pointer-events:none}
 .mdl .xCorner{position:absolute;top:0;right:0;width:14px;height:14px;padding:0;border-radius:50%;background:#7c3aed;color:#fff;border:1.5px solid #fff;font-size:10px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:2}
 .mdl .cell.lent .xCorner{background:#f59e0b}
 .mdl .dept{border:1px solid #e2e8f0;border-top:4px solid #f59e0b;border-radius:10px;padding:8px;margin-bottom:8px;cursor:pointer}
@@ -2137,16 +2129,9 @@ function mdlBedChip(m){
   const t=/hfnc/i.test(m.x.name)?'hfnc':{pump:'pump',mon:'monitor'}[mdlCat(m.x)]||'vent';
   return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(mdlUnitTitle(m))}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlUnitIcon(m)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
 }
-/* Render các máy trên 1 giường: máy thở/monitor/máy khác hiện chip riêng; BTĐ gom badge "BĐ ×N" (nhiều BTĐ/giường) với nút × trả lẻ từng BTĐ về kho */
+/* Render các máy trên 1 giường: Mỗi máy một thẻ riêng theo đúng danh sách máy có trong giường — không gom nhóm/đếm số lượng từng loại (kể cả bơm tiêm điện) trong giường. Nhiều BĐ cùng giường hiện thành nhiều thẻ BĐ-01, BĐ-02 riêng, kéo/thả và trả về kho bằng nút × như các máy khác */
 function mdlBedUnitsHtml(list){
-  const pumps=list.filter(m=>mdlCat(m.x)==='pump');
-  let h=list.filter(m=>mdlCat(m.x)!=='pump').map(mdlBedChip).join('');
-  if(pumps.length===1) h+=mdlBedChip(pumps[0]);
-  else if(pumps.length>1){
-    const bed=(pumps.find(m=>m.bed)||{}).bed||'';
-    h+=`<div class="bm pump btđAgg" title="BĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BĐ sang giường khác, hoặc bấm × để trả từng BĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BĐ ${esc(m.code)} về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
-  }
-  return h;
+  return list.map(mdlBedChip).join('');
 }
 function mdlActionBar(){
   const m=mdlSel&&mdlUnitMap.get(mdlSel); if(!m){ mdlSel=null; return ''; }
