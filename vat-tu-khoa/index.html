@@ -315,7 +315,7 @@ function heatHTML(k){
   };
   const dupKeySet=new Set(dupGroups(items).filter(g=>data.some(d=>nameKey(d.x.name)===nameKey(g[0].name))).map(g=>nameKey(g[0].name)));
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}" data-n="${nrm(d.x.name)}">
-    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên máy này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
+    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên vật tư này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}</td>
     ${qtyCell(d)}${numCell(d,isSup?'used':'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng')}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
   /* Hàng tổng: nền xanh xám + kẻ đậm, số Còn trống là ô xanh đậm chữ trắng cho dễ bắt */
