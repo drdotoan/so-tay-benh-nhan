@@ -189,12 +189,12 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .roomCell.span2{grid-row:span 2}
 .mdl .bed.span2{grid-row:span 2}
 .mdl .roomBed{border-style:dashed}
-.mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px;min-height:122px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px;min-height:122px;min-width:0;display:flex;flex-flow:row wrap;gap:4px;align-items:flex-start;align-content:flex-start}
 .mdl .bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
-.mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center}
-.mdl .dropHint{font-size:9.5px;line-height:1.3;color:#94a3b8;text-align:center;margin:auto 0;padding:0 2px}
-.mdl .bm{position:relative;display:flex;align-items:center;gap:3px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:10.5px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden}
-.mdl .bm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center;flex:0 0 100%}
+.mdl .dropHint{font-size:9.5px;line-height:1.3;color:#94a3b8;text-align:center;margin:auto 0;padding:0 2px;flex:0 0 100%}
+.mdl .bm{position:relative;display:flex;align-items:center;gap:3px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:10.5px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:visible;flex:0 1 auto}
+.mdl .bm span{overflow:visible;text-overflow:clip;white-space:nowrap;min-width:0}
 .mdl .bed{container-type:inline-size}
 @container (max-width:104px){.mdl .bm{font-size:9.5px;padding-left:3px;padding-right:16px}.mdl .bm .micon{display:none}}
 .mdl .bm .micon{width:16px;height:16px;flex:none}
@@ -202,10 +202,10 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .bm.bor{background:#f5f3ff;border:1.5px dashed #7c3aed;color:#5b21b6;font-size:9.5px}
 .mdl .bm.sel{box-shadow:0 0 0 3px var(--brand)}
 .mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:18px;height:18px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer;z-index:10;pointer-events:auto}
-.mdl .btđAgg{display:flex;flex-direction:column;gap:2px;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden;padding-right:6px}
+.mdl .btđAgg{display:flex;flex-direction:column;gap:2px;max-width:100%;box-sizing:border-box;min-width:0;overflow:visible;flex:0 1 auto;padding-right:6px}
 .mdl .btđAgg .btđHead{display:flex;align-items:center;gap:4px;font-weight:700;min-width:0;white-space:nowrap}
 .mdl .btđRow{display:flex;align-items:center;gap:4px;font-size:11px;max-width:100%;box-sizing:border-box;min-width:0}
-.mdl .btđRow>span:first-child{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-size:10px}
+.mdl .btđRow>span:first-child{flex:1 1 auto;overflow:visible;text-overflow:clip;white-space:nowrap;min-width:0;font-size:10px}
 .mdl .btđRow button{position:relative;z-index:10;cursor:pointer;width:18px;height:18px;flex:none}
 /* Giường hẹp (HL2/106...): dòng BTĐ xếp dọc — mã máy chiếm trọn chiều ngang, nút × xuống dòng dưới bên phải, không bị bóp mất chữ như layout ngang */
 @container (max-width:72px){.mdl .btđRow{flex-direction:column;align-items:flex-start;gap:1px}.mdl .btđRow button{align-self:flex-end}.mdl .bm.btđAgg{padding-right:4px}.mdl .btđRow>span:first-child{font-size:9px}.mdl .btđAgg .btđHead{font-size:10px}}
@@ -1927,6 +1927,10 @@ function mdlLayout(){
   const rank=x=>/hfnc/i.test(x.name)?5:/lọc liên tục/i.test(x.name)?2:{pump:0,mon:1,vent:3,other:4}[mdlCat(x)];
   shown.sort((a,c)=>{ const r=rank(a)-rank(c); if(r) return r; if(rank(a)===3) return (num(c.qty)||0)-(num(a.qty)||0)||a.name.localeCompare(c.name,'vi'); return a.name.localeCompare(c.name,'vi'); });
   const rows=shown.map(x=>({x,units:mdlUnits(x)})), all=rows.flatMap(r=>r.units);
+  /* Đẩy nhóm hết máy Sẵn xuống cuối danh sách Kho máy (sort ổn định: giữ thứ tự rank BTĐ/Monitor/máy thở/... trong từng nửa còn-Sẵn và hết-Sẵn).
+     Phân bổ giường ở dưới vẫn dùng `all` theo thứ tự cũ nên không xáo trộn giường đã lưu; thứ tự này chỉ ảnh hưởng hiển thị Kho và tự cập nhật sau mỗi snapshot/thao tác. */
+  const readyOf=r=>r.units.filter(m=>m.st==='ready').length;
+  rows.sort((a,b)=>((readyOf(a)===0)?1:0)-((readyOf(b)===0)?1:0));
   const beds=MDL_ALL_BEDS.map(()=>[]); let overflow=0;
   const seq=mdlAutoBedOrder().map(nm=>MDL_ALL_BEDS.indexOf(nm)).filter(bi=>bi>=0);
   const free_=(bi,m)=>mdlCat(m.x)==='pump'||!beds[bi].some(y=>mdlCat(y.x)===mdlCat(m.x)); /* BTĐ không giới hạn số lượng/giường; mỗi giường tối đa 1 máy thở chính (và 1 máy cùng loại khác) */
@@ -2121,6 +2125,7 @@ function mdlAddDept(){
 
 /* ---- Hiển thị ---- */
 const mdlStateText=m=>({ready:m.bor?'Mượn về · '+m.bor:'Sẵn sàng',used:'Đang dùng'+(m.bed?' · '+mdlBedLabel(m.bed):''),lent:'Cho mượn · '+m.dept,broken:m.pv?'Đang sửa tại Phòng vật tư':'Bị hư'}[m.st])+(m.bor&&m.st==='used'?' · mượn của '+m.bor:'');
+const mdlStRank=m=>({ready:0,used:1,lent:2,broken:3}[m.st]??4); /* thứ tự trong nhóm Kho máy: máy Sẵn lên trước, máy trên giường/đang cho mượn/hỏng xuống sau (sort ổn định nên cùng trạng thái giữ nguyên số thứ tự) */
 function mdlCell(m){
   const lbl={ready:m.bor?'Mượn':'Sẵn',used:m.bed?mdlBedShort(m.bed):'Dùng',lent:mdlInitials(m.dept),broken:'Hư'}[m.st];
   const drag=canWrite()&&(m.st==='ready');
@@ -2200,7 +2205,7 @@ function modelHTML(){
     const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`:'';
     return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
-    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
+    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).sort((a,b)=>mdlStRank(a)-mdlStRank(b)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
