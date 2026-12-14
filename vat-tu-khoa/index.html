@@ -477,7 +477,7 @@ function startApp(){
   if(role==='leader'){ tab='dash'; saveTab(tab); } else restoreTab();
   db.collection('items').onSnapshot(s=>{
     items=s.docs.map(d=>({id:d.id,...d.data()}));
-    migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog();
+    migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog(); scheduleAutoBeds();
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
@@ -499,7 +499,7 @@ function subHandovers(){
 }
 function subLoans(){
   if(unsubLoans) try{ unsubLoans(); }catch(e){}
-  unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); render(); });
+  unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); scheduleAutoBeds(); render(); });
 }
 function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
@@ -827,7 +827,7 @@ async function setField(id,field,raw){
 }
 
 /* Giường đang dùng: lưu theo từng máy (mảng beds theo thứ tự các máy đang dùng của mục).
-   Mô hình đọc beds để xếp đúng giường; thiếu giường nào thì tự xếp tạm các giường còn trống. */
+   Mô hình đọc beds để xếp đúng giường; máy Đang dùng chưa gắn giường được autoAssignBeds() tự gán giường trống và lưu lại. */
 function bedsOf(x){ return Array.isArray(x&&x.beds)?x.beds.map(mdlBedName).filter(Boolean):[]; }
 async function saveBeds(id,arr){
   const x=byId(id); if(!x||!canWrite()) return;
@@ -836,6 +836,41 @@ async function saveBeds(id,arr){
   try{ await db.collection('items').doc(id).update({beds:arr,updatedBy:me.name,updatedAt:serverTs()}); }
   catch(e){ return alert('Không lưu được giường: '+e.message); }
   await addLog(x,text,{field:'beds',oldVal:old,newVal:arr});
+}
+/* Tự phân bổ giường thật cho máy Đang dùng chưa gắn số giường (nguồn dữ liệu: tab Máy thở + bơm tiêm điện):
+   giữ nguyên các giường đã gán (kể cả máy mượn về); phần thiếu gán lần lượt vào giường còn trống theo thứ tự
+   1–18, rồi 106/110/HL1–HL6/LM1–LM2 — không đè lên giường đã có máy — và lưu ngược qua saveBeds để 2 tab khớp nhau. */
+const mdlAutoBedded=new Set();
+let mdlAutoTimer=null;
+function mdlAutoBedOrder(){
+  const nums=MDL_BED_ORDER.filter(nm=>/^\d+$/.test(nm)&&+nm<=18);
+  const pref=['106','110','HL1','HL2','HL3','HL4','HL5','HL6','LM1','LM2'].filter(nm=>MDL_BED_ORDER.includes(nm));
+  return [...nums,...pref,...MDL_BED_ORDER.filter(nm=>!nums.includes(nm)&&!pref.includes(nm))];
+}
+function scheduleAutoBeds(){ if(mdlAutoTimer||!canWrite()) return; mdlAutoTimer=setTimeout(()=>{ mdlAutoTimer=null; autoAssignBeds(); },300); }
+async function autoAssignBeds(){
+  if(!canWrite()) return;
+  const taken=new Set();
+  for(const x of items) if(x.kind==='equip') bedsOf(x).forEach(b=>taken.add(b));
+  for(const l of loans||[]) if(l.dir==='in'&&!l.returned){ const b=mdlBedName(l.bed); if(b) taken.add(b); }
+  const pickerOpen=bedPickerId&&((document.getElementById('dlg')||{}).style.display==='flex');
+  const freeBeds=mdlAutoBedOrder().filter(nm=>!taken.has(nm));
+  let fi=0;
+  for(const x of itemsOf('mt')){
+    if(mdlAutoBedded.has(x.id)) continue;
+    if(pickerOpen&&bedPickerId===x.id) continue; /* đang mở picker chọn giường cho đúng máy này: để người dùng tự chọn, không tự gán chen ngang */
+    /* Máy mượn về đã gắn giường trên phiếu mượn cũng tính là đã gán (không tự gán thêm giường thừa cho các máy đó) */
+    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).length;
+    const missing=(num(x.inUse)||0)-bedsOf(x).length-Math.min(loanBeds,num(x.inUse)||0);
+    if(missing<=0) continue;
+    const add=[];
+    while(add.length<missing&&fi<freeBeds.length) add.push(freeBeds[fi++]);
+    if(!add.length) continue;
+    const arr=[...bedsOf(x),...add].sort((a,b)=>MDL_BED_ORDER.indexOf(a)-MDL_BED_ORDER.indexOf(b));
+    mdlAutoBedded.add(x.id);
+    try{ await saveBeds(x.id,arr); }catch(e){}
+    mdlAutoBedded.delete(x.id);
+  }
 }
 async function setInUseBeds(id,raw){
   const x=byId(id); if(!x) return;
@@ -852,7 +887,7 @@ function openBedPicker(id, needOverride){
   bedPickerNeed=need;
   bedPickerSel=bedsOf(x).slice(0,need);
   openDlg(`<h3 style="margin-top:0">${esc(x.name)} — chọn giường đang dùng</h3>
-    <p class="muted">Đang dùng: <b>${need}</b> máy. Chạm để chọn giường cho từng máy (chọn thiếu thì Mô hình tự xếp các giường còn trống). <span id="bp_count"></span></p>
+    <p class="muted">Đang dùng: <b>${need}</b> máy. Chạm để chọn giường cho từng máy (chọn thiếu thì hệ thống tự gán các giường còn trống theo thứ tự ưu tiên và lưu lại). <span id="bp_count"></span></p>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${MDL_BED_ORDER.map(nm=>`<button class="bpChip${bedPickerSel.includes(nm)?' on':''}" data-bed="${esc(nm)}" onclick="toggleBedChip(this,'${nm}')">${esc(mdlBedShort(nm))}</button>`).join('')}</div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveBedPicker()">Lưu giường</button></div></div>`);
   updateBedCount();
@@ -1730,7 +1765,7 @@ function mdlLayout(){
   shown.sort((a,c)=>rank(a)-rank(c)||a.name.localeCompare(c.name,'vi'));
   const rows=shown.map(x=>({x,units:mdlUnits(x)})), all=rows.flatMap(r=>r.units);
   const beds=MDL_ALL_BEDS.map(()=>[]); let overflow=0;
-  const seq=MDL_BED_ORDER.map(nm=>MDL_ALL_BEDS.indexOf(nm)).filter(bi=>bi>=0);
+  const seq=mdlAutoBedOrder().map(nm=>MDL_ALL_BEDS.indexOf(nm)).filter(bi=>bi>=0);
   const free_=(bi,m)=>!beds[bi].some(y=>mdlCat(y.x)===mdlCat(m.x));
   const rest=[];
   for(const m of all.filter(m=>m.st==='used')){
@@ -1893,7 +1928,7 @@ function modelHTML(){
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
     <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
-      <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái. Số liệu chỉ ghi số lượng nên số thứ tự ô và vị trí giường chưa chọn là minh họa.</p></div>${split}
+      <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>${split}
     <div class="mcol dcol"><div class="colHead"><h3>🏥 Khoa đang mượn máy</h3>${canWrite()?'<button class="addBtn orange" onclick="mdlAddDept()">+ Thêm khoa</button>':''}</div>${mdlDeptCards()}${mdlBorrowList()}</div>
   </div>${mdlActionBar()}</div>`;
 }
