@@ -239,6 +239,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .lentRow{display:flex;align-items:center;gap:6px;background:#fdf2f8;border:1px solid #f3b8d0;border-left:4px solid #d6336c;border-radius:8px;padding:4px 6px;margin-bottom:4px;font-size:11px;cursor:pointer}
 .mdl .lentRow>span{flex:1;min-width:0;line-height:1.3}
 .mdl .lentRow button{width:18px;height:18px;padding:0;border-radius:50%;border:0;background:#d6336c;color:#fff;font-weight:800;font-size:11px;cursor:pointer;line-height:1;flex:none}
+.mdl .lentRow button.pvBtn{width:auto;height:auto;padding:3px 8px;border-radius:6px;background:#1e8449;font-size:11px;font-weight:700;white-space:nowrap}
 .mdl .cellAction{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:4;width:max-content;max-width:94vw;background:#fff;border:1px solid #cbd5e1;border-radius:14px;padding:10px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;box-shadow:0 14px 36px rgba(15,23,42,.28)}
 .mdl .cellAction>.micon{width:20px;height:20px}
 .mdl .cellAction small{width:100%;font-size:11px;color:#64748b}
@@ -986,7 +987,7 @@ function loanDialog(presetId,dir){
     <input id="l_new" placeholder="Tên máy, ví dụ: Savina của khoa X" style="display:none;margin-top:6px"></div>`;
   const title=presetId?`Mượn / cho mượn — ${esc((byId(presetId)||{}).name)}`:'Mượn / cho mượn';
   openDlg(`<h3 style="margin-top:0">${title}</h3><div class="form">
-    <div><label>Loại</label><select id="l_dir" onchange="loanItemSync()"><option value="out" ${dir!=='in'?'selected':''}>Cho khoa khác mượn</option><option value="in" ${dir==='in'?'selected':''}>Mượn của khoa khác</option></select></div>
+    <div><label>Loại</label><select id="l_dir" onchange="loanItemSync()"><option value="out" ${dir!=='in'&&dir!=='pv'?'selected':''}>Cho khoa khác mượn</option><option value="in" ${dir==='in'?'selected':''}>Mượn của khoa khác</option><option value="pv" ${dir==='pv'?'selected':''}>Gửi sửa (Phòng vật tư)</option></select></div>
     <div><label>Số lượng</label><input id="l_qty" type="number" min="1" value="1"></div>
     ${pick}
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
@@ -1046,8 +1047,28 @@ async function saveLoan2(presetId){
   if(dir==='out'){ const it=byId(id);
     if(it&&it.kind==='equip'){ const avail=free(it), p=freeParts(it,{outDelta:qty});
       if(p.fr<0) return alert(`Không cho mượn được ${qty} “${name}”: Còn trống hiện ${avail}, cho mượn thêm sẽ thành ${p.fr}.\n${freeBreakdown(p)}\nChỉ cho mượn tối đa ${Math.max(0,avail)}. Sửa lại số liệu (Đang dùng/Hỏng/Cơ số) nếu số này chưa đúng.`); } }
+  /* Gửi sửa Phòng vật tư: lấy từ ô Hư chưa gửi PV trước, thiếu thì lấy máy Sẵn sàng (tăng Hỏng) — chặn khi không đủ cả hai */
+  if(dir==='pv'){ const it=byId(id);
+    if(!it||it.kind!=='equip') return alert('Chỉ gửi sửa được máy/thiết bị.');
+    const pv0=Array.isArray(it.pv)?it.pv:[]; let nonPv=0; for(let i=0;i<(num(it.broken)||0);i++) if(!pv0[i]) nonPv++;
+    const fromReady=Math.max(0,qty-nonPv), avail=Math.max(0,free(it));
+    if(fromReady>avail) return alert(`Không gửi sửa được ${qty} “${name}”: tối đa ${nonPv+avail} (hỏng chưa gửi PV: ${nonPv}, sẵn sàng: ${avail}).`);
+  }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
   if(!photos.length){ document.getElementById('l_err').textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
+  if(dir==='pv'){
+    const it=byId(id), b0=num(it.broken)||0;
+    let pvArr=Array.isArray(it.pv)?it.pv.slice():[];
+    const entry0={reason:note||'Gửi sửa Phòng vật tư',date:today(),engineer:who,photo:photos[0]||''};
+    let need=qty;
+    for(let i=0;i<b0&&need>0;i++){ if(!pvArr[i]){ pvArr[i]={...entry0}; need--; } }
+    while(pvArr.length<b0+need) pvArr.push(null);
+    for(let i=b0;i<b0+need;i++) pvArr[i]={...entry0};
+    try{ await db.collection('items').doc(id).update({broken:b0+need,pv:pvArr,updatedBy:me.name,updatedAt:serverTs()}); }
+    catch(e){ return alert('Không gửi sửa được: '+e.message); }
+    await addLog(it,`Gửi sửa Phòng vật tư (${name} x${qty}): ${entry0.reason}${who?' · Kỹ sư '+who:''}`);
+    closeDlg(); return;
+  }
   const L=[dept,who].filter(Boolean).join(' – ');
   const text=dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`;
   const loanRef=db.collection('loans').doc();
@@ -1771,7 +1792,7 @@ function mdlUnits(x){
   let used=0;
   for(const m of borrowed) if(m.bed&&used<u){ m.st='used'; used++; }
   for(const l of loansOf('out')) for(let i=0;i<(num(l.qty)||0)&&units.length<q;i++) units.push({x,st:'lent',dept:l.dept||l.who||'?',who:l.who,loanId:l.id});
-  for(let i=0;i<b&&units.length<q;i++) units.push({x,st:'broken'});
+  for(let i=0;i<b&&units.length<q;i++) units.push({x,st:'broken',pvIdx:i,pv:(Array.isArray(x.pv)?x.pv[i]:null)||null});
   let ui=0;
   while(units.length<q){
     const un={x,st:'ready'};
@@ -1887,6 +1908,62 @@ async function mdlBroken(key,d){
   await setField(x.id,'broken',Math.max(0,(num(x.broken)||0)+d));
   render(true);
 }
+/* Gửi sửa tại Phòng vật tư: ô hỏng (dấu PV nằm trong mảng pv song song với các ô Hư) rời Kho máy sang khung riêng bên phải.
+   Nhận về: bỏ dấu PV + giảm Hỏng 1 -> ô trở lại Kho máy ở trạng thái Sẵn, tab Máy thở đồng bộ qua số Hỏng. */
+let mdlPvKey=null;
+async function savePv(id,arr,text){
+  const x=byId(id); if(!x||!canWrite()) return false;
+  try{ await db.collection('items').doc(id).update({pv:arr,updatedBy:me.name,updatedAt:serverTs()}); }
+  catch(e){ alert('Không lưu được Phòng vật tư: '+e.message); return false; }
+  await addLog(x,text);
+  return true;
+}
+function mdlSendPvOpen(key){
+  const m=mdlUnitMap.get(key); if(!m||!canWrite()) return;
+  mdlPvKey=key;
+  openDlg(`<h3 style="margin-top:0">🔧 Gửi sửa tại Phòng vật tư — ${esc(m.x.name)} (${esc(m.code)})</h3>
+    <div class="form">
+      <div class="full"><label>Lý do hỏng</label><input id="pv_reason" placeholder="ví dụ: Hỏng quạt, báo lỗi…"></div>
+      <div><label>Ngày gửi</label><input id="pv_date" type="date" value="${today()}"></div>
+      <div><label>Kỹ sư tiếp nhận</label><input id="pv_eng" placeholder="Tên kỹ sư Phòng vật tư"></div>
+    </div>
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="mdlSendPvConfirm()">Xác nhận gửi sửa</button></div></div>`);
+}
+async function mdlSendPvConfirm(){
+  const m=mdlUnitMap.get(mdlPvKey); if(!m||!canWrite()) return;
+  const x=byId(m.x.id); if(!x) return;
+  const v=n=>{const e=document.getElementById(n);return e?e.value.trim():'';};
+  const reason=v('pv_reason'); if(!reason) return alert('Nhập lý do hỏng.');
+  const entry={reason,date:v('pv_date')||today(),engineer:v('pv_eng')};
+  let pvArr=Array.isArray(x.pv)?x.pv.slice():[];
+  if(m.st==='ready'){
+    const b0=num(x.broken)||0;
+    await setField(x.id,'broken',b0+1);
+    if((num((byId(x.id)||{}).broken)||0)!==b0+1) return; /* không tăng Hỏng được thì không gửi PV */
+    pvArr=Array.isArray((byId(x.id)||{}).pv)?(byId(x.id).pv||[]).slice():pvArr;
+    while(pvArr.length<=b0) pvArr.push(null);
+    pvArr[b0]=entry;
+  }else{
+    while(pvArr.length<=m.pvIdx) pvArr.push(null);
+    pvArr[m.pvIdx]=entry;
+  }
+  mdlSel=null;
+  if(await savePv(x.id,pvArr,`Gửi sửa Phòng vật tư (${x.name} ${m.code}): ${entry.reason}${entry.engineer?' · Kỹ sư '+entry.engineer:''} · Ngày gửi ${entry.date}`)) closeDlg();
+  render(true);
+}
+async function mdlReceivePv(key){
+  const m=mdlUnitMap.get(key); if(!m||!m.pv||!canWrite()) return;
+  const x=byId(m.x.id); if(!x) return;
+  if(!confirm(`Nhận máy “${x.name}” (${m.code}) từ Phòng vật tư về kho?\nMáy sẽ trở lại trạng thái Sẵn sàng và số Hỏng giảm 1.`)) return;
+  mdlSel=null;
+  const b0=num(x.broken)||0;
+  const pvArr=Array.isArray(x.pv)?x.pv.slice():[];
+  pvArr.splice(m.pvIdx,1);
+  if(await savePv(x.id,pvArr,`Nhận máy từ Phòng vật tư (${x.name} ${m.code}) về kho — Sẵn sàng`)){
+    await setField(x.id,'broken',Math.max(0,b0-1));
+  }
+  render(true);
+}
 function mdlAddDept(){
   const d=(prompt('Tên khoa mượn máy:')||'').trim(); if(!d) return;
   if(!mdlExtraDepts.some(v=>nameKey(v)===nameKey(d))) mdlExtraDepts.push(d);
@@ -1894,7 +1971,7 @@ function mdlAddDept(){
 }
 
 /* ---- Hiển thị ---- */
-const mdlStateText=m=>({ready:m.bor?'Mượn về · '+m.bor:'Sẵn sàng',used:'Đang dùng'+(m.bed?' · '+mdlBedLabel(m.bed):''),lent:'Cho mượn · '+m.dept,broken:'Bị hư'}[m.st])+(m.bor&&m.st==='used'?' · mượn của '+m.bor:'');
+const mdlStateText=m=>({ready:m.bor?'Mượn về · '+m.bor:'Sẵn sàng',used:'Đang dùng'+(m.bed?' · '+mdlBedLabel(m.bed):''),lent:'Cho mượn · '+m.dept,broken:m.pv?'Đang sửa tại Phòng vật tư':'Bị hư'}[m.st])+(m.bor&&m.st==='used'?' · mượn của '+m.bor:'');
 function mdlCell(m){
   const lbl={ready:m.bor?'Mượn':'Sẵn',used:m.bed?mdlBedShort(m.bed):'Dùng',lent:mdlInitials(m.dept),broken:'Hư'}[m.st];
   const drag=canWrite()&&(m.st==='ready');
@@ -1911,11 +1988,12 @@ function mdlActionBar(){
   const k=m.key, id=m.x.id, btn=(c,t,f)=>`<button class="actBtn ${c}" onclick="${f}">${t}</button>`;
   let b='';
   if(canWrite()){
-    if(m.st==='broken') b=btn('green','✓ Đã sửa xong',`mdlBroken('${k}',-1)`);
+    if(m.st==='broken'&&m.pv) b=btn('green','✓ Nhận về từ Phòng vật tư',`mdlReceivePv('${k}')`);
+    else if(m.st==='broken') b=btn('green','✓ Đã sửa xong',`mdlBroken('${k}',-1)`)+btn('orange','🔧 Gửi sửa (Phòng vật tư)',`mdlSendPvOpen('${k}')`);
     else if(m.st==='lent') b=btn('orange',`↩ ${esc(m.dept)} đã trả — nhận về kho`,`mdlBack('${k}')`);
     else if(m.st==='used') b=btn('grey','↩ Trả về kho',`mdlReturnBed('${k}')`);
     else if(m.bor) b=btn('purple',`↩ Trả ${esc(m.bor)}`,`mdlBack('${k}')`);
-    else b=btn('orange','➜ Cho khoa khác mượn',`mdlLend('${id}')`)+btn('red','⚠ Báo hư',`mdlBroken('${k}',1)`);
+    else b=btn('orange','➜ Cho khoa khác mượn',`mdlLend('${id}')`)+btn('red','⚠ Báo hư',`mdlBroken('${k}',1)`)+btn('orange','🔧 Gửi sửa (Phòng vật tư)',`mdlSendPvOpen('${k}')`);
     b+=btn('grey','✏️ Số liệu',`mdlOpen('${id}')`);
   }
   return `<div class="cellAction">${mdlIcon(m.x)}<b>Ô số ${m.no} — ${esc(m.x.name)} (${esc(m.code)})</b><span>${esc(mdlStateText(m))}</span>${b}${btn('grey','✕ Đóng',`mdlPick('${k}')`)}${canWrite()&&(m.st==='ready'||m.st==='used')?'<small>Bấm một giường để đưa máy vào giường đó.</small>':''}</div>`;
@@ -1933,6 +2011,11 @@ function mdlBorrowList(){
   const list=mdlUnitList.filter(m=>m.bor).sort((a,b)=>a.bor.localeCompare(b.bor,'vi'));
   return `<div class="lentTitle">Máy mình đang mượn của khoa khác (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" onclick="mdlPick('${m.key}')">${mdlIcon(m.x)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>← ${esc(m.bor)} · ${m.st==='used'?(m.bed?esc(mdlBedLabel(m.bed)):'Đang dùng'):'Trong kho'}</small></span>${canWrite()?`<button title="${m.st==='used'?'Trả máy về kho':'Trả máy cho '+esc(m.bor)}" onclick="event.stopPropagation();${m.st==='used'?'mdlReturnBed':'mdlBack'}('${m.key}')">×</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa mượn máy của khoa nào.</div>');
 }
+function mdlPvList(){
+  const list=mdlUnitList.filter(m=>m.st==='broken'&&m.pv);
+  const dstr=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.split('-').reverse().join('/'):d;
+  return `<div class="lentTitle">🔧 Đang sửa tại Phòng vật tư (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" title="Ô số ${m.no} — ${esc(m.x.name)}: ${esc(mdlStateText(m))}">${mdlIcon(m.x)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>Lý do hỏng: ${esc(m.pv.reason||'—')}<br>Ngày gửi: ${esc(dstr(m.pv.date)||'—')} · Kỹ sư tiếp nhận: ${esc(m.pv.engineer||'—')}</small></span>${canWrite()?`<button class="pvBtn" title="Nhận máy về kho (Sẵn sàng)" onclick="event.stopPropagation();mdlReceivePv('${m.key}')">✓ Nhận về</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa có máy nào gửi sửa.</div>');
+}
 let mdlUnitList=[];
 function modelHTML(){
   const L=mdlLayout();
@@ -1943,21 +2026,22 @@ function modelHTML(){
   if(tops.some(v=>v>0)) Promise.resolve().then(()=>document.querySelectorAll('.mdl .mcol').forEach((c,i)=>c.scrollTop=tops[i]||0));
   const n=f=>L.all.filter(f).length;
   const pill=(c,t,v)=>`<span class="pill ${c}">${c?'<i></i>':''}${t} <b>${v}</b></span>`;
-  const sum=pill('','Cơ số',L.rows.reduce((a,r)=>a+(num(r.x.qty)||0),0))+pill('ready','Sẵn sàng',n(m=>m.st==='ready'))+pill('vent','Máy thở sẵn sàng',n(m=>m.st==='ready'&&isVent(m.x)))+pill('used','Đang dùng',n(m=>m.st==='used'))+pill('lent','Cho mượn',n(m=>m.st==='lent'))+pill('broken','Bị hư',n(m=>m.st==='broken'))+pill('borrow','Mượn về',n(m=>m.bor));
+  const pvN=n(m=>m.st==='broken'&&m.pv);
+  const sum=pill('','Cơ số',L.rows.reduce((a,r)=>a+(num(r.x.qty)||0),0))+pill('ready','Sẵn sàng',n(m=>m.st==='ready'))+pill('vent','Máy thở sẵn sàng',n(m=>m.st==='ready'&&isVent(m.x)))+pill('used','Đang dùng',n(m=>m.st==='used'))+pill('lent','Cho mượn',n(m=>m.st==='lent'))+pill('broken',pvN?`Bị hư (${pvN} PV)`:'Bị hư',n(m=>m.st==='broken'))+pill('borrow','Mượn về',n(m=>m.bor));
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===3&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){}
   const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i], room=MDL_ROOMS[bn];
     const roomBed=room?(L.beds[MDL_ALL_BEDS.indexOf(room.label)]||[]):[];
     const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${roomBed.map(mdlBedChip).join('')}${roomBed.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`:'';
     return `<div class="bed" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${b.map(mdlBedChip).join('')}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
-    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span>${esc(k&&k[1]==='BomTiem'?'BTĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.map(mdlCell).join('')}</div></div>`; }).join('');
+    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span>${esc(k&&k[1]==='BomTiem'?'BTĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
     <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
       <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>${split}
-    <div class="mcol dcol"><div class="colHead"><h3>🏥 Khoa đang mượn máy</h3>${canWrite()?'<button class="addBtn orange" onclick="mdlAddDept()">+ Thêm khoa</button>':''}</div>${mdlDeptCards()}${mdlBorrowList()}</div>
+    <div class="mcol dcol"><div class="colHead"><h3>🏥 Khoa đang mượn máy</h3>${canWrite()?'<button class="addBtn orange" onclick="mdlAddDept()">+ Thêm khoa</button>':''}</div>${mdlDeptCards()}${mdlBorrowList()}<div style="margin-top:14px">${mdlPvList()}</div></div>
   </div>${mdlActionBar()}</div>`;
 }
 /* Sửa số liệu một loại máy */
