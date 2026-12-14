@@ -225,6 +225,10 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .cell.broken .ic{filter:grayscale(1)}
 .mdl .pos{position:absolute;left:-1px;top:-2px;min-width:13px;height:13px;padding:0 2px;border-radius:7px;background:var(--c);color:#fff;font-size:8.5px;font-weight:700;line-height:13px}
 .mdl .lbl{display:block;font-size:9px;font-weight:700;color:var(--t);line-height:13px;white-space:nowrap;overflow:hidden}
+/* Phần tử con (icon SVG, số thứ tự, nhãn) không chặn kéo: bấm/chạm bất cứ điểm nào trên ô đều kích hoạt dragstart của thẻ cha (nút × vẫn nhận click riêng) */
+.mdl .cell .ic,.mdl .cell .ic svg,.mdl .cell .pos,.mdl .cell .lbl,.mdl .cell svg{pointer-events:none}
+.mdl .bm svg,.mdl .bm>span{pointer-events:none}
+.mdl .btđRow>span,.mdl .btđRow svg,.mdl .btđAgg .btđHead{pointer-events:none}
 .mdl .xCorner{position:absolute;top:0;right:0;width:14px;height:14px;padding:0;border-radius:50%;background:#7c3aed;color:#fff;border:1.5px solid #fff;font-size:10px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;z-index:2}
 .mdl .cell.lent .xCorner{background:#f59e0b}
 .mdl .dept{border:1px solid #e2e8f0;border-top:4px solid #f59e0b;border-radius:10px;padding:8px;margin-bottom:8px;cursor:pointer}
@@ -927,6 +931,7 @@ async function autoAssignBeds(){
   for(const x of itemsOf('mt')){
     if(mdlAutoBedded.has(x.id)) continue;
     if(pickerOpen&&bedPickerId===x.id) continue; /* đang mở picker chọn giường cho đúng máy này: để người dùng tự chọn, không tự gán chen ngang */
+    if(Date.now()-(mdlManualBedAt[x.id]||0)<5000) continue; /* máy vừa thả tay vào giường: chỉ đọc bedId đã gán, không tự phân bổ đè lên */
     /* Máy mượn về đã gắn giường trên phiếu mượn cũng tính là đã gán (không tự gán thêm giường thừa cho các máy đó) */
     const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).length;
     const missing=(num(x.inUse)||0)-bedsOf(x).length-Math.min(loanBeds,num(x.inUse)||0);
@@ -1915,6 +1920,7 @@ function mdlLayout(){
 
 /* ---- Trạng thái chọn / kéo ---- */
 let mdlSel=null, mdlDrag=null, mdlUnitMap=new Map(), mdlExtraDepts=[], mdlEdit=false;
+const mdlManualBedAt={}; /* mốc thời gian thả tay gần nhất theo máy: autoAssignBeds bỏ qua máy vừa thả để không phân bổ đè lên bedId người dùng vừa chọn */
 /* Accordion cột phải tab Mô hình: 3 khối + từng khoa đều đóng mặc định, bấm tiêu đề để xổ/thu gọn */
 const mdlAcc={dept:false,pv:false,bor:false};
 const mdlDeptOpen={};
@@ -1924,10 +1930,17 @@ function mdlToggleEdit(){ mdlEdit=!mdlEdit; render(true); }
 function mdlStart(e,key){
   const m=mdlUnitMap.get(key); if(!m) return;
   mdlDrag=m;
-  e.dataTransfer.setData('text/plain',m.x.id); e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain',m.x.id);
+  try{ e.dataTransfer.setData('application/x-mdl-unit',JSON.stringify({key:m.key,code:m.code,type:mdlCat(m.x)==='pump'?'BTD':mdlCat(m.x)})); }catch(err){}
+  e.dataTransfer.effectAllowed='move';
 }
 function mdlOver(e,el){
-  e.preventDefault(); if(el) el.classList.add('over');
+  e.preventDefault();
+  /* Highlight đúng 1 thẻ giường đang kéo qua: bỏ 'over' ở mọi giường khác trước khi tô giường hiện tại */
+  if(el){
+    document.querySelectorAll('.mdl .bed.over').forEach(x=>{ if(x!==el) x.classList.remove('over'); });
+    el.classList.add('over');
+  }
   const col=e.target.closest&&e.target.closest('.mcol'); if(!col) return;
   const r=col.getBoundingClientRect();
   if(e.clientY<r.top+60) col.scrollTop-=18; else if(e.clientY>r.bottom-60) col.scrollTop+=18;
@@ -1945,6 +1958,7 @@ async function mdlPlace(m,bedName){
     if(clash&&clash.bed===bedName) return alert(`Giường ${mdlBedShort(bedName)} đã có máy cùng loại (${clash.code} — ${clash.x.name}). Mỗi giường tối đa 1 máy thở chính/máy cùng loại — chọn giường khác.`);
   }
   const x=byId(m.x.id); if(!x) return;
+  mdlManualBedAt[x.id]=Date.now();
   if(m.st==='ready'){
     const u=num(x.inUse)||0;
     await setField(x.id,'inUse',u+1);
@@ -1962,7 +1976,16 @@ async function mdlPlace(m,bedName){
   render(true);
 }
 /* bedId luôn lấy từ chính ô giường nhận drop (e.currentTarget.dataset.bed), không dùng phần tử con (e.target) hay suy từ giường trống khác */
-function mdlDropBed(e,bedName){ e.preventDefault(); const ct=e.currentTarget; if(ct&&ct.classList) ct.classList.remove('over'); const m=mdlDrag; mdlDrag=null; mdlPlace(m,(ct&&ct.dataset&&ct.dataset.bed)||bedName); }
+function mdlDropBed(e,bedName){
+  e.preventDefault();
+  const ct=e.currentTarget;
+  document.querySelectorAll('.mdl .bed.over').forEach(x=>x.classList.remove('over'));
+  const m=mdlDrag; mdlDrag=null;
+  /* bedId lấy từ chính thẻ giường nhận drop (currentTarget[data-bed-id], tuyệt đối không dùng e.target là phần tử con); thiếu thì leo lên closest('[data-bed-id]'), cuối cùng mới dùng tham số bedName */
+  const fromEl=(ct&&ct.dataset&&ct.dataset.bedId)?ct:(e.target&&typeof e.target.closest==='function'?e.target.closest('[data-bed-id]'):null);
+  const bedId=((fromEl&&fromEl.dataset&&fromEl.dataset.bedId)||bedName);
+  mdlPlace(m,bedId);
+}
 function mdlClickBed(bedName){ const m=mdlSel&&mdlUnitMap.get(mdlSel); if(m&&(m.st==='ready'||m.st==='used')) mdlPlace(m,bedName); }
 /* Trả máy trên giường về kho: giảm Đang dùng và gỡ gán giường của đúng máy đó */
 async function mdlReturnBed(key){
@@ -2086,7 +2109,7 @@ function mdlBedUnitsHtml(list){
   if(pumps.length===1) h+=mdlBedChip(pumps[0]);
   else if(pumps.length>1){
     const bed=(pumps.find(m=>m.bed)||{}).bed||'';
-    h+=`<div class="bm pump btđAgg" title="BTĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — bấm × để trả từng BTĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BTĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow"><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BTĐ ${esc(m.code)} về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
+    h+=`<div class="bm pump btđAgg" title="BTĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BTĐ sang giường khác, hoặc bấm × để trả từng BTĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BTĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BTĐ ${esc(m.code)} về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
   }
   return h;
 }
@@ -2144,8 +2167,8 @@ function modelHTML(){
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===3&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){}
   const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i], room=MDL_ROOMS[bn];
     const roomBed=room?(L.beds[MDL_ALL_BEDS.indexOf(room.label)]||[]):[];
-    const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`:'';
-    return `<div class="bed" data-bed="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+roomHtml; }).join('');
+    const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`:'';
+    return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
     return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span>${esc(k&&k[1]==='BomTiem'?'BTĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
