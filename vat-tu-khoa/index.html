@@ -1293,35 +1293,29 @@ async function delItem(id){
   await db.collection('items').doc(id).delete(); await addLog(x,'Xóa mục'); closeDlg();
 }
 /* RESET dữ liệu Bơm tiêm điện (chạy tay từ Console bằng lệnh resetBD(), chỉ admin): xóa các dòng BĐ cũ,
-   tạo lại đúng 13 máy cơ số (BĐ-01..12 đang dùng đúng giường đã chỉ định, BĐ-13 sẵn sàng) + 3 máy mượn về BĐ-14..16 (chưa gắn giường).
+   tạo lại đúng 13 máy cơ số đều Sẵn (BĐ-01..13) + 3 máy mượn về BĐ-14..16 theo từng khoa/ngày (chưa gắn giường).
    Không tự chạy khi tải trang; các loại máy khác giữ nguyên. */
 async function resetBD(){
   if(role!=='admin') return alert('Chỉ admin mới reset được dữ liệu BĐ.');
   const isBD=x=>x.kind==='equip'&&(/bơm tiêm|btđ|(^|\s)bt(\s|$)|(^|\s)bđ(\s|$)/i.test(x.name||'')||(Array.isArray(x.unitCodes)&&x.unitCodes.some(c=>/^(BĐ|BTĐ|BT)-/.test(String(c)))));
   const pumps=items.filter(isBD);
   let keeper=pumps.find(x=>nameKey(x.name)===nameKey('Bơm tiêm điện'))||pumps[0]||null;
-  const beds=['10','106','HL2','HL2','HL2','HL2','106','106','13','5','5','5'];
   const unitCodes=Array.from({length:16},(_,i)=>'BĐ-'+String(i+1).padStart(2,'0'));
-  const base={kind:'equip',name:'Bơm tiêm điện',group:'Máy thở',qty:13,inUse:12,broken:0,beds,unitCodes,pv:[],loanable:true,bdResetV:1,updatedBy:me.name,updatedAt:serverTs()};
-  if(!confirm(`Reset toàn bộ Bơm tiêm điện?\n- Xóa ${pumps.length} dòng BĐ cũ, đặt lại 13 máy cơ số: BĐ-01 G10, BĐ-02/07/08 G106, BĐ-03–06 HL2, BĐ-09 G13, BĐ-10–12 G5, BĐ-13 sẵn sàng.\n- 3 máy mượn về BĐ-14–16 chưa gắn giường.\n- Các loại máy khác không thay đổi.`)) return;
+  const base={kind:'equip',name:'Bơm tiêm điện',group:'Máy thở',qty:13,inUse:0,broken:0,beds:[],unitCodes,pv:[],loanable:true,bdResetV:2,updatedBy:me.name,updatedAt:serverTs()};
+  if(!confirm(`Reset toàn bộ Bơm tiêm điện?\n- Xóa ${pumps.length} dòng BĐ cũ, đặt lại 13 máy cơ số BĐ-01–13 đều Sẵn (Đang dùng 0, Hư 0, Cho mượn 0).\n- 3 máy mượn về: BĐ-14 Khoa huyết học lâm sàng (2026-12-11), BĐ-15 Khoa Quốc tế (2026-11-30), BĐ-16 Tiêu hóa (2026-11-30).\n- Các loại máy khác không thay đổi.`)) return;
   let keeperId=keeper?keeper.id:'';
   if(!keeperId){ const r=await db.collection('items').add({...base,unit:'',location:'',note:''}); keeperId=r.id; keeper={unit:'',location:'',note:''}; }
   const retStamp={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnNote:'Reset dữ liệu BĐ'};
   for(const l of openLoans().filter(l=>l.dir==='out'&&pumps.some(p=>p.id===l.itemId))) await db.collection('loans').doc(l.id).update({...retStamp});
-  let need=3;
-  for(const l of openLoans().filter(l=>l.dir==='in'&&pumps.some(p=>p.id===l.itemId))){
-    if(need<=0){ await db.collection('loans').doc(l.id).update({...retStamp}); continue; }
-    const q=Math.min(Math.max(1,Number(l.qty)||1),need); need-=q;
-    await db.collection('loans').doc(l.id).update({itemId:keeperId,itemName:'Bơm tiêm điện',bed:null,...(q!==Number(l.qty)?{qty:q}:{}),updatedBy:me.name,updatedAt:serverTs()});
-  }
-  if(need>0){
-    const src=openLoans().find(l=>l.dir==='in'&&pumps.some(p=>p.id===l.itemId))||{};
+  for(const l of openLoans().filter(l=>l.dir==='in'&&pumps.some(p=>p.id===l.itemId))) await db.collection('loans').doc(l.id).update({...retStamp});
+  const BD_BORROWED=[{dept:'Khoa huyết học lâm sàng',date:'2026-12-11'},{dept:'Khoa Quốc tế',date:'2026-11-30'},{dept:'Tiêu hóa',date:'2026-11-30'}];
+  for(const b of BD_BORROWED){
     const ref=db.collection('loans').doc();
-    await ref.set({itemId:keeperId,itemName:'Bơm tiêm điện',kind:'equip',dir:'in',dept:src.dept||'Chưa rõ khoa mượn',who:src.who||'',qty:need,note:'Reset dữ liệu BĐ (máy mượn về)',photos:[],bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    await ref.set({itemId:keeperId,itemName:'Bơm tiêm điện',kind:'equip',dir:'in',dept:b.dept,who:'',qty:1,note:'Reset dữ liệu BĐ (máy mượn về)',photos:[],bed:null,date:b.date,returned:false,by:me.name,at:serverTs()});
   }
   await db.collection('items').doc(keeperId).update({...base,unit:keeper.unit||'',location:keeper.location||'',note:keeper.note||''});
   for(const d of pumps.filter(p=>p.id!==keeperId)) await db.collection('items').doc(d.id).delete();
-  await addLog({id:keeperId,...base},'Reset Bơm tiêm điện: 13 máy cơ số (12 đang dùng đúng giường đã chỉ định, BĐ-13 sẵn sàng) + 3 máy mượn về BĐ-14–16');
+  await addLog({id:keeperId,...base},'Reset Bơm tiêm điện: 13 máy cơ số BĐ-01–13 đều Sẵn + 3 máy mượn về BĐ-14–16 (Huyết học lâm sàng 2026-12-11, Quốc tế/Tiêu hóa 2026-11-30)');
   alert('Đã reset BĐ: 13 máy cơ số + 3 máy mượn về.');
 }
 async function seedAll(){
@@ -1851,7 +1845,7 @@ const MDL_ICON={
   Bennet:`<path d="M15 6h18l3 9H12z" fill="#d6eaf8" stroke="#5d6d7e" stroke-width="2.2"/><path d="M18 9.5h12" stroke="#5d6d7e" stroke-width="1.6"/><rect x="11" y="17" width="26" height="20" rx="3" fill="#eaf2f8" stroke="#5d6d7e" stroke-width="2.4"/><rect x="14" y="20" width="9" height="7" rx="1" fill="#85c1e9" stroke="#5d6d7e" stroke-width="1.8"/><circle cx="30" cy="27.5" r="5.5" fill="#fff" stroke="#5d6d7e" stroke-width="2.3"/><circle cx="30" cy="27.5" r="2" fill="#5d6d7e" stroke="none"/><path d="M24 37v4M16 44h16" stroke="#5d6d7e" stroke-width="2.4"/><circle cx="16" cy="45" r="1.6" fill="#5d6d7e" stroke="none"/><circle cx="32" cy="45" r="1.6" fill="#5d6d7e" stroke="none"/>`,
   HT70:`<path d="M16 14V10a4 4 0 014-4h8a4 4 0 014 4v4" stroke="#2e86c1" stroke-width="2.8"/><rect x="7" y="14" width="34" height="24" rx="7" fill="#d6eaf8" stroke="#2e86c1" stroke-width="2.4"/><rect x="12" y="18" width="17" height="12" rx="2" fill="#1b2631"/><path d="M14 24h4l2-3 3 5 2-2h2" stroke="#2ecc71" stroke-width="1.8"/><path d="M14 27.5h13" stroke="#f39c12" stroke-width="1.8"/><circle cx="34" cy="21" r="2" fill="#fff" stroke="#2e86c1" stroke-width="1.8"/><circle cx="34" cy="27" r="2" fill="#fff" stroke="#2e86c1" stroke-width="1.8"/><path d="M13 41l-2 3M35 41l2 3" stroke="#2e86c1" stroke-width="2.4"/>`,
   HFNC:`<path d="M8 38l4-18 22-4 4 22z" fill="#eaf2f8" stroke="#1e8449" stroke-width="2.3"/><rect x="13" y="29" width="12" height="9" rx="2" fill="#aed6f1" stroke="#1e8449" stroke-width="1.9"/><path d="M15 34.5h8" stroke="#2e86c1" stroke-width="1.8"/><path d="M30 18c1-6 6-9 11-8" stroke="#1e8449" stroke-width="2.3"/><path d="M41 10v5M37 15h8" stroke="#1e8449" stroke-width="2.2"/><path d="M10 42h28" stroke="#1e8449" stroke-width="2.4"/>`,
-  BomTiem:`<rect x="7" y="14" width="34" height="18" rx="4" fill="#eef2f0" stroke="#1e8449" stroke-width="2.4"/><rect x="10" y="17" width="11" height="7" rx="1" fill="#1b2631"/><path d="M12 20.5h4l1.5-2 2 3.5 1.5-1.5h1" stroke="#2ecc71" stroke-width="1.5"/><path d="M10 29h24" stroke="#7d6608" stroke-width="4.4"/><path d="M10 29h24" stroke="#f9e79f" stroke-width="2.4"/><rect x="34" y="19" width="6" height="12" rx="2" fill="#145a32"/><path d="M24 14V10M21 11h6" stroke="#1e8449" stroke-width="2.2"/><path d="M12 36h24" stroke="#1e8449" stroke-width="2.4"/>`,
+  BomTiem:`<rect x="8" y="10" width="21" height="6" rx="3" fill="#aed6b5" stroke="#145a32" stroke-width="1.9"/><path d="M29 13h8M37 13l4-2.2v4.4L37 13z" fill="#145a32"/><path d="M13 16v7M33 16v7M13 20h20" stroke="#145a32" stroke-width="2"/><rect x="6" y="23" width="36" height="15" rx="3" fill="#eef2f0" stroke="#1e8449" stroke-width="2.3"/><path d="M11 30.5h9" stroke="#1e8449" stroke-width="2.2"/><circle cx="35" cy="30.5" r="3.2" fill="#fff" stroke="#1e8449" stroke-width="1.7"/><text x="23" y="36" font-size="6" font-weight="800" fill="#145a32" stroke="none" text-anchor="middle">BĐ</text><path d="M10 42h28" stroke="#1e8449" stroke-width="2.2"/>`,
   LocMau:`<rect x="10" y="6" width="22" height="36" rx="4" fill="#d5f5e3" stroke="#148f77" stroke-width="2.4"/><rect x="14" y="9" width="14" height="8" rx="1.5" fill="#1b2631"/><path d="M16 13h3l1.5-2 2 3.5 1.5-1.5h2" stroke="#2ecc71" stroke-width="1.5"/><circle cx="21" cy="27" r="7" fill="#fff" stroke="#148f77" stroke-width="2.2"/><path d="M21 20v14M14 27h14M16 22l10 10M26 22L16 32" stroke="#148f77" stroke-width="1.4"/><path d="M35 12v20" stroke="#148f77" stroke-width="2.2"/><rect x="32" y="16" width="6" height="16" rx="3" fill="#fdecea" stroke="#c0392b" stroke-width="2"/><path d="M14 45h20" stroke="#148f77" stroke-width="2.4"/>`,
   SocDien:`<path d="M14 16V10M34 16V10" stroke="#7d6608" stroke-width="2.4"/><rect x="10" y="6" width="8" height="5" rx="2" fill="#fff" stroke="#7d6608" stroke-width="2"/><rect x="30" y="6" width="8" height="5" rx="2" fill="#fff" stroke="#7d6608" stroke-width="2"/><rect x="9" y="16" width="30" height="22" rx="4" fill="#fef9e7" stroke="#7d6608" stroke-width="2.4"/><path d="M26 19l-7 10h6l-3 8 9-11h-6l4-7z" fill="#f1c40f" stroke="#7d6608" stroke-width="1.6"/><path d="M24 38v4M17 44h14" stroke="#7d6608" stroke-width="2.4"/>`,
   Hamilton:`<path d="M17 12V9a3 3 0 013-3h8a3 3 0 013 3v3" stroke="#b9770e" stroke-width="2.6"/><rect x="7" y="12" width="34" height="24" rx="5" fill="#fdebd0" stroke="#b9770e" stroke-width="2.5"/><rect x="11" y="16" width="15" height="11" rx="1.5" fill="#1b2631"/><path d="M13 21h4l2-3 3 5 2-2h1" stroke="#f1c40f" stroke-width="1.8"/><circle cx="34" cy="21.5" r="4.5" fill="#fff" stroke="#b9770e" stroke-width="2.2"/><circle cx="14" cy="31.5" r="1.6" fill="#b9770e"/><circle cx="21" cy="31.5" r="1.6" fill="#b9770e"/><rect x="28" y="30" width="9" height="3" rx="1.5" fill="#b9770e"/><path d="M12 40l-2 4M36 40l2 4" stroke="#b9770e" stroke-width="2.4"/>`,
