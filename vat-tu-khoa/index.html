@@ -1252,6 +1252,12 @@ async function saveForm(id,k){
     if(p.fr<0) return alert(`Không lưu được: “${data.name}” sẽ có Còn trống âm ${p.fr}.\n${freeBreakdown(p)}\nCơ số tối thiểu ${p.u+p.b+p.out-p.inn}. Sửa lại số rồi lưu.`);
   }
   if(k==='drug') data.expiry=v('expiry');
+  /* Sửa cơ số: cắt beds/pv thừa theo Đang dùng/Hỏng hiện tại để số thứ tự ô không lệch sau khi xóa/giảm máy */
+  if(k==='equip'&&id){
+    const ub=bedsOf(o), keepU=num(o.inUse)||0;
+    if(ub.length>keepU) data.beds=ub.slice(0,keepU);
+    if(Array.isArray(o.pv)&&o.pv.length>(num(o.broken)||0)) data.pv=o.pv.slice(0,num(o.broken)||0);
+  }
   if(id){
     const diffs=[];
     if(o.name!==data.name) diffs.push(`Tên: ${o.name||'—'} → ${data.name}`);
@@ -1281,9 +1287,42 @@ async function saveForm(id,k){
 async function delItem(id){
   if(role!=='admin') return;
   const x=byId(id); if(!x) return;
-  const ol=openLoans().filter(l=>l.itemId===id).length;
-  if(!confirm('Xóa "'+x.name+'"?'+(ol?`\nMáy này còn ${ol} phiếu mượn đang mở — xoá dòng này sẽ mất liên kết các phiếu đó (kiểm tra trước khi xoá).`:''))) return;
+  const ol=openLoans().filter(l=>l.itemId===id);
+  if(!confirm('Xóa "'+x.name+'"?'+(ol.length?`\nMáy còn ${ol.length} phiếu mượn đang mở — các phiếu này sẽ được đóng (đã trả) trước khi xóa máy để không còn dữ liệu treo.`:''))) return;
+  for(const l of ol) await db.collection('loans').doc(l.id).update({returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnNote:'Máy bị xóa khỏi danh mục'});
   await db.collection('items').doc(id).delete(); await addLog(x,'Xóa mục'); closeDlg();
+}
+/* RESET dữ liệu Bơm tiêm điện (chạy tay từ Console bằng lệnh resetBD(), chỉ admin): xóa các dòng BĐ cũ,
+   tạo lại đúng 13 máy cơ số (BĐ-01..12 đang dùng đúng giường đã chỉ định, BĐ-13 sẵn sàng) + 3 máy mượn về BĐ-14..16 (chưa gắn giường).
+   Không tự chạy khi tải trang; các loại máy khác giữ nguyên. */
+async function resetBD(){
+  if(role!=='admin') return alert('Chỉ admin mới reset được dữ liệu BĐ.');
+  const isBD=x=>x.kind==='equip'&&(/bơm tiêm|btđ|(^|\s)bt(\s|$)|(^|\s)bđ(\s|$)/i.test(x.name||'')||(Array.isArray(x.unitCodes)&&x.unitCodes.some(c=>/^(BĐ|BTĐ|BT)-/.test(String(c)))));
+  const pumps=items.filter(isBD);
+  let keeper=pumps.find(x=>nameKey(x.name)===nameKey('Bơm tiêm điện'))||pumps[0]||null;
+  const beds=['10','106','HL2','HL2','HL2','HL2','106','106','13','5','5','5'];
+  const unitCodes=Array.from({length:16},(_,i)=>'BĐ-'+String(i+1).padStart(2,'0'));
+  const base={kind:'equip',name:'Bơm tiêm điện',group:'Máy thở',qty:13,inUse:12,broken:0,beds,unitCodes,pv:[],loanable:true,bdResetV:1,updatedBy:me.name,updatedAt:serverTs()};
+  if(!confirm(`Reset toàn bộ Bơm tiêm điện?\n- Xóa ${pumps.length} dòng BĐ cũ, đặt lại 13 máy cơ số: BĐ-01 G10, BĐ-02/07/08 G106, BĐ-03–06 HL2, BĐ-09 G13, BĐ-10–12 G5, BĐ-13 sẵn sàng.\n- 3 máy mượn về BĐ-14–16 chưa gắn giường.\n- Các loại máy khác không thay đổi.`)) return;
+  let keeperId=keeper?keeper.id:'';
+  if(!keeperId){ const r=await db.collection('items').add({...base,unit:'',location:'',note:''}); keeperId=r.id; keeper={unit:'',location:'',note:''}; }
+  const retStamp={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnNote:'Reset dữ liệu BĐ'};
+  for(const l of openLoans().filter(l=>l.dir==='out'&&pumps.some(p=>p.id===l.itemId))) await db.collection('loans').doc(l.id).update({...retStamp});
+  let need=3;
+  for(const l of openLoans().filter(l=>l.dir==='in'&&pumps.some(p=>p.id===l.itemId))){
+    if(need<=0){ await db.collection('loans').doc(l.id).update({...retStamp}); continue; }
+    const q=Math.min(Math.max(1,Number(l.qty)||1),need); need-=q;
+    await db.collection('loans').doc(l.id).update({itemId:keeperId,itemName:'Bơm tiêm điện',bed:null,...(q!==Number(l.qty)?{qty:q}:{}),updatedBy:me.name,updatedAt:serverTs()});
+  }
+  if(need>0){
+    const src=openLoans().find(l=>l.dir==='in'&&pumps.some(p=>p.id===l.itemId))||{};
+    const ref=db.collection('loans').doc();
+    await ref.set({itemId:keeperId,itemName:'Bơm tiêm điện',kind:'equip',dir:'in',dept:src.dept||'Chưa rõ khoa mượn',who:src.who||'',qty:need,note:'Reset dữ liệu BĐ (máy mượn về)',photos:[],bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+  }
+  await db.collection('items').doc(keeperId).update({...base,unit:keeper.unit||'',location:keeper.location||'',note:keeper.note||''});
+  for(const d of pumps.filter(p=>p.id!==keeperId)) await db.collection('items').doc(d.id).delete();
+  await addLog({id:keeperId,...base},'Reset Bơm tiêm điện: 13 máy cơ số (12 đang dùng đúng giường đã chỉ định, BĐ-13 sẵn sàng) + 3 máy mượn về BĐ-14–16');
+  alert('Đã reset BĐ: 13 máy cơ số + 3 máy mượn về.');
 }
 async function seedAll(){
   const b=db.batch(), have=new Set(items.map(x=>nameKey(x.name))); let created=0;
@@ -1902,7 +1941,7 @@ function mdlUnits(x){
   }
   const ab=mdlAbbr(x);
   const ucs=Array.isArray(x.unitCodes)?x.unitCodes.map(c=>String(c).replace(/^BTĐ-/,'BĐ-').replace(/^BT-/,'BĐ-')):null; /* migrate mã cũ BTĐ-xx/BT-xx -> BĐ-xx, giữ liên kết giường */
-  units.forEach((m,i)=>{ m.no=i+1; m.key=x.id+'|'+i; m.code=m.bor?ab+'·'+mdlInitials(m.bor):(ucs&&ucs[i]?ucs[i]:ab+'-'+String(i+1).padStart(2,'0')); });
+  units.forEach((m,i)=>{ m.no=i+1; m.key=x.id+'|'+i; m.code=m.bor?(ucs&&ucs[i]?ucs[i]:ab+'·'+mdlInitials(m.bor)):(ucs&&ucs[i]?ucs[i]:ab+'-'+String(i+1).padStart(2,'0')); });
   return units;
 }
 /* Xếp giường: máy đã gán giường xếp đúng giường; máy đang dùng chưa gán xếp vào giường còn trống cùng nhóm theo số giường */
