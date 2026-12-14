@@ -885,13 +885,27 @@ async function saveRestock(id){
   closeDlg();
 }
 const lname=l=>[l.dept,l.who].filter(Boolean).join(' – ');
+/* Đồng bộ ô "Máy / thiết bị" theo "Loại": mượn của khoa khác ('in') thì ẩn dropdown, hiện ô nhập tên máy;
+   cho khoa khác mượn ('out') thì hiện lại dropdown (ô text chỉ hiện khi đang chọn "Máy khác"). Phải gọi khi mở modal lẫn khi đổi Loại. */
+function loanItemSync(){
+  const dirEl=document.getElementById('l_dir'), sel=document.getElementById('l_item'), txt=document.getElementById('l_new');
+  if(!dirEl||!sel||!txt) return;
+  if(dirEl.value==='in'){
+    sel.value='__new__';
+    sel.style.display='none';
+    txt.style.display='block';
+  }else{
+    sel.style.display='';
+    txt.style.display=sel.value==='__new__'?'block':'none';
+  }
+}
 function loanDialog(presetId,dir){
   const opts=items.filter(x=>x.loanable).sort((a,b)=>a.name.localeCompare(b.name,'vi')).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
   const pick=presetId?'':`<div class="full"><label>Máy / thiết bị</label><select id="l_item" onchange="document.getElementById('l_new').style.display=this.value==='__new__'?'block':'none'"><option value="">— chọn —</option>${opts}<option value="__new__">Máy khác (nhập tên)</option></select>
     <input id="l_new" placeholder="Tên máy, ví dụ: Savina của khoa X" style="display:none;margin-top:6px"></div>`;
   const title=presetId?`Mượn / cho mượn — ${esc((byId(presetId)||{}).name)}`:'Mượn / cho mượn';
   openDlg(`<h3 style="margin-top:0">${title}</h3><div class="form">
-    <div><label>Loại</label><select id="l_dir"><option value="out" ${dir!=='in'?'selected':''}>Cho khoa khác mượn</option><option value="in" ${dir==='in'?'selected':''}>Mượn của khoa khác</option></select></div>
+    <div><label>Loại</label><select id="l_dir" onchange="loanItemSync()"><option value="out" ${dir!=='in'?'selected':''}>Cho khoa khác mượn</option><option value="in" ${dir==='in'?'selected':''}>Mượn của khoa khác</option></select></div>
     <div><label>Số lượng</label><input id="l_qty" type="number" min="1" value="1"></div>
     ${pick}
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
@@ -900,6 +914,7 @@ function loanDialog(presetId,dir){
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
     <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div id="l_err" class="bad" style="font-size:13px"></div><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
+  loanItemSync();
 }
 const openLoan=(id,dir)=>loanDialog(id,dir);
 /* Bắt buộc ảnh xác nhận khi mượn/cho mượn/trả máy: kiểm tra ngay trong hàm lưu (không chỉ dựa vào lớp chặn nút bấm ở cuối trang),
@@ -919,8 +934,8 @@ async function saveLoan2(presetId){
   let id=presetId, name=(byId(presetId)||{}).name||'';
   if(!id){
     const sel=v('l_item');
-    if(!sel) return alert('Chọn máy.');
-    if(sel==='__new__'){
+    if(!sel&&v('l_dir')!=='in') return alert('Chọn máy.');
+    if(sel==='__new__'||v('l_dir')==='in'){
       name=v('l_new'); if(!name) return alert('Nhập tên máy.');
       /* Tên đã có trong danh mục: máy thì dùng lại dòng cũ; thuốc/vật tư thì chặn (không tạo dòng máy trùng tên) */
       const ex=items.find(x=>x.kind==='equip'&&nameKey(x.name)===nameKey(name));
