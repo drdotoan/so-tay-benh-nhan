@@ -270,16 +270,27 @@ const grpStat=list=>{ const g={total:0,inUse:0,broken:0,out:0,inn:0,free:0};
    - Nút 📝 (ghi chú + ảnh) và ⋯ (chi tiết, phiếu mượn) nằm ngay trong ô tên máy.
    - k='mt' nhóm theo SUBS (chỉ in tiêu đề nhóm máy thở, dòng tổng đặt ngay dưới nhóm máy thở);
      k='equip' nhóm theo "Nhóm phụ trách" và có một dòng tổng ở cuối bảng;
-     k='sup' một danh sách duy nhất, một dòng tổng ở cuối bảng — cùng đúng 7 cột như máy thở:
+     k='sup' nhóm vật tư theo nhóm sử dụng lâm sàng (SUP_GROUPS), mỗi nhóm có tiêu đề + dòng tổng riêng, cuối bảng có "Tổng vật tư":
      Cơ số = std (chưa có std thì lấy số Nhận cũ), Đang dùng = used (số đã dùng), Hỏng = broken.
      Số "Nhận" cũ không hiện trên bảng Vật tư nữa nhưng vẫn giữ nguyên trong dữ liệu và trong bàn giao. */
-function heatHTML(k){
+const SUP_GROUPS=['Hô hấp / hút hơi','Truyền dịch / tiêm','Phẫu thuật / vết thương','Thận lọc / chạy thận','Huyết quản / mạch','Khác'];
+/* Phân loại vật tư theo tên (chuẩn hoá nrm) để gom nhóm trong bảng Vật tư. */
+function supGroup(x){
+  const n=nrm(x.name||'');
+  if(/huyet ap|catheter dong mach|canyn|artline|kim artline/.test(n)) return SUP_GROUPS[4];                              /* Huyet quan / mach (uu tien) */
+  if(/hut dich|mask oxy|ong thong da day|ong nkq|sonde foley|bong bop|day tho|nuoc tieu/.test(n)) return SUP_GROUPS[0];   /* Ho hap / hut ho */
+  if(/bom tiem|bom cho an|day truyen|day noi bom|kim |tuy camera/.test(n)) return SUP_GROUPS[1];                          /* Truyen dich / tiem */
+  if(/chay than|tmtt|qua loc mau|tpe|oxiris|m100/.test(n)) return SUP_GROUPS[3];                                         /* Than loc / chay than */
+  if(/gac|gang tay|luoi dao|chi nylon|trocar|catheter|kim chork|ch.doch do/.test(n)) return SUP_GROUPS[2];                /* Phau thuat / vet thuong */
+  return SUP_GROUPS[5];                                                                                                  /* Khac */
+}function heatHTML(k){
   const isMt=k==='mt', isSup=k==='sup';
-  const grpOf=x=>isMt?subOf(x):isSup?'':(x.group||'');
+  const grpOf=x=>isMt?subOf(x):isSup?supGroup(x):(x.group||'');
   const all=[...itemsOf(k)].sort((a,b)=>{
     const ga=grpOf(a), gb=grpOf(b);
-    return isMt ? (SUBS.indexOf(ga)-SUBS.indexOf(gb)||a.name.localeCompare(b.name,'vi'))
-                : (String(ga).localeCompare(String(gb),'vi')||a.name.localeCompare(b.name,'vi'));
+    if(isMt) return SUBS.indexOf(ga)-SUBS.indexOf(gb)||a.name.localeCompare(b.name,'vi');
+    if(isSup) return SUP_GROUPS.indexOf(ga)-SUP_GROUPS.indexOf(gb)||a.name.localeCompare(b.name,'vi');
+    return String(ga).localeCompare(String(gb),'vi')||a.name.localeCompare(b.name,'vi');
   });
   if(!all.length) return '';
   const data=all.map(x=>{
@@ -321,14 +332,15 @@ function heatHTML(k){
   /* Hàng tổng: nền xanh xám + kẻ đậm, số Còn trống là ô xanh đậm chữ trắng cho dễ bắt */
   const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"${t.fr<0?' title="Tổng Còn trống âm: kiểm tra lại các máy đang âm ở trên"':''}>${t.fr<0?'<span style="color:#b3261e;font-size:16px;margin-right:3px">⚠</span>':''}<b>${t.fr}</b></td></tr>`;
   /* Máy thở: HFNC và bơm tiêm điện KHÔNG tính vào máy thở nên không in tiêu đề nhóm và không gộp vào dòng tổng.
-     Máy khác: nhóm theo "Nhóm phụ trách", một dòng tổng duy nhất ở cuối bảng. */
-  const groups=isMt?SUBS:[...new Set(data.map(d=>d.sub))];
+     Máy khác: nhóm theo "Nhóm phụ trách", một dòng tổng duy nhất ở cuối bảng.
+     Vật tư: nhóm theo SUP_GROUPS, mỗi nhóm có tiêu đề, KHÔNG có dòng tổng nhóm và KHÔNG có dòng tổng cuối bảng. */
+  const groups=isMt?SUBS:(isSup?SUP_GROUPS:[...new Set(data.map(d=>d.sub))]);
   const body=groups.map(g=>{
     const list=data.filter(d=>d.sub===g); if(!list.length) return '';
-    const head=isMt?(g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:''):(g?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'');
+    const head=isMt?(g===SUBS[0]?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:''):(isSup||g?`<tr class="grp"><td colspan="7">${esc(g)}</td></tr>`:'');
     const foot=isMt&&g===SUBS[0]?totalRow('Tổng máy thở',sumOf(list)):'';
     return head+list.map(machineRow).join('')+foot;
-  }).join('')+(!isMt?totalRow(isSup?'Tổng vật tư':'Tổng máy khác',sumOf(data)):'');
+  }).join('')+(!isMt&&!isSup?totalRow('Tổng máy khác',sumOf(data)):'');
   return `${dupBannerHTML(data.map(d=>d.x))}<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">${isSup?'Vật tư':'Máy'}</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
