@@ -1716,8 +1716,10 @@ function mdlLayout(){
 }
 
 /* ---- Trạng thái chọn / kéo ---- */
-let mdlSel=null, mdlDrag=null, mdlUnitMap=new Map(), mdlExtraDepts=[];
+let mdlSel=null, mdlDrag=null, mdlUnitMap=new Map(), mdlExtraDepts=[], mdlEdit=false;
 function mdlPick(key){ mdlSel=mdlSel===key?null:key; render(true); }
+/* Bật/tắt "Chế độ sửa" ở Kho máy: tắt = ẩn các nút ✏️ lẻ từng dòng; bật = hiện lại để bấm mở modal sửa số liệu (mdlOpen) */
+function mdlToggleEdit(){ mdlEdit=!mdlEdit; render(true); }
 function mdlStart(e,key){
   const m=mdlUnitMap.get(key); if(!m) return;
   mdlDrag=m;
@@ -1854,12 +1856,12 @@ function modelHTML(){
   const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i], room=MDL_ROOMS[bn];
     return `<div class="bed" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${b.map(mdlBedChip).join('')}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+(room?`<div class="roomCell${room.span===2?' span2':''}">${esc(room.label)}</div>`:''); }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
-    return `<div class="mrow"><div class="mname">${mdlIcon(r.x)}<span>${esc(k&&k[1]==='BomTiem'?'BTĐ':mdlShort(r.x.name))}</span>${canWrite()?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.map(mdlCell).join('')}</div></div>`; }).join('');
+    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span>${esc(k&&k[1]==='BomTiem'?'BTĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
-    <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}</div>
+    <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
       <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái. Số liệu chỉ ghi số lượng nên số thứ tự ô và vị trí giường chưa chọn là minh họa.</p></div>${split}
     <div class="mcol dcol"><div class="colHead"><h3>🏥 Khoa đang mượn máy</h3>${canWrite()?'<button class="addBtn orange" onclick="mdlAddDept()">+ Thêm khoa</button>':''}</div>${mdlDeptCards()}${mdlBorrowList()}</div>
   </div>${mdlActionBar()}</div>`;
