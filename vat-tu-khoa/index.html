@@ -1870,8 +1870,9 @@ function mdlUnits(x){
 /* Xếp giường: máy đã gán giường xếp đúng giường; máy đang dùng chưa gán xếp vào giường còn trống cùng nhóm theo số giường */
 function mdlLayout(){
   const shown=items.filter(x=>x.kind==='equip'&&(x.group==='Máy thở'||/monitor|lọc máu|lọc liên tục|prismaflex|ecmo|sốc điện/i.test(x.name)||(num(x.inUse)||0)>0||loanSum(x.id,'out')||loanSum(x.id,'in')));
-  const rank=x=>/hfnc/i.test(x.name)?1:{vent:0,pump:2,mon:3,other:4}[mdlCat(x)];
-  shown.sort((a,c)=>rank(a)-rank(c)||a.name.localeCompare(c.name,'vi'));
+  /* Thứ tự Kho máy từ trên xuống: BTĐ -> Monitor -> Máy lọc liên tục -> máy thở theo cơ số giảm dần -> máy khác -> HFNC cuối cùng */
+  const rank=x=>/hfnc/i.test(x.name)?5:/lọc liên tục/i.test(x.name)?2:{pump:0,mon:1,vent:3,other:4}[mdlCat(x)];
+  shown.sort((a,c)=>{ const r=rank(a)-rank(c); if(r) return r; if(rank(a)===3) return (num(c.qty)||0)-(num(a.qty)||0)||a.name.localeCompare(c.name,'vi'); return a.name.localeCompare(c.name,'vi'); });
   const rows=shown.map(x=>({x,units:mdlUnits(x)})), all=rows.flatMap(r=>r.units);
   const beds=MDL_ALL_BEDS.map(()=>[]); let overflow=0;
   const seq=mdlAutoBedOrder().map(nm=>MDL_ALL_BEDS.indexOf(nm)).filter(bi=>bi>=0);
