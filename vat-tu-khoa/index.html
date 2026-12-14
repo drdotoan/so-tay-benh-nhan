@@ -193,19 +193,20 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
 .mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center}
 .mdl .dropHint{font-size:9.5px;color:#94a3b8;text-align:center;margin:auto 0}
-.mdl .bm{position:relative;display:flex;align-items:center;gap:4px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:11px;font-weight:700;color:#1e40af;white-space:nowrap}
-.mdl .bm span{overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px}
+.mdl .bm{position:relative;display:flex;align-items:center;gap:4px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 20px 3px 4px;cursor:pointer;font-size:11px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden}
+.mdl .bm span{overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px;min-width:0}
 .mdl .bed{container-type:inline-size}
 @container (max-width:104px){.mdl .bm{font-size:9.5px;padding-left:3px;padding-right:16px}.mdl .bm .micon{display:none}}
 .mdl .bm .micon{width:16px;height:16px;flex:none}
 .mdl .bm.pump{background:#eafaf1;border-left-color:#1e8449}.mdl .bm.monitor{background:#fdedec;border-left-color:#c0392b}.mdl .bm.hfnc{background:#e8f8f5;border-left-color:#148f77}
 .mdl .bm.bor{background:#f5f3ff;border:1.5px dashed #7c3aed;color:#5b21b6;font-size:9.5px}
 .mdl .bm.sel{box-shadow:0 0 0 3px var(--brand)}
-.mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:14px;height:14px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:10px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer}
-.mdl .btđAgg{display:flex;flex-direction:column;gap:2px}
+.mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:18px;height:18px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer;z-index:10;pointer-events:auto}
+.mdl .btđAgg{display:flex;flex-direction:column;gap:2px;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden}
 .mdl .btđAgg .btđHead{display:flex;align-items:center;gap:4px;font-weight:700}
-.mdl .btđRow{display:flex;align-items:center;gap:4px;font-size:11px}
-.mdl .btđRow button{position:static;transform:none;width:16px;height:16px;flex:none}
+.mdl .btđRow{display:flex;align-items:center;gap:4px;font-size:11px;max-width:100%;box-sizing:border-box;min-width:0}
+.mdl .btđRow>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mdl .btđRow button{position:relative;z-index:10;cursor:pointer;width:18px;height:18px;flex:none}
 .mdl .bmX:hover{background:#dc2626;border-color:#dc2626;color:#fff}
 .mdl .shelves{border:1px solid #e2e8f0;border-radius:10px}
 .mdl .mrow{display:grid;grid-template-columns:124px minmax(0,1fr);gap:6px;align-items:center;padding:5px 6px;border-top:1px solid #e2e8f0}
@@ -2108,7 +2109,7 @@ function mdlCell(m){
 }
 function mdlBedChip(m){
   const t=/hfnc/i.test(m.x.name)?'hfnc':{pump:'pump',mon:'monitor'}[mdlCat(m.x)]||'vent';
-  return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(mdlUnitTitle(m))}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlUnitIcon(m)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
+  return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(mdlUnitTitle(m))}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlUnitIcon(m)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
 }
 /* Render các máy trên 1 giường: máy thở/monitor/máy khác hiện chip riêng; BTĐ gom badge "BTĐ ×N" (nhiều BTĐ/giường) với nút × trả lẻ từng BTĐ về kho */
 function mdlBedUnitsHtml(list){
@@ -2117,7 +2118,7 @@ function mdlBedUnitsHtml(list){
   if(pumps.length===1) h+=mdlBedChip(pumps[0]);
   else if(pumps.length>1){
     const bed=(pumps.find(m=>m.bed)||{}).bed||'';
-    h+=`<div class="bm pump btđAgg" title="BTĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BTĐ sang giường khác, hoặc bấm × để trả từng BTĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BTĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BTĐ ${esc(m.code)} về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
+    h+=`<div class="bm pump btđAgg" title="BTĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BTĐ sang giường khác, hoặc bấm × để trả từng BTĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BTĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BTĐ ${esc(m.code)} về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
   }
   return h;
 }
