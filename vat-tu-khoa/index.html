@@ -169,13 +169,17 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .mnote{background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:9px;padding:8px 11px;font-size:12.5px;margin-bottom:8px}
 .mdl .chips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 .mdl .chip{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--s,#fff);color:var(--t,#334155);border:1px solid var(--c,#cbd5e1)}
+.bpChip{border:1px solid #1f5f8b;background:#fff;color:#1f5f8b;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:13px}
+.bpChip.on{background:#1f5f8b;color:#fff}
 .mdl .mgrid{display:grid;grid-template-columns:minmax(0,var(--w1)) 12px minmax(0,var(--w2)) 12px minmax(0,var(--w3));align-items:stretch}
 .mdl .mcol{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px;min-width:0}
 .mdl h3{margin:0 0 8px;font-size:14.5px;font-weight:600;color:var(--brand)}
 .mdl .splitter{cursor:col-resize;touch-action:none;position:relative}
 .mdl .splitter::after{content:'';position:absolute;left:4px;top:40px;width:4px;height:48px;border-radius:2px;background:#cbd5e1}
 .mdl .splitter:hover::after,.mdl .splitter.active::after{background:var(--brand);height:calc(100% - 80px)}
-.mdl .beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px}
+.mdl .beds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) .7fr;gap:6px}
+.mdl .roomCell{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#64748b;background:#eef2f7;border:1.5px dashed #cbd5e1;border-radius:10px;padding:4px;text-align:center}
+.mdl .roomCell.span2{grid-row:span 2}
 .mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:5px 4px;min-height:96px;min-width:0}
 .mdl .bed .bn{font-size:11px;color:#64748b;text-align:center;margin-bottom:4px}
 .mdl .bm{display:block;width:100%;border:1px solid #bfdbfe;border-left:4px solid #2563eb;background:#eff6ff;color:#1e40af;border-radius:6px;padding:2px 3px;margin-bottom:4px;font-size:10.5px;line-height:1.25;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -353,7 +357,7 @@ function heatHTML(k){
   const numCell=(d,field,key,hex,label)=>{
     const [b,c]=bg(d[key],hex,d.tot);
     if(!canWrite()) return `<td style="background:${b};color:${c}" title="${label}"><div class="va">${d[key]||'·'}</div></td>`;
-    return `<td style="background:${b};color:${c}" title="${label} — bấm để sửa"><input class="hnum" type="number" inputmode="numeric" min="0" step="1" value="${d[key]?d[key]:''}" placeholder="·" aria-label="${label} ${esc(d.x.name)}" onfocus="this.select()" onchange="setField('${d.x.id}','${field}',this.value)"></td>`; };
+    return `<td style="background:${b};color:${c}" title="${label} — bấm để sửa"><input class="hnum" type="number" inputmode="numeric" min="0" step="1" value="${d[key]?d[key]:''}" placeholder="·" aria-label="${label} ${esc(d.x.name)}" onfocus="this.select()" onchange="${field==='inUse'?`setInUseBeds('${d.x.id}',this.value)`:`setField('${d.x.id}','${field}',this.value)`}"></td>`; };
   const loanCell=(d,dir)=>{ const n=dir==='out'?d.out:d.inn;
     return `<td class="lbcell${dir==='in'&&n>0?' hin':''}"><button class="hb${n?'':' z'}" title="${dir==='out'?'Cho mượn — bấm để mở phiếu mượn / nhận về':'Mượn về — bấm để mở phiếu mượn / trả'}" onclick="openItem('${d.x.id}')">${n||'·'}</button></td>`; };
   const qtyCell=d=>{
@@ -765,12 +769,65 @@ async function setField(id,field,raw){
   }
 }
 
+/* Giường đang dùng: lưu theo từng máy (mảng beds theo thứ tự các máy đang dùng của mục).
+   Mô hình đọc beds để xếp đúng giường; thiếu giường nào thì tự xếp tạm các giường còn trống. */
+function bedsOf(x){ return Array.isArray(x&&x.beds)?x.beds.map(mdlBedName).filter(Boolean):[]; }
+async function saveBeds(id,arr){
+  const x=byId(id); if(!x||!canWrite()) return;
+  const old=bedsOf(x);
+  const text=`Giường đang dùng (${x.name}): ${old.length?old.map(b=>'G'+b).join(', '):'chưa gán'} → ${arr.length?arr.map(b=>'G'+b).join(', '):'chưa gán'}`;
+  try{ await db.collection('items').doc(id).update({beds:arr,updatedBy:me.name,updatedAt:serverTs()}); }
+  catch(e){ return alert('Không lưu được giường: '+e.message); }
+  await addLog(x,text,{field:'beds',oldVal:old,newVal:arr});
+}
+async function setInUseBeds(id,raw){
+  const x=byId(id); if(!x) return;
+  const old=num(x.inUse)||0, nv=num(raw);
+  await setField(id,'inUse',raw);
+  if(x.kind!=='equip'||nv===null||isNaN(nv)||nv===old) return;
+  openBedPicker(id, nv); // tăng hay giảm Đang dùng đều mở ô chọn giường: tăng = chọn thêm giường, giảm = bỏ chọn giường không còn dùng
+}
+let bedPickerId=null, bedPickerSel=[], bedPickerNeed=0;
+function openBedPicker(id, needOverride){
+  const x=byId(id); if(!x) return;
+  bedPickerId=id;
+  const need=needOverride!==undefined?needOverride:(num(x.inUse)||0);
+  bedPickerNeed=need;
+  bedPickerSel=bedsOf(x).slice(0,need);
+  openDlg(`<h3 style="margin-top:0">${esc(x.name)} — chọn giường đang dùng</h3>
+    <p class="muted">Đang dùng: <b>${need}</b> máy. Chạm để chọn giường cho từng máy (chọn thiếu thì Mô hình tự xếp các giường còn trống). <span id="bp_count"></span></p>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">${MDL_BED_ORDER.map(nm=>`<button class="bpChip${bedPickerSel.includes(nm)?' on':''}" data-bed="${esc(nm)}" onclick="toggleBedChip(this,'${nm}')">G${esc(nm)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveBedPicker()">Lưu giường</button></div></div>`);
+  updateBedCount();
+}
+function toggleBedChip(btn,n){
+  const x=byId(bedPickerId); const need=bedPickerNeed;
+  const i=bedPickerSel.indexOf(n);
+  if(i>=0){ bedPickerSel.splice(i,1); btn.classList.remove('on'); }
+  else{
+    if(bedPickerSel.length>=need) return alert(`Đã đủ ${need} giường cho ${x?x.name:''}. Bỏ chọn một giường khác trước khi chọn thêm.`);
+    bedPickerSel.push(n); btn.classList.add('on');
+  }
+  updateBedCount();
+}
+function updateBedCount(){
+  const need=bedPickerNeed;
+  const el=document.getElementById('bp_count');
+  if(el) el.innerHTML=`Đã chọn <b>${bedPickerSel.length}/${need}</b>`;
+}
+async function saveBedPicker(){
+  const id=bedPickerId; if(!id) return closeDlg();
+  await saveBeds(id,[...bedPickerSel].sort((a,b)=>MDL_BED_ORDER.indexOf(a)-MDL_BED_ORDER.indexOf(b)));
+  closeDlg();
+}
+
 function openItem(id){
   const x=byId(id); if(!x) return;
   const ls=openLoans().filter(l=>l.itemId===id);
   const info=[x.group,x.kind!=='equip'&&x.std!=null?'Cơ số '+x.std:'',x.kind!=='equip'&&num(x.qty)!==null?'Nhận '+x.qty:'',x.kind==='drug'&&x.expiry?'HSD '+x.expiry:'',x.location,x.note].filter(Boolean).map(esc).join(' · ');
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><div class="muted">${info||'Chưa có thông tin thêm.'}</div>
     <h3>Đang cho / mượn</h3>${ls.map(l=>`<div class="card row"><span>${l.dir==='out'?'Cho':'Mượn của'} <b>${pname(l)}</b> · SL ${esc(l.qty)}${photoLinks(l)}</span>${canWrite()?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('')||'<p class="muted">Không có.</p>'}
+    ${x.kind==='equip'?`<h3>Giường đang dùng</h3><div class="muted">${num(x.inUse)||0} máy${bedsOf(x).length?': '+bedsOf(x).map(b=>'G'+b).join(', '):': chưa gán giường'}</div>${canWrite()?`<div style="margin-top:6px"><button class="ghost sm" onclick="openBedPicker('${id}')">Chọn giường</button></div>`:''}`:''}
     <div class="row" style="margin-top:12px"><div>${canWrite()?`${x.kind!=='equip'?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}${role==='admin'?`<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
 function openRestock(id){
@@ -800,6 +857,7 @@ function loanDialog(presetId,dir){
     ${pick}
     <div><label>Khoa</label><input id="l_dept" placeholder="ví dụ: Hồi sức tích cực"></div>
     <div><label>Người cho / người mượn</label><input id="l_who"></div>
+    <div><label>Giường sử dụng (khi mượn về)</label><select id="l_bed"><option value="">— không gán giường —</option>${MDL_BED_ORDER.map(nm=>`<option value="${nm}">Giường ${nm}</option>`).join('')}</select></div>
     <div class="full"><label>Ghi chú</label><input id="l_note"></div>
     <div class="full"><label>Ảnh xác nhận (1 ảnh)</label><div style="font-size:12.5px;font-weight:500;color:#b45309;background:#fff6e0;border-radius:6px;padding:6px 8px;margin:4px 0">Chụp đầy đủ máy và tất cả phụ kiện đi kèm (dây, bình làm ẩm, bẫy nước, nguồn…) trong cùng một ảnh.</div><input id="l_ph" type="file" accept="image/*"><div id="l_err" class="bad" style="font-size:13px"></div><div class="muted" style="font-size:12px">Không chụp thông tin bệnh nhân.</div></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button class="ghost" onclick="closeDlg()">Hủy</button> <button class="btn" onclick="saveLoan2(${presetId?`'${presetId}'`:'null'})">Lưu</button></div></div>`);
@@ -844,7 +902,7 @@ async function saveLoan2(presetId){
       }
     } else { id=sel; name=(byId(sel)||{}).name||''; }
   }
-  const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note');
+  const dir=v('l_dir')||'out', qty=Number(v('l_qty')||0), dept=v('l_dept'), who=v('l_who'), note=v('l_note'), bed=v('l_bed');
   if(!(qty>0)) return alert('Nhập số lượng.');
   if(!Number.isInteger(qty)) return alert('Số lượng phải là số nguyên.');
   if(!dept&&!who) return alert('Nhập khoa hoặc người.');
@@ -861,11 +919,11 @@ async function saveLoan2(presetId){
   const [lref,ldata]=logRefData({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
   try{
     const b=db.batch();
-    b.set(loanRef,{itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    b.set(loanRef,{itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,bed:dir==='in'&&bed?bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
     b.set(lref,ldata);
     await b.commit();
   }catch(e){
-    await db.collection('loans').doc(loanRef.id).set({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    await db.collection('loans').doc(loanRef.id).set({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,bed:dir==='in'&&bed?bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
     await addLog({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
   }
   closeDlg();
@@ -1487,6 +1545,18 @@ function histHTML(){
 
 /* ==================== TAB MÔ HÌNH (chỉ đọc số liệu có sẵn; sửa số và mượn/trả dùng lại đúng các hàm của app) ==================== */
 const MDL_BEDS=24, MDL_KEY='vt_model_cols';
+/* Sơ đồ giường theo phòng: khối 1–18 so le từng cặp 3 giường, cột HL1–HL6, ô phòng 106/LM1/LM2/110 */
+const MDL_BED_ORDER=['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','HL1','HL2','HL3','HL4','HL5','HL6'];
+const MDL_LAYOUT=['3','2','1','HL1','4','5','6','HL2','9','8','7','HL3','10','11','12','HL4','15','14','13','HL5','16','17','18','HL6'];
+const MDL_ROOMS={'HL1':{label:'106',span:2},'HL3':{label:'LM1',span:1},'HL4':{label:'LM2',span:1},'HL5':{label:'110',span:2}};
+function mdlBedName(v){
+  if(v===null||v===undefined||v==='') return null;
+  const s=String(v).trim().toUpperCase().replace(/^G(?=[0-9HL])/,'');
+  if(MDL_BED_ORDER.includes(s)) return s;
+  const n=parseInt(s,10);
+  if(n>=1&&n<=MDL_BEDS) return MDL_BED_ORDER[n-1]; // số thứ tự cũ 1..24 -> tên giường mới theo thứ tự cài đặt
+  return null;
+}
 /* Biểu tượng vẽ theo dáng máy thật (không dùng ảnh) */
 function machineIcon(name){
   const n=String(name||'').toLowerCase();
@@ -1523,8 +1593,19 @@ function mdlUnits(x){
   for(const l of loansOf('out')) for(let i=0;i<(num(l.qty)||0)&&units.length<q;i++) units.push({x,st:'lent',dept:l.dept||l.who||'?'});
   for(let i=0;i<b&&units.length<q;i++) units.push({x,st:'broken'});
   let used=0;
-  while(units.length<q){ units.push({x,st:used<u?'used':'ready'}); if(used<u) used++; }
-  for(const l of loansOf('in')) for(let i=0;i<(num(l.qty)||0);i++){ units.push({x,st:used<u?'used':'ready',bor:l.dept||l.who||'?'}); if(used<u) used++; }
+  while(units.length<q){
+    const un={x,st:used<u?'used':'ready'};
+    if(used<u){ const bn=mdlBedName((x.beds||[])[used]); if(bn) un.bed=bn; used++; }
+    units.push(un);
+  }
+  for(const l of loansOf('in')){
+    const nq=num(l.qty)||0;
+    for(let j=0;j<nq;j++){
+      const un={x,st:used<u?'used':'ready',bor:l.dept||l.who||'?'};
+      if(used<u){ if(j===0&&l.bed) un.bed=mdlBedName(l.bed); used++; }
+      units.push(un);
+    }
+  }
   return units;
 }
 /* Xếp giường: máy Đang dùng xếp lần lượt từ Giường 1. Nhóm nào (máy thở, bơm tiêm điện, monitor) chưa nhập số Đang dùng
@@ -1535,17 +1616,30 @@ function mdlLayout(){
   const rank=x=>/hfnc/i.test(x.name)?1:order[mdlCat(x)];
   shown.sort((a,c)=>rank(a)-rank(c)||a.name.localeCompare(c.name,'vi'));
   const rows=shown.map(x=>({x,units:mdlUnits(x)})), all=rows.flatMap(r=>r.units);
-  const beds=Array.from({length:MDL_BEDS},()=>[]), planned=[]; let overflow=0;
-  const put=(list,plan)=>list.forEach((m,i)=>{ if(i>=MDL_BEDS){ overflow++; return; } m.bed=i+1; m.plan=plan; beds[i].push(m); });
+  const beds=MDL_LAYOUT.map(()=>[]), planned=[]; let overflow=0;
+  const seqIdxs=MDL_BED_ORDER.map(nm=>MDL_LAYOUT.indexOf(nm)); // thứ tự cài đặt giường (1,2,3…HL6) để xếp tạm/máy chưa gán
+  const put=(list,plan)=>list.forEach((m,i)=>{ const bi=seqIdxs[i]; if(bi===undefined){ overflow++; return; } m.bed=MDL_LAYOUT[bi]; m.plan=plan; beds[bi].push(m); });
+  /* Máy đã gán giường (beds của mục / bed của phiếu mượn) xếp đúng giường đó trước;
+     máy đang dùng chưa gán giường xếp tiếp vào giường còn trống của cùng nhóm theo thứ tự số giường */
+  const putAssigned=list=>{
+    const rest=[];
+    list.forEach(m=>{
+      const bn=MDL_LAYOUT.indexOf(mdlBedName(m.bed)||'');
+      if(bn>=0&&!beds[bn].some(y=>mdlCat(y.x)===mdlCat(m.x))){ beds[bn].push(m); }
+      else rest.push(m);
+    });
+    return rest;
+  };
+  const putSeq=(list,plan)=>list.forEach(m=>{
+    const bi=seqIdxs.find(bi=>!beds[bi].some(y=>mdlCat(y.x)===mdlCat(m.x)));
+    if(bi===undefined){ overflow++; return; } m.bed=MDL_LAYOUT[bi]; m.plan=plan; beds[bi].push(m);
+  });
   for(const [cat,label] of [['vent','máy thở'],['pump','bơm tiêm điện'],['mon','monitor']]){
     const units=all.filter(m=>mdlCat(m.x)===cat), real=units.filter(m=>m.st==='used');
-    if(real.length) put(real,false);
+    if(real.length) putSeq(putAssigned(real),false);
     else { const tmp=units.filter(m=>m.st==='ready'); if(tmp.length){ put(tmp,true); planned.push(label); } }
   }
-  for(const m of all.filter(m=>mdlCat(m.x)==='other'&&m.st==='used')){
-    const i=beds.findIndex(b=>!b.some(y=>mdlCat(y.x)==='other'));
-    if(i<0){ overflow++; continue; } m.bed=i+1; beds[i].push(m);
-  }
+  putSeq(putAssigned(all.filter(m=>mdlCat(m.x)==='other'&&m.st==='used')),false);
   return {rows,all,beds,planned,overflow};
 }
 const mdlShort=n=>String(n||'').replace(/^Drager\s+/i,'').replace('Bơm tiêm điện','BTĐ').replace('Máy lọc máu ','');
@@ -1571,7 +1665,7 @@ function modelHTML(){
   const chips=chip('Còn trống',n(m=>m.st==='ready'),'#16a34a','#166534','#ecfdf3')+chip('Đang dùng',n(m=>m.st==='used'),'#2563eb','#1e40af','#eff6ff')+chip('Cho mượn',n(m=>m.st==='lent'),'#f59e0b','#92400e','#fffbeb')+chip('Hỏng',n(m=>m.st==='broken'),'#dc2626','#991b1b','#fef2f2')+chip('Mượn về',n(m=>m.bor),'#7c3aed','#5b21b6','#f5f3ff');
   const note=(L.planned.length?`<b>Đang xếp tạm</b> ${L.planned.join(', ')}: chưa có số "Đang dùng" nên máy còn trống được xếp từ Giường 1, mỗi giường một máy. Đây <b>không phải vị trí thật</b>. `:'')+'Số liệu chỉ ghi số lượng, không ghi máy nằm giường nào; vị trí giường là minh họa theo thứ tự.'+(L.overflow?` Có ${L.overflow} máy vượt quá ${MDL_BEDS} giường.`:'');
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===3&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){}
-  const beds=L.beds.map((b,i)=>`<div class="bed"><div class="bn">Giường ${i+1}</div>${b.map(m=>`<button class="bm${m.plan?' plan':''}${m.bor?' bor':''}" title="${esc(m.x.name)}${m.plan?' (xếp tạm)':''}${m.bor?' · mượn của '+esc(m.bor):''}" onclick="mdlOpen('${m.x.id}')">${esc(mdlShort(m.x.name))}</button>`).join('')}</div>`).join('');
+  const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i]; const room=MDL_ROOMS[bn]; const roomHtml=room?`<div class="roomCell${room.span===2?' span2':''}">${esc(room.label)}</div>`:''; return `<div class="bed"><div class="bn">${esc(bn)}</div>${b.map(m=>`<button class="bm${m.plan?' plan':''}${m.bor?' bor':''}" title="${esc(m.x.name)}${m.plan?' (xếp tạm)':''}${m.bor?' · mượn của '+esc(m.bor):''}" onclick="mdlOpen('${m.x.id}')">${esc(mdlShort(m.x.name))}</button>`).join('')}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>`<div class="mrow"><div class="mname" onclick="mdlOpen('${r.x.id}')">${esc(mdlShort(r.x.name))}</div><div class="cells">${r.units.map((m,i)=>mdlCell(m,i+1)).join('')}</div></div>`).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mnote">${note}</div><div class="chips">${chips}</div><div class="mgrid">
@@ -1583,10 +1677,10 @@ function modelHTML(){
 function mdlOpen(id){
   const x=byId(id); if(!x) return;
   if(!canWrite()) return openItem(id);
-  const inp=(f,l)=>`<div><label>${l}</label><input type="number" inputmode="numeric" min="0" value="${num(x[f])??0}" onchange="setField('${id}','${f}',this.value).then(()=>{ if(document.getElementById('dlg').style.display!=='none'&&document.querySelector('#dlgbody [data-mdl=&quot;${id}&quot;]')) mdlOpen('${id}'); })"></div>`;
-  openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><p class="muted">Cơ số ${num(x.qty)||0} · Cho mượn ${loanSum(id,'out')} · Mượn về ${loanSum(id,'in')} · Còn trống ${free(x)}</p>
+  const inp=(f,l)=>`<div><label>${l}</label><input type="number" inputmode="numeric" min="0" value="${num(x[f])??0}" onchange="${f==='inUse'?`setInUseBeds('${id}',this.value)`:`setField('${id}','${f}',this.value).then(()=>{ if(document.getElementById('dlg').style.display!=='none'&&document.querySelector('#dlgbody [data-mdl=&quot;${id}&quot;]')) mdlOpen('${id}'); })`}"></div>`;
+  openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><p class="muted">Cơ số ${num(x.qty)||0} · Cho mượn ${loanSum(id,'out')} · Mượn về ${loanSum(id,'in')} · Còn trống ${free(x)} · Giường đang dùng: ${bedsOf(x).length?bedsOf(x).map(b=>'G'+b).join(', '):'chưa gán'}</p>
     <div class="form" data-mdl="${id}">${inp('inUse','Đang dùng')}${inp('broken','Hỏng')}</div>
-    <div class="row" style="margin-top:12px"><div><button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="ghost" onclick="openItem('${id}')">Chi tiết</button></div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
+    <div class="row" style="margin-top:12px"><div><button class="ghost" onclick="openBedPicker('${id}')">Chọn giường</button> <button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="ghost" onclick="openItem('${id}')">Chi tiết</button></div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
 function mdlDrop(e,el){
   e.preventDefault(); el.classList.remove('over');
