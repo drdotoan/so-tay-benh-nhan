@@ -188,9 +188,8 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .cell.broken{--c:#dc2626;--t:#991b1b;--s:#fef2f2}
 .mdl .cell.bor{box-shadow:inset 0 0 0 2px #7c3aed}
 .mdl .cell.bor.ready{--c:#7c3aed;--t:#5b21b6;--s:#f5f3ff}
-.mdl .pic{display:flex;align-items:center;justify-content:center;height:28px;overflow:hidden;border-radius:5px;background:#fff;font-size:10px;color:#64748b}
-.mdl .pic img{width:100%;height:100%;object-fit:cover;transform:scale(var(--sc,2));transform-origin:var(--ox,50%) var(--oy,30%)}
-.mdl .pic svg{width:100%;height:100%}
+.mdl .pic{height:42px;border-radius:5px;background:#fff;padding:1px}
+.mdl .pic svg{display:block;width:100%;height:100%}
 .mdl .cell.used .pic,.mdl .cell.lent .pic{opacity:.55}
 .mdl .cell.broken .pic{filter:grayscale(1)}
 .mdl .no{position:absolute;left:-4px;top:-5px;min-width:16px;height:16px;border-radius:8px;background:var(--c);color:#fff;font-size:10px;line-height:16px;font-weight:700}
@@ -1484,15 +1483,34 @@ function histHTML(){
 
 /* ==================== TAB MÔ HÌNH (chỉ đọc số liệu có sẵn; sửa số và mượn/trả dùng lại đúng các hàm của app) ==================== */
 const MDL_BEDS=24, MDL_KEY='vt_model_cols';
-const MDL_PHOTO={"Evita": "https://th.bing.com/th/id/OIP.mNaR8JIpEn9_OUbpZqr-ugHaE8?w=236&h=157&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "Savina": "https://th.bing.com/th/id/OIP.Ctg2iX9iy5almkcqc2iB5gHaHa?w=177&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "Oxylog": "https://th.bing.com/th/id/OIP.CA3IEf-Arh3hhowq242tdAHaEK?w=308&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "GER860": "https://th.bing.com/th/id/OIP.i81AXIeqUOU_bQ9RSn_GGAHaHa?w=169&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "Bennet": "https://th.bing.com/th/id/OIP.Vfn3QsaH4w7pdw79f5L4FwHaHa?w=198&h=198&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "HT70": "https://th.bing.com/th/id/OIP.IvXoEXXPGg4h92N0mObrsgHaHa?w=171&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "HFNC": "https://th.bing.com/th/id/OIP.YCCXtYNOrl3kD7qXDTOYQQHaFj?w=234&h=180&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3", "BomTiem": "https://th.bing.com/th/id/OIP.kW8BMVi7LjOVJqWyaap8AgAAAA?w=179&h=176&c=7&r=0&o=7&dpr=1.3&pid=1.7&rm=3"};
-const MDL_CROP={"Evita": "--ox:50%;--oy:12%;--sc:2.4", "Savina": "--ox:42%;--oy:24%;--sc:2.0", "Oxylog": "--ox:42%;--oy:30%;--sc:2.0", "GER860": "--ox:50%;--oy:16%;--sc:2.4", "Bennet": "--ox:46%;--oy:20%;--sc:2.2", "HT70": "--ox:50%;--oy:42%;--sc:1.8", "HFNC": "--ox:45%;--oy:30%;--sc:2.0", "BomTiem": "--ox:35%;--oy:32%;--sc:1.8"};
-const MDL_MONITOR=`<svg viewBox="0 0 64 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="54" height="36" rx="5" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/><rect x="9" y="6" width="46" height="26" rx="2" fill="#e0f2fe"/><path d="M12 13h8l3-5 4 9 3-4h10" stroke="#16a34a" stroke-width="2.2"/><path d="M12 25c4 0 4-6 7-6s3 6 7 6 4-6 7-6 3 6 7 6" stroke="#0284c7" stroke-width="2.2"/><path d="M45 11h7M45 18h7M45 25h7" stroke="#f59e0b" stroke-width="3"/><circle cx="32" cy="35" r="1.3" fill="#94a3b8"/><path d="M27 38l-2 4h14l-2-4" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/></svg>`;
-const mdlPhotoKey=n=>/evita/i.test(n)?'Evita':/savina.*300/i.test(n)?'Savina300':/savina/i.test(n)?'Savina':/oxylog/i.test(n)?'Oxylog':/r860/i.test(n)?'GER860':/bennet/i.test(n)?'Bennet':/ht70/i.test(n)?'HT70':/hfnc/i.test(n)?'HFNC':/bơm tiêm/i.test(n)?'BomTiem':null;
-function mdlPic(x){
-  if(/monitor/i.test(x.name)) return MDL_MONITOR;
-  const k=mdlPhotoKey(x.name), ab=esc(String(x.name||'').slice(0,3));
-  return k?`<img src="${MDL_PHOTO[k]}" style="${MDL_CROP[k]}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.textContent='${ab.replace(/&#39;/g,'')}'">`:ab;
+/* Biểu tượng vẽ theo dáng máy thật (không dùng ảnh) */
+function machineIcon(name){
+  const n=String(name||'').toLowerCase();
+  const O='stroke="#64748b" stroke-width="1.3"', W='#f8fafc', G='#e2e8f0', D='#1e293b';
+  const R=(x,y,w,h,r,f,e=O)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`;
+  const C=(x,y,r,f,e=O)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${e}/>`;
+  const P=(d,s,w=1.3,f='none')=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const wave=(x,y,w,c)=>P(`M${x} ${y}h${w*.2}l${w*.1} -3l${w*.1} 5l${w*.1} -2h${w*.15}l${w*.1} -3l${w*.1} 3h${w*.15}`,c,1.1);
+  const screen=(x,y,w,h)=>R(x,y,w,h,1.5,'#e0f2fe','stroke="#64748b" stroke-width=".8"')+wave(x+2,y+h*.36,w-4,'#16a34a')+wave(x+2,y+h*.72,w-4,'#0284c7');
+  const cart=(top,c='#94a3b8')=>P(`M32 ${top}V46M20 48L32 45L44 48`,c,2.6)+C(19,49,2,D,'stroke="none"')+C(45,49,2,D,'stroke="none"')+C(32,50,2,D,'stroke="none"');
+  let s;
+  if(/evita/.test(n)) s=cart(34)+R(20,24,24,14,3,W)+R(23,28,11,6,1,'#bfdbfe')+C(39,31,2.6,'#3b82f6')+R(14,2,36,21,2.5,G)+screen(17,4.5,30,16)+P('M44 34q10 0 9 9','#38bdf8',2)+P('M20 34q-10 1 -8 9','#94a3b8',2);
+  else if(/savina.*300/.test(n)) s=cart(36)+R(13,7,38,31,4,W)+screen(17,11,30,17)+C(23,33,2.6,'#94a3b8')+C(32,33,2.6,'#94a3b8')+C(42,33,3.6,'#2563eb')+R(16,3,32,5,2,'#2563eb','stroke="none"');
+  else if(/savina/.test(n)) s=cart(36)+R(15,6,34,32,4,W)+screen(19,10,26,14)+R(19,27,26,7,1.5,G)+C(24,30.5,2,'#fff')+C(32,30.5,2,'#fff')+C(40,30.5,2,'#fff')+R(15,6,34,3,1.5,'#0d9488','stroke="none"');
+  else if(/oxylog/.test(n)) s=P('M18 14V9q0-3 3-3h22q3 0 3 3v5','#475569',3)+R(6,13,52,32,5,'#e5e7eb')+R(10,17,28,24,2,'#cbd5e1','stroke="none"')+screen(13,20,22,12)+C(17,37,2,'#facc15','stroke="none"')+C(24,37,2,'#e5e7eb','stroke="none"')+C(31,37,2,'#ef4444','stroke="none"')+C(48,23,4.5,'#fff')+C(48,35,4.5,'#fff')+P('M48 23l2-3M48 35l3 1','#334155',1.4)+P('M10 45v3M54 45v3','#475569',3);
+  else if(/r860|carescape/.test(n)) s=cart(40)+R(22,29,20,13,3,W)+R(25,32,14,4,1,'#c4b5fd','stroke="none"')+R(29,22,6,8,1,G)+R(9,1,46,24,3,'#94a3b8')+screen(12,3.5,40,19)+C(50,23,1.4,'#22d3ee','stroke="none"')+P('M42 37q13-1 11 9','#38bdf8',2);
+  else if(/bennet/.test(n)) s=cart(40)+R(17,1,30,17,2.5,'#cbd5e1')+screen(20,3,24,13)+R(19,19,26,14,2.5,'#cbd5e1')+R(22,21,20,7,1,'#1e3a8a','stroke="none"')+P('M25 25h6M34 25h5','#93c5fd',1.6)+C(32,30.5,1.8,'#fff')+R(21,34,22,9,2,W)+C(27,38.5,2.2,'#bae6fd')+C(37,38.5,2.2,'#bae6fd');
+  else if(/ht70/.test(n)) s=P('M20 12q0-8 12-8t12 8','#334155',3.2)+R(9,11,46,36,9,'#cbd5e1')+R(13,15,38,28,5,W)+screen(17,18,22,15)+C(45,22,3,'#2563eb')+C(45,31,3,'#94a3b8')+R(17,36,30,4,2,G)+P('M16 47v3M48 47v3','#334155',3);
+  else if(/hfnc|airvo/.test(n)) s=R(8,24,42,22,6,W)+R(12,28,17,11,2,D,'stroke="none"')+P('M15 34h4l2-3 2 5 2-2h2','#4ade80',1.2)+C(34,34,2,'#22c55e','stroke="none"')+R(33,9,19,18,4,'#dbeafe')+P('M34 20q4-3 9 0t8 0v5q0 1-1 1H35q-1 0-1-1z','none',0,'#60a5fa')+P('M37 10C34 0 16 1 15 12S8 20 3 16','#94a3b8',3.2)+P('M37 10C34 0 16 1 15 12S8 20 3 16','#e2e8f0',1.2)+P('M14 46v3M44 46v3','#64748b',3);
+  else if(/bơm tiêm|btđ/.test(n)) s=R(3,18,58,28,4,W)+R(8,8,34,11,2,'#e0f2fe')+P('M14 9v9M20 9v9M26 9v9M32 9v9','#64748b',.9)+R(42,11.5,11,4,.5,'#cbd5e1')+R(53,7,3.5,13,1,'#94a3b8')+P('M8 13.500H3.500','#64748b',1.6)+R(7,23,27,13,1.5,'#14532d','stroke="none"')+P('M11 27h9M11 32h16','#86efac',1.8)+C(40,28,3,'#22c55e')+C(48,28,3,'#ef4444')+C(55,28,2.6,'#e2e8f0')+R(8,39,48,3,1.5,'#38bdf8','stroke="none"');
+  else if(/monitor|theo dõi/.test(n)) s=R(5,4,54,39,5,W)+screen(9,8,35,30)+P('M48 13h7','#4ade80',3)+P('M48 21h7','#facc15',3)+P('M48 29h7','#22d3ee',3)+C(51.5,36,2.2,'#94a3b8')+P('M26 43l-3 6h18l-3-6','#64748b',1.3,G);
+  else if(/lọc máu|prisma/.test(n)) s=P('M32 2v9M19 4h26','#64748b',1.6)+R(17,5,8,12,2,'#fef08a')+R(39,5,8,12,2,'#bfdbfe')+R(21,9,22,13,2,G)+screen(23,10.500,18,10)+R(15,22,34,23,4,W)+C(24,30,5,'#e2e8f0')+C(40,30,5,'#e2e8f0')+P('M24 26v8M36 30h8','#475569',1.5)+P('M19 17q-9 8 5 13M45 17q9 8-5 13','#dc2626',1.6)+R(29,27,6,15,3,'#fecaca')+P('M18 45v3M46 45v3','#475569',3);
+  else if(/ecmo/.test(n)) s=cart(37)+R(16,3,32,17,2.5,G)+screen(19,5,26,13)+R(14,22,36,16,3,W)+C(24,30,5.5,'#fca5a5')+C(24,30,2,'#fff')+R(35,25,11,10,2,'#e0f2fe')+P('M24 24q4-6 11 1','#dc2626',2.2)+P('M24 36q10 8 18-1','#7f1d1d',2.2);
+  else if(/sốc điện|defib/.test(n)) s=P('M18 11V7q0-2 2-2h24q2 0 2 2v4','#475569',2.8)+R(6,11,52,36,5,'#fde68a')+screen(11,16,28,18)+C(48,21,4,'#fff')+P('M49 17l-3 5h3l-2 4','#b45309',1.4)+C(48,34,4.5,'#dc2626')+R(11,38,11,6,2,'#334155','stroke="none"')+R(27,38,11,6,2,'#334155','stroke="none"');
+  else s=R(10,9,44,32,5,W)+screen(15,14,23,16)+C(46,19,3,'#94a3b8')+C(46,30,3,'#94a3b8')+P('M20 41v6M44 41v6','#64748b',3);
+  return `<svg class="micon" viewBox="0 0 64 52" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${s}</svg>`;
 }
+const mdlPic=x=>machineIcon(x.name);
 const mdlCat=x=>/bơm tiêm/i.test(x.name)?'pump':/monitor/i.test(x.name)?'mon':isVent(x)?'vent':'other';
 /* Tách mỗi loại máy thành từng đơn vị theo đúng số liệu: cho mượn, hỏng, đang dùng, còn trống, mượn về */
 function mdlUnits(x){
