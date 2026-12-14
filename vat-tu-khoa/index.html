@@ -184,17 +184,17 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .splitter{cursor:col-resize;touch-action:none;position:relative}
 .mdl .splitter::after{content:'';position:absolute;left:4px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#cbd5e1}
 .mdl .splitter:hover::after,.mdl .splitter.active::after{background:var(--brand);height:100%;top:0;margin-top:0}
-.mdl .beds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) .7fr;gap:7px}
+.mdl .beds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 .mdl .roomCell{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#64748b;background:#eef2f7;border:1.5px dashed #cbd5e1;border-radius:10px;padding:4px;text-align:center}
 .mdl .roomCell.span2{grid-row:span 2}
 .mdl .bed.span2{grid-row:span 2}
 .mdl .roomBed{border-style:dashed}
-.mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 5px;min-height:122px;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px;min-height:122px;min-width:0;display:flex;flex-direction:column;gap:4px}
 .mdl .bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
 .mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center}
-.mdl .dropHint{font-size:9.5px;color:#94a3b8;text-align:center;margin:auto 0}
-.mdl .bm{position:relative;display:flex;align-items:center;gap:4px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 20px 3px 4px;cursor:pointer;font-size:11px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden}
-.mdl .bm span{overflow:hidden;text-overflow:ellipsis;letter-spacing:-.2px;min-width:0}
+.mdl .dropHint{font-size:9.5px;line-height:1.3;color:#94a3b8;text-align:center;margin:auto 0;padding:0 2px}
+.mdl .bm{position:relative;display:flex;align-items:center;gap:3px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:10.5px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:hidden}
+.mdl .bm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .mdl .bed{container-type:inline-size}
 @container (max-width:104px){.mdl .bm{font-size:9.5px;padding-left:3px;padding-right:16px}.mdl .bm .micon{display:none}}
 .mdl .bm .micon{width:16px;height:16px;flex:none}
@@ -879,6 +879,8 @@ function logRefData(item,text,extra={}){
   const ref=db.collection('log').doc();
   return [ref,{itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs(),...extra}];
 }
+/* Lỗi ghi Firestore (mất mạng/AdBlock chặn firestore.googleapis.com/không có quyền): luôn báo rõ cho người dùng, không im lặng hoàn tác */
+function warnWriteFail(e,ctx){ alert('Không thể lưu thay đổi lên máy chủ. Vui lòng kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này.'+(ctx?`\n${ctx}${e&&e.message?' ('+e.message+')':''}`:'')); }
 async function setField(id,field,raw){
   const x=byId(id); if(!x||!canWrite()) return;
   const v=num(raw), old=num(x[field]);
@@ -901,9 +903,13 @@ async function setField(id,field,raw){
     b.update(db.collection('items').doc(id),{[field]:v,updatedBy:me.name,updatedAt:serverTs()});
     b.set(lref,ldata);
     await b.commit();
+    return true;
   }catch(e){
-    await db.collection('items').doc(id).update({[field]:v,updatedBy:me.name,updatedAt:serverTs()});
-    await addLog(x,text,{field,oldVal:old,newVal:v});
+    try{
+      await db.collection('items').doc(id).update({[field]:v,updatedBy:me.name,updatedAt:serverTs()});
+      await addLog(x,text,{field,oldVal:old,newVal:v});
+      return true;
+    }catch(e2){ render(); warnWriteFail(e2||e,`Không lưu được ${L[field]||field} của “${x.name}”.`); return false; }
   }
 }
 
@@ -915,8 +921,9 @@ async function saveBeds(id,arr){
   const old=bedsOf(x);
   const text=`Giường đang dùng (${x.name}): ${old.length?old.map(b=>mdlBedShort(b)).join(', '):'chưa gán'} → ${arr.length?arr.map(b=>mdlBedShort(b)).join(', '):'chưa gán'}`;
   try{ await db.collection('items').doc(id).update({beds:arr,updatedBy:me.name,updatedAt:serverTs()}); }
-  catch(e){ return alert('Không lưu được giường: '+e.message); }
-  await addLog(x,text,{field:'beds',oldVal:old,newVal:arr});
+  catch(e){ warnWriteFail(e,'Không lưu được giường.'); return false; }
+  try{ await addLog(x,text,{field:'beds',oldVal:old,newVal:arr}); }catch(e){} /* nhật ký là ghi phụ: giường đã lưu thì không báo lỗi */
+  return true;
 }
 /* Tự phân bổ giường thật cho máy Đang dùng chưa gắn số giường (nguồn dữ liệu: tab Máy thở + bơm tiêm điện):
    giữ nguyên các giường đã gán (kể cả máy mượn về); phần thiếu gán lần lượt vào giường còn trống theo thứ tự
@@ -960,7 +967,8 @@ async function autoAssignBeds(){
 async function setInUseBeds(id,raw){
   const x=byId(id); if(!x) return;
   const old=num(x.inUse)||0, nv=num(raw);
-  await setField(id,'inUse',raw);
+  const ok=await setField(id,'inUse',raw);
+  if(ok===false) return; /* ghi Firestore thất bại: setField đã cảnh báo, không mở ô chọn giường */
   if(x.kind!=='equip'||nv===null||isNaN(nv)||nv===old) return;
   openBedPicker(id, nv); // tăng hay giảm Đang dùng đều mở ô chọn giường: tăng = chọn thêm giường, giảm = bỏ chọn giường không còn dùng
 }
@@ -1003,7 +1011,7 @@ async function saveBedPicker(){
       if(clash) return alert(`Giường ${mdlBedShort(b)} đã có máy thở "${clash.name}". Mỗi giường tối đa 1 máy thở chính — bỏ chọn giường này hoặc chọn giường khác.`);
     }
   }
-  await saveBeds(id,[...bedPickerSel].sort((a,b)=>MDL_BED_ORDER.indexOf(a)-MDL_BED_ORDER.indexOf(b)));
+  if(await saveBeds(id,[...bedPickerSel].sort((a,b)=>MDL_BED_ORDER.indexOf(a)-MDL_BED_ORDER.indexOf(b)))===false) return; /* ghi thất bại: saveBeds đã cảnh báo, giữ ô chọn giường để thử lại */
   closeDlg();
 }
 
@@ -1980,17 +1988,18 @@ async function mdlPlace(m,bedName){
   mdlManualBedAt[x.id]=Date.now();
   if(m.st==='ready'){
     const u=num(x.inUse)||0;
-    await setField(x.id,'inUse',u+1);
+    const okUse=await setField(x.id,'inUse',u+1);
+    if(okUse===false){ render(true); return; } /* ghi Firestore thất bại: setField đã cảnh báo, hoàn lại giao diện */
     if((num((byId(x.id)||{}).inUse)||0)===u) return; /* không lưu được Đang dùng thì không gán giường */
   }
   if(m.loanId){
     try{ await db.collection('loans').doc(m.loanId).update({bed:bedName,updatedBy:me.name,updatedAt:serverTs()}); }
-    catch(e){ return alert('Không gán được giường cho máy mượn: '+e.message); }
+    catch(e){ warnWriteFail(e,'Không gán được giường cho máy mượn.'); render(true); return; }
   } else {
     const arr=bedsOf(byId(x.id)||x);
     const i=m.st==='used'&&m.ui!==undefined&&m.ui<arr.length?m.ui:-1;
     if(i>=0) arr[i]=bedName; else arr.push(bedName);
-    await saveBeds(x.id,arr);
+    if(await saveBeds(x.id,arr)===false){ render(true); return; } /* saveBeds đã cảnh báo khi ghi thất bại */
   }
   render(true);
 }
@@ -2013,11 +2022,12 @@ async function mdlReturnBed(key){
   if(!confirm(`Trả máy “${x.name}”${m.bed?' ở '+mdlBedLabel(m.bed):''} về kho?\nSố Đang dùng sẽ giảm 1.`)) return;
   mdlSel=null;
   const u=num(x.inUse)||0, arr=bedsOf(x);
-  await setField(x.id,'inUse',Math.max(0,u-1));
+  const okUse=await setField(x.id,'inUse',Math.max(0,u-1));
+  if(okUse===false){ render(true); return; } /* ghi Firestore thất bại: setField đã cảnh báo, hoàn lại giao diện */
   if((num((byId(x.id)||{}).inUse)||0)===u) return;
   if(m.loanId){
-    try{ await db.collection('loans').doc(m.loanId).update({bed:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){ return alert('Đã giảm Đang dùng nhưng chưa xóa được giường của máy mượn: '+e.message); }
-  } else if(m.ui!==undefined&&m.ui<arr.length){ arr.splice(m.ui,1); await saveBeds(x.id,arr); }
+    try{ await db.collection('loans').doc(m.loanId).update({bed:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){ warnWriteFail(e,'Đã giảm Đang dùng nhưng chưa xóa được giường của máy mượn.'); render(true); return; }
+  } else if(m.ui!==undefined&&m.ui<arr.length){ arr.splice(m.ui,1); if(await saveBeds(x.id,arr)===false){ render(true); return; } } /* saveBeds đã cảnh báo khi ghi thất bại */
   render(true);
 }
 function mdlDropKho(e){ e.preventDefault(); const m=mdlDrag; mdlDrag=null; if(m&&m.st==='used') mdlReturnBed(m.key); }
@@ -2043,7 +2053,7 @@ async function mdlBroken(key,d){
   const x=byId(m.x.id); if(!x) return;
   if(!confirm(d>0?`Đánh dấu 1 máy “${x.name}” là HỎNG?`:`Máy “${x.name}” đã sửa xong, dùng lại được?`)) return;
   mdlSel=null;
-  await setField(x.id,'broken',Math.max(0,(num(x.broken)||0)+d));
+  if(await setField(x.id,'broken',Math.max(0,(num(x.broken)||0)+d))===false){ render(true); return; } /* setField đã cảnh báo khi ghi thất bại */
   render(true);
 }
 /* Gửi sửa tại Phòng vật tư: ô hỏng (dấu PV nằm trong mảng pv song song với các ô Hư) rời Kho máy sang khung riêng bên phải.
@@ -2052,8 +2062,8 @@ let mdlPvKey=null;
 async function savePv(id,arr,text){
   const x=byId(id); if(!x||!canWrite()) return false;
   try{ await db.collection('items').doc(id).update({pv:arr,updatedBy:me.name,updatedAt:serverTs()}); }
-  catch(e){ alert('Không lưu được Phòng vật tư: '+e.message); return false; }
-  await addLog(x,text);
+  catch(e){ warnWriteFail(e,'Không lưu được Phòng vật tư.'); return false; }
+  try{ await addLog(x,text); }catch(e){} /* nhật ký là ghi phụ: trạng thái đã lưu thì không báo lỗi */
   return true;
 }
 function mdlSendPvOpen(key){
@@ -2076,7 +2086,8 @@ async function mdlSendPvConfirm(){
   let pvArr=Array.isArray(x.pv)?x.pv.slice():[];
   if(m.st==='ready'){
     const b0=num(x.broken)||0;
-    await setField(x.id,'broken',b0+1);
+    const okBroken=await setField(x.id,'broken',b0+1);
+    if(okBroken===false){ render(true); return; } /* ghi thất bại: setField đã cảnh báo */
     if((num((byId(x.id)||{}).broken)||0)!==b0+1) return; /* không tăng Hỏng được thì không gửi PV */
     pvArr=Array.isArray((byId(x.id)||{}).pv)?(byId(x.id).pv||[]).slice():pvArr;
     while(pvArr.length<=b0) pvArr.push(null);
@@ -2186,8 +2197,8 @@ function modelHTML(){
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===3&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){}
   const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i], room=MDL_ROOMS[bn];
     const roomBed=room?(L.beds[MDL_ALL_BEDS.indexOf(room.label)]||[]):[];
-    const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`:'';
-    return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+roomHtml; }).join('');
+    const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`:'';
+    return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
     return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
