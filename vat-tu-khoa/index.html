@@ -687,7 +687,7 @@ const SUBS=['Máy thở (xâm nhập)','HFNC (không xâm nhập)','Bơm tiêm �
 /* Phân loại: ưu tiên lựa chọn "Máy thở / Máy khác" trong form (x.cat); máy cũ chưa có thì đoán theo tên. */
 const autoCat=x=>x.cat||(x.group==='Máy thở'?(/HFNC|bơm tiêm điện|monitor|màn hình theo dõi/i.test(x.name||'')?'other':'vent'):'other');
 const subOf=x=>x.cat==='other'?SUBS[4]:x.cat==='vent'?SUBS[0]
-  :/bơm tiêm điện/i.test(x.name||'')?SUBS[2]:/HFNC/i.test(x.name||'')?SUBS[1]:/monitor|màn hình theo dõi/i.test(x.name||'')?SUBS[3]:SUBS[0];
+  :/bơm tiêm điện|(^|\s)bt(\s|$)/i.test(x.name||'')?SUBS[2]:/HFNC/i.test(x.name||'')?SUBS[1]:/monitor|màn hình theo dõi/i.test(x.name||'')?SUBS[3]:SUBS[0];
 const itemsOf=k=>k==='mt'?items.filter(x=>x.kind==='equip'&&x.group==='Máy thở'):k==='equip'?items.filter(x=>x.kind==='equip'&&x.group!=='Máy thở'):items.filter(x=>x.kind===k);
 function listHTML(k){
   const f=F[k], all=itemsOf(k);
@@ -1834,7 +1834,7 @@ function machineIcon(name){
   else if(/bennet/.test(n)) s=cart(40)+R(17,1,30,17,2.5,'#cbd5e1')+screen(20,3,24,13)+R(19,19,26,14,2.5,'#cbd5e1')+R(22,21,20,7,1,'#1e3a8a','stroke="none"')+P('M25 25h6M34 25h5','#93c5fd',1.6)+C(32,30.5,1.8,'#fff')+R(21,34,22,9,2,W)+C(27,38.5,2.2,'#bae6fd')+C(37,38.5,2.2,'#bae6fd');
   else if(/ht70/.test(n)) s=P('M20 12q0-8 12-8t12 8','#334155',3.2)+R(9,11,46,36,9,'#cbd5e1')+R(13,15,38,28,5,W)+screen(17,18,22,15)+C(45,22,3,'#2563eb')+C(45,31,3,'#94a3b8')+R(17,36,30,4,2,G)+P('M16 47v3M48 47v3','#334155',3);
   else if(/hfnc|airvo/.test(n)) s=R(8,24,42,22,6,W)+R(12,28,17,11,2,D,'stroke="none"')+P('M15 34h4l2-3 2 5 2-2h2','#4ade80',1.2)+C(34,34,2,'#22c55e','stroke="none"')+R(33,9,19,18,4,'#dbeafe')+P('M34 20q4-3 9 0t8 0v5q0 1-1 1H35q-1 0-1-1z','none',0,'#60a5fa')+P('M37 10C34 0 16 1 15 12S8 20 3 16','#94a3b8',3.2)+P('M37 10C34 0 16 1 15 12S8 20 3 16','#e2e8f0',1.2)+P('M14 46v3M44 46v3','#64748b',3);
-  else if(/bơm tiêm|btđ/.test(n)) s=R(3,18,58,28,4,W)+R(8,8,34,11,2,'#e0f2fe')+P('M14 9v9M20 9v9M26 9v9M32 9v9','#64748b',.9)+R(42,11.5,11,4,.5,'#cbd5e1')+R(53,7,3.5,13,1,'#94a3b8')+P('M8 13.500H3.500','#64748b',1.6)+R(7,23,27,13,1.5,'#14532d','stroke="none"')+P('M11 27h9M11 32h16','#86efac',1.8)+C(40,28,3,'#22c55e')+C(48,28,3,'#ef4444')+C(55,28,2.6,'#e2e8f0')+R(8,39,48,3,1.5,'#38bdf8','stroke="none"');
+  else if(/bơm tiêm|btđ|(^|\s)bt(\s|$)/.test(n)) s=R(3,18,58,28,4,W)+R(8,8,34,11,2,'#e0f2fe')+P('M14 9v9M20 9v9M26 9v9M32 9v9','#64748b',.9)+R(42,11.5,11,4,.5,'#cbd5e1')+R(53,7,3.5,13,1,'#94a3b8')+P('M8 13.500H3.500','#64748b',1.6)+R(7,23,27,13,1.5,'#14532d','stroke="none"')+P('M11 27h9M11 32h16','#86efac',1.8)+C(40,28,3,'#22c55e')+C(48,28,3,'#ef4444')+C(55,28,2.6,'#e2e8f0')+R(8,39,48,3,1.5,'#38bdf8','stroke="none"');
   else if(/monitor|theo dõi/.test(n)) s=R(5,4,54,39,5,W)+screen(9,8,35,30)+P('M48 13h7','#4ade80',3)+P('M48 21h7','#facc15',3)+P('M48 29h7','#22d3ee',3)+C(51.5,36,2.2,'#94a3b8')+P('M26 43l-3 6h18l-3-6','#64748b',1.3,G);
   else if(/lọc máu|prisma/.test(n)) s=P('M32 2v9M19 4h26','#64748b',1.6)+R(17,5,8,12,2,'#fef08a')+R(39,5,8,12,2,'#bfdbfe')+R(21,9,22,13,2,G)+screen(23,10.500,18,10)+R(15,22,34,23,4,W)+C(24,30,5,'#e2e8f0')+C(40,30,5,'#e2e8f0')+P('M24 26v8M36 30h8','#475569',1.5)+P('M19 17q-9 8 5 13M45 17q9 8-5 13','#dc2626',1.6)+R(29,27,6,15,3,'#fecaca')+P('M18 45v3M46 45v3','#475569',3);
   else if(/ecmo/.test(n)) s=cart(37)+R(16,3,32,17,2.5,G)+screen(19,5,26,13)+R(14,22,36,16,3,W)+C(24,30,5.5,'#fca5a5')+C(24,30,2,'#fff')+R(35,25,11,10,2,'#e0f2fe')+P('M24 24q4-6 11 1','#dc2626',2.2)+P('M24 36q10 8 18-1','#7f1d1d',2.2);
@@ -1843,7 +1843,7 @@ function machineIcon(name){
   return `<svg class="micon" viewBox="0 0 64 52" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${s}</svg>`;
 }
 const MDL_KINDS=[[/evita/i,'Evita','EV'],[/savina.*300/i,'Savina300','S3'],[/savina/i,'Savina','SV'],[/oxylog/i,'Oxylog','OX'],[/r860|carescape/i,'GER860','GE'],
-  [/bennet/i,'Bennet','BN'],[/ht70/i,'HT70','HT'],[/hamilton/i,'Hamilton','HM'],[/hfnc|airvo/i,'HFNC','HF'],[/bơm tiêm|btđ/i,'BomTiem','BT'],
+  [/bennet/i,'Bennet','BN'],[/ht70/i,'HT70','HT'],[/hamilton/i,'Hamilton','HM'],[/hfnc|airvo/i,'HFNC','HF'],[/bơm tiêm|btđ|(^|\s)bt(\s|$)/i,'BomTiem','BĐ'],
   [/monitor|theo dõi/i,'Monitor','M'],[/lọc máu|lọc liên tục|prisma/i,'LocMau','ML'],[/sốc điện|defib/i,'SocDien','SĐ']];
 const mdlKind=x=>MDL_KINDS.find(k=>k[0].test(x.name||''));
 const mdlInitials=d=>String(d||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
@@ -1875,8 +1875,8 @@ function mdlUnitBrandName(m){
   if(b==='BB') return 'Máy lọc liên tục (B. Braun)';
   return mdlShort(m.x.name);
 }
-const mdlCat=x=>/bơm tiêm/i.test(x.name)?'pump':/monitor/i.test(x.name)?'mon':isVent(x)?'vent':'other';
-const mdlShort=n=>String(n||'').replace(/^Drager\s+/i,'').replace('Bơm tiêm điện','BT').replace('Máy lọc máu ','');
+const mdlCat=x=>/bơm tiêm|btđ|(^|\s)bt(\s|$)/i.test(x.name)?'pump':/monitor/i.test(x.name)?'mon':isVent(x)?'vent':'other';
+const mdlShort=n=>String(n||'').replace(/^Drager\s+/i,'').replace('Bơm tiêm điện','BĐ').replace('Máy lọc máu ','');
 /* Tách mỗi loại máy thành từng đơn vị theo đúng số liệu: cho mượn, hỏng, đang dùng, còn trống, mượn về.
    Máy mượn đã gán giường được tính là đang dùng trước, để kéo máy mượn vào giường thì đúng máy mượn hiện ở đó. */
 function mdlUnits(x){
@@ -1899,7 +1899,7 @@ function mdlUnits(x){
     units.push(m);
   }
   const ab=mdlAbbr(x);
-  const ucs=Array.isArray(x.unitCodes)?x.unitCodes.map(c=>String(c).replace(/^BTĐ-/,'BT-')):null; /* migrate mã cũ BTĐ-xx -> BT-xx, giữ liên kết giường */
+  const ucs=Array.isArray(x.unitCodes)?x.unitCodes.map(c=>String(c).replace(/^BTĐ-/,'BĐ-').replace(/^BT-/,'BĐ-')):null; /* migrate mã cũ BTĐ-xx/BT-xx -> BĐ-xx, giữ liên kết giường */
   units.forEach((m,i)=>{ m.no=i+1; m.key=x.id+'|'+i; m.code=m.bor?ab+'·'+mdlInitials(m.bor):(ucs&&ucs[i]?ucs[i]:ab+'-'+String(i+1).padStart(2,'0')); });
   return units;
 }
@@ -2112,14 +2112,14 @@ function mdlBedChip(m){
   const t=/hfnc/i.test(m.x.name)?'hfnc':{pump:'pump',mon:'monitor'}[mdlCat(m.x)]||'vent';
   return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(mdlUnitTitle(m))}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlUnitIcon(m)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
 }
-/* Render các máy trên 1 giường: máy thở/monitor/máy khác hiện chip riêng; BTĐ gom badge "BT ×N" (nhiều BTĐ/giường) với nút × trả lẻ từng BTĐ về kho */
+/* Render các máy trên 1 giường: máy thở/monitor/máy khác hiện chip riêng; BTĐ gom badge "BĐ ×N" (nhiều BTĐ/giường) với nút × trả lẻ từng BTĐ về kho */
 function mdlBedUnitsHtml(list){
   const pumps=list.filter(m=>mdlCat(m.x)==='pump');
   let h=list.filter(m=>mdlCat(m.x)!=='pump').map(mdlBedChip).join('');
   if(pumps.length===1) h+=mdlBedChip(pumps[0]);
   else if(pumps.length>1){
     const bed=(pumps.find(m=>m.bed)||{}).bed||'';
-    h+=`<div class="bm pump btđAgg" title="BT ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BT sang giường khác, hoặc bấm × để trả từng BT về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BT ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BT ${esc(m.code)} về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
+    h+=`<div class="bm pump btđAgg" title="BĐ ×${pumps.length}${bed?' tại '+mdlBedLabel(bed):''} — kéo từng dòng BĐ sang giường khác, hoặc bấm × để trả từng BĐ về kho">${mdlUnitIcon(pumps[0])}<span class="btđHead">BĐ ×${pumps.length}</span>${pumps.map(m=>`<span class="btđRow" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"` :''}><span>${esc(m.code)}</span>${canWrite()?`<button title="Trả BĐ ${esc(m.code)} về kho" onclick="event.preventDefault();event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</span>`).join('')}</div>`;
   }
   return h;
 }
@@ -2180,7 +2180,7 @@ function modelHTML(){
     const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`:'';
     return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Kéo ô máy từ kho vào đây</div>'}</div>`+roomHtml; }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
-    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BT':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
+    return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
