@@ -1780,6 +1780,28 @@ function mdlIcon(x){
   if(!inner) return machineIcon(x.name);
   return `<svg class="micon" viewBox="${k[1]==='Monitor'?'0 0 64 44':'0 0 48 48'}" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 }
+/* Icon riêng theo từng máy của dòng Máy lọc liên tục: Prismaflex (PF) thân trụ cao hẹp + dải cam trên đỉnh + nhãn PF;
+   B. Braun (BB) đầu màn hình ngang rộng + dải teal + nhãn BB — nhìn lướt qua phân biệt ngay. */
+const MDL_PF_ICON=`<svg class="micon" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M30 18q6 4 4 14" stroke="#5dade2" stroke-width="1.8"/><rect x="18" y="10" width="12" height="30" rx="2" fill="#eaf2f8" stroke="#1f5f8b" stroke-width="2.2"/><rect x="18" y="10" width="12" height="5" fill="#e67e22"/><rect x="21" y="18" width="6" height="6" rx="1" fill="#1b2631"/><text x="24" y="32" font-size="6.5" font-weight="800" fill="#1f5f8b" stroke="none" text-anchor="middle">PF</text><circle cx="24" cy="36.5" r="2.6" fill="#fff" stroke="#1f5f8b" stroke-width="1.6"/><path d="M14 44h20" stroke="#1f5f8b" stroke-width="2.2"/><circle cx="18" cy="45" r="1.7" fill="#1f5f8b" stroke="none"/><circle cx="30" cy="45" r="1.7" fill="#1f5f8b" stroke="none"/></svg>`;
+const MDL_BB_ICON=`<svg class="micon" viewBox="0 0 48 48" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M39 24q5 6 2 16" stroke="#2dd4bf" stroke-width="1.8"/><rect x="5" y="6" width="38" height="15" rx="3" fill="#e0f7f5" stroke="#0f766e" stroke-width="2.2"/><rect x="5" y="6" width="38" height="5" fill="#14b8a6"/><rect x="9" y="13" width="17" height="6" rx="1" fill="#06231f"/><path d="M11 16h3l1.5-1.8 2 3.2 1.5-1.6h4" stroke="#5eead4" stroke-width="1.3"/><text x="34.5" y="18" font-size="7" font-weight="800" fill="#0f766e" stroke="none" text-anchor="middle">BB</text><rect x="16" y="23" width="16" height="17" rx="2" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.1"/><circle cx="24" cy="31.5" r="4" fill="#fff" stroke="#0f766e" stroke-width="1.7"/><path d="M12 44h24" stroke="#0f766e" stroke-width="2.2"/><circle cx="16" cy="45" r="1.7" fill="#0f766e" stroke="none"/><circle cx="32" cy="45" r="1.7" fill="#0f766e" stroke="none"/></svg>`;
+function mdlUnitIcon(m){
+  if(m&&typeof m.code==='string'&&m.code.startsWith('PF-')) return MDL_PF_ICON;
+  if(m&&typeof m.code==='string'&&m.code.startsWith('BB-')) return MDL_BB_ICON;
+  return mdlIcon(m.x);
+}
+function mdlUnitBrand(m){ return m&&typeof m.code==='string'&&m.code.startsWith('PF-')?'PF':m&&typeof m.code==='string'&&m.code.startsWith('BB-')?'BB':''; }
+function mdlUnitTitle(m){
+  const b=mdlUnitBrand(m);
+  if(b==='PF') return `${m.x.name} - Prismaflex (${m.code})`;
+  if(b==='BB') return `${m.x.name} - B. Braun (${m.code})`;
+  return `${m.x.name} (${m.code})`;
+}
+function mdlUnitBrandName(m){
+  const b=mdlUnitBrand(m);
+  if(b==='PF') return 'Máy lọc liên tục (Prismaflex)';
+  if(b==='BB') return 'Máy lọc liên tục (B. Braun)';
+  return mdlShort(m.x.name);
+}
 const mdlCat=x=>/bơm tiêm/i.test(x.name)?'pump':/monitor/i.test(x.name)?'mon':isVent(x)?'vent':'other';
 const mdlShort=n=>String(n||'').replace(/^Drager\s+/i,'').replace('Bơm tiêm điện','BTĐ').replace('Máy lọc máu ','');
 /* Tách mỗi loại máy thành từng đơn vị theo đúng số liệu: cho mượn, hỏng, đang dùng, còn trống, mượn về.
@@ -1977,11 +1999,11 @@ function mdlCell(m){
   const drag=canWrite()&&(m.st==='ready');
   const corner=!canWrite()?'':m.st==='lent'?`<button class="xCorner" title="Nhận máy từ ${esc(m.dept)} về kho" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`
     :(m.bor&&m.st==='ready')?`<button class="xCorner" title="Trả máy mượn về ${esc(m.bor)}" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`:'';
-  return `<div class="cell ${m.st}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="Ô số ${m.no} — ${esc(m.x.name)}: ${esc(mdlStateText(m))}" ${drag?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="mdlPick('${m.key}')">${corner}<span class="ic">${mdlIcon(m.x)}</span><span class="pos">${m.no}</span><span class="lbl">${esc(lbl)}</span></div>`;
+  return `<div class="cell ${m.st}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="Ô số ${m.no} — ${esc(mdlUnitTitle(m))}: ${esc(mdlStateText(m))}" ${drag?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="mdlPick('${m.key}')">${corner}<span class="ic">${mdlUnitIcon(m)}</span><span class="pos">${m.no}</span><span class="lbl">${esc(lbl)}${mdlUnitBrand(m)?' · '+mdlUnitBrand(m):''}</span></div>`;
 }
 function mdlBedChip(m){
   const t=/hfnc/i.test(m.x.name)?'hfnc':{pump:'pump',mon:'monitor'}[mdlCat(m.x)]||'vent';
-  return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(m.x.name)}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlIcon(m.x)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
+  return `<div class="bm ${t}${m.bor?' bor':''}${mdlSel===m.key?' sel':''}" title="${esc(mdlUnitTitle(m))}${m.bor?' · mượn của '+esc(m.bor):''}" ${canWrite()?`draggable="true" ondragstart="mdlStart(event,'${m.key}')"`:''} onclick="event.stopPropagation();mdlPick('${m.key}')">${mdlUnitIcon(m)}<span>${esc(m.code)}</span>${canWrite()?`<button class="bmX" title="Trả về kho" onclick="event.stopPropagation();mdlReturnBed('${m.key}')">×</button>`:''}</div>`;
 }
 function mdlActionBar(){
   const m=mdlSel&&mdlUnitMap.get(mdlSel); if(!m){ mdlSel=null; return ''; }
@@ -1996,7 +2018,7 @@ function mdlActionBar(){
     else b=btn('orange','➜ Cho khoa khác mượn',`mdlLend('${id}')`)+btn('red','⚠ Báo hư',`mdlBroken('${k}',1)`)+btn('orange','🔧 Gửi sửa (Phòng vật tư)',`mdlSendPvOpen('${k}')`);
     b+=btn('grey','✏️ Số liệu',`mdlOpen('${id}')`);
   }
-  return `<div class="cellAction">${mdlIcon(m.x)}<b>Ô số ${m.no} — ${esc(m.x.name)} (${esc(m.code)})</b><span>${esc(mdlStateText(m))}</span>${b}${btn('grey','✕ Đóng',`mdlPick('${k}')`)}${canWrite()&&(m.st==='ready'||m.st==='used')?'<small>Bấm một giường để đưa máy vào giường đó.</small>':''}</div>`;
+  return `<div class="cellAction">${mdlUnitIcon(m)}<b>Ô số ${m.no} — ${esc(mdlUnitTitle(m))}</b><span>${esc(mdlStateText(m))}</span>${b}${btn('grey','✕ Đóng',`mdlPick('${k}')`)}${canWrite()&&(m.st==='ready'||m.st==='used')?'<small>Bấm một giường để đưa máy vào giường đó.</small>':''}</div>`;
 }
 function mdlDeptCards(){
   const out=mdlUnitList.filter(m=>m.st==='lent');
@@ -2005,16 +2027,16 @@ function mdlDeptCards(){
   return names.map(d=>{ const list=out.filter(m=>m.dept===d);
     return `<div class="dept" data-dept="${esc(d)}" onclick="mdlClickDept(this)" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropDept(event,this)"`:''}>
       <div class="dhead"><span class="av">${esc(mdlInitials(d))}</span><span><b>${esc(d)}</b><small>đang giữ ${list.length} máy của khoa mình</small></span></div>
-      <div class="dchips">${list.length?list.map(m=>`<span class="mchip" title="${esc(m.x.name)}">${mdlIcon(m.x)} ${esc(m.code==='PF-01'?'Máy lọc liên tục (Prismaflex)':mdlShort(m.x.name))} <small>${esc(m.code)}${m.who?' · '+esc(m.who):''}</small>${canWrite()?`<button title="Nhận máy về kho" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`:''}</span>`).join(''):'<div class="dropHint">⤵ Kéo ô máy từ kho vào khoa này</div>'}</div></div>`; }).join('');
+      <div class="dchips">${list.length?list.map(m=>`<span class="mchip" title="${esc(mdlUnitTitle(m))}">${mdlUnitIcon(m)} ${esc(mdlUnitBrandName(m))} <small>${esc(m.code)}${m.who?' · '+esc(m.who):''}</small>${canWrite()?`<button title="Nhận máy về kho" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`:''}</span>`).join(''):'<div class="dropHint">⤵ Kéo ô máy từ kho vào khoa này</div>'}</div></div>`; }).join('');
 }
 function mdlBorrowList(){
   const list=mdlUnitList.filter(m=>m.bor).sort((a,b)=>a.bor.localeCompare(b.bor,'vi'));
-  return `<div class="lentTitle">Máy mình đang mượn của khoa khác (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" onclick="mdlPick('${m.key}')">${mdlIcon(m.x)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>← ${esc(m.bor)} · ${m.st==='used'?(m.bed?esc(mdlBedLabel(m.bed)):'Đang dùng'):'Trong kho'}</small></span>${canWrite()?`<button title="${m.st==='used'?'Trả máy về kho':'Trả máy cho '+esc(m.bor)}" onclick="event.stopPropagation();${m.st==='used'?'mdlReturnBed':'mdlBack'}('${m.key}')">×</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa mượn máy của khoa nào.</div>');
+  return `<div class="lentTitle">Máy mình đang mượn của khoa khác (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" onclick="mdlPick('${m.key}')">${mdlUnitIcon(m)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>← ${esc(m.bor)} · ${m.st==='used'?(m.bed?esc(mdlBedLabel(m.bed)):'Đang dùng'):'Trong kho'}</small></span>${canWrite()?`<button title="${m.st==='used'?'Trả máy về kho':'Trả máy cho '+esc(m.bor)}" onclick="event.stopPropagation();${m.st==='used'?'mdlReturnBed':'mdlBack'}('${m.key}')">×</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa mượn máy của khoa nào.</div>');
 }
 function mdlPvList(){
   const list=mdlUnitList.filter(m=>m.st==='broken'&&m.pv);
   const dstr=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.split('-').reverse().join('/'):d;
-  return `<div class="lentTitle">🔧 Đang sửa tại Phòng vật tư (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" title="Ô số ${m.no} — ${esc(m.x.name)}: ${esc(mdlStateText(m))}">${mdlIcon(m.x)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>Lý do hỏng: ${esc(m.pv.reason||'—')}<br>Ngày gửi: ${esc(dstr(m.pv.date)||'—')} · Kỹ sư tiếp nhận: ${esc(m.pv.engineer||'—')}</small></span>${canWrite()?`<button class="pvBtn" title="Nhận máy về kho (Sẵn sàng)" onclick="event.stopPropagation();mdlReceivePv('${m.key}')">✓ Nhận về</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa có máy nào gửi sửa.</div>');
+  return `<div class="lentTitle">🔧 Đang sửa tại Phòng vật tư (${list.length})</div>`+(list.length?list.map(m=>`<div class="lentRow" title="Ô số ${m.no} — ${esc(m.x.name)}: ${esc(mdlStateText(m))}">${mdlUnitIcon(m)}<span><b>${esc(m.code)}</b> ${esc(m.x.name)}<small>Lý do hỏng: ${esc(m.pv.reason||'—')}<br>Ngày gửi: ${esc(dstr(m.pv.date)||'—')} · Kỹ sư tiếp nhận: ${esc(m.pv.engineer||'—')}</small></span>${canWrite()?`<button class="pvBtn" title="Nhận máy về kho (Sẵn sàng)" onclick="event.stopPropagation();mdlReceivePv('${m.key}')">✓ Nhận về</button>`:''}</div>`).join(''):'<div class="muted" style="font-size:11px">Chưa có máy nào gửi sửa.</div>');
 }
 let mdlUnitList=[];
 function modelHTML(){
