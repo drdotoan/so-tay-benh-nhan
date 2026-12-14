@@ -472,7 +472,7 @@ function startApp(){
   document.getElementById('logout').style.display=DEMO?'none':'inline-block';
   document.getElementById('btnHand').style.display=canWrite()?'inline-block':'none';
   document.getElementById('who').textContent=DEMO?'Chế độ dùng thử · chưa bật đăng nhập · dữ liệu chỉ lưu trên máy này':`${me.name} · ${ROLE_NAME[role]}${canWrite()?'':' (chỉ xem)'}`;
-  if(role==='leader') tab='dash';
+  if(role==='leader'){ tab='dash'; saveTab(tab); } else restoreTab();
   db.collection('items').onSnapshot(s=>{
     items=s.docs.map(d=>({id:d.id,...d.data()}));
     migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog();
@@ -550,7 +550,23 @@ function render(force){
   if(bN) bN.style.display=mtOn&&role==='admin'?'inline-block':'none';
 }
 if(document.addEventListener) document.addEventListener('focusout',()=>{ if(pending) setTimeout(render,200); });
-function go(k){ tab=k; render(); }
+/* Lưu tab đang mở để F5/Refresh không quay về tab mặc định: ghi URL hash + local/sessionStorage, tải lại trang thì khôi phục */
+const TAB_KEY='vt_tab';
+function validTab(k){ if(!k) return false; return TABS.some(t=>t[0]===k)||(role==='admin'&&k==='users'); }
+function saveTab(k){
+  try{ localStorage.setItem(TAB_KEY,k); }catch(e){}
+  try{ sessionStorage.setItem(TAB_KEY,k); }catch(e){}
+  try{ if(location.hash!=='#'+k) history.replaceState(null,'','#'+k); }catch(e){ try{ location.hash='#'+k; }catch(_){} }
+}
+function restoreTab(){
+  let k='';
+  try{ k=(location.hash||'').replace(/^#/,''); }catch(e){}
+  if(!validTab(k)){ try{ k=localStorage.getItem(TAB_KEY)||sessionStorage.getItem(TAB_KEY)||''; }catch(e){ k=''; } }
+  if(validTab(k)) tab=k;
+  return tab;
+}
+function go(k){ tab=k; saveTab(k); render(); }
+window.addEventListener('hashchange',()=>{ let k=''; try{ k=(location.hash||'').replace(/^#/,''); }catch(e){} if(k&&k!==tab&&validTab(k)) go(k); });
 /* ---- Duyệt người dùng (chỉ quản trị) ---- */
 function usersHTML(){
   const ord={pending:0,staff:1,leader:2,admin:3,rejected:4};
