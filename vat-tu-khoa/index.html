@@ -1404,6 +1404,14 @@ function openHand(pre){
   document.getElementById('h_kind').value=pre.kind||'drug';
 }
 /* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
+/* Chạy một lời gọi máy chủ với hạn chờ: quá hạn ném lỗi có code 'timeout' để cảnh báo rõ thay vì treo vô hạn */
+function withTimeout(p,ms){ return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(new Error('quá thời gian chờ kết nối máy chủ'),{code:'timeout'})),ms||10000))]); }
+/* Hiện dòng cảnh báo kiểm tra khóa bàn giao ngay trong hộp xem trước (không chặn việc xem trước) */
+function showHandLockWarn(msg,conflict){
+  const el=document.getElementById('handLockWarn'); if(!el) return;
+  el.textContent='⚠ '+msg; el.style.display='block';
+  el.style.background=conflict?'#fef3c7':'#eef2ff'; el.style.borderColor=conflict?'#f59e0b':'#93c5fd'; el.style.color=conflict?'#92400e':'#1e40af';
+}
 async function previewHand(){
   try{
     /* Đọc form an toàn: thiếu phần tử (dialog vừa re-render) thì coi như trống, không ném TypeError làm chết nút bấm */
@@ -1414,26 +1422,39 @@ async function previewHand(){
     if(!f.giao) return alert('Chưa xác định được người giao (tài khoản đăng nhập).');
     /* Người nhận và người bàn giao không thể là cùng một người */
     if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
-    let lk;
-    try{ lk=await Promise.race([acquireHandLock(f.kind),new Promise((_,rej)=>setTimeout(()=>rej(new Error('quá thời gian chờ kết nối máy chủ')),10000))]); }
-    catch(e){ return alert('Không kiểm tra được trạng thái bàn giao: '+((e&&e.message)||e)+'\nVui lòng kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi thử lại.'); }
-    if(!lk.ok){ const hm=new Date(lk.at).toTimeString().slice(0,5);
-      return alert(`${lk.by||'Người khác'} đang bàn giao "${KIND_NAME[f.kind]}" (từ ${hm}). Hãy chờ họ xong rồi bàn giao, hoặc chọn loại khác.`); }
+    /* Không chờ kiểm tra khóa trên máy chủ ở đây: bản xem trước dựng ngay từ state hiện có trên máy (items/loans/handovers đã tải),
+       việc giữ khóa bàn giao chuyển xuống chạy nền sau khi hộp xem trước đã mở, lỗi của nó chỉ thành dòng cảnh báo nhỏ */
     const kind=f.kind, cats=[kind];
     /* Snapshot giữ nguyên mảng beds theo từng máy (nhiều thiết bị cùng giường có nhiều phần tử trùng tên giường) để bản xem trước khớp dữ liệu giường/kho hiện tại */
     const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),beds:Array.isArray(x.beds)?x.beds.slice():[],out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
     const tgBG=f.tg||nowDT();
     const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:(me&&me.name)||f.giao||'',items:snap};
-    pendingHand={rec,form:f};
+    pendingHand={rec,form:f,lockWarn:'',lockConflict:''}; const ph=pendingHand;
     openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
       <div id="docprev" style="max-height:55vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
+      <div id="handLockWarn" style="display:none;margin-top:8px;padding:8px 10px;border:1px solid;border-radius:8px;font-size:12.5px"></div>
       <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Bấm "Lưu" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
       <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button type="button" class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
       <button type="button" class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button type="button" class="btn" onclick="confirmHand()">Lưu</button></div>`);
     document.getElementById('dlg').style.zIndex='1002'; /* lớp xem trước nổi trên cả modal bàn giao (overlay 1000, khung modal 1001) */
     renderDocPreview(rec); /* mở dialog trước rồi mới vẽ nội dung để ô xem trước luôn tồn tại khi render */
+    /* Kiểm tra khóa bàn giao trên Firestore ở nền (sau khi bản xem trước đã mở): lỗi/timeout/trùng chỉ thành dòng cảnh báo trong hộp xem trước, kèm mã lỗi gốc qua console.error */
+    (async()=>{
+      try{
+        const lk=await withTimeout(acquireHandLock(kind),10000);
+        if(lk&&lk.ok) return;
+        const hm=lk&&lk.at?new Date(lk.at).toTimeString().slice(0,5):'';
+        const msg=`${(lk&&lk.by)||'Người khác'} đang bàn giao "${KIND_NAME[kind]||kind}"${hm?` (từ ${hm})`:''}. Vẫn xem trước được, nhưng bấm Lưu lúc này có thể trùng bàn giao — hãy chờ người kia xong hoặc bấm "Sửa lại" để chọn loại khác.`;
+        if(pendingHand===ph){ ph.lockConflict=msg; showHandLockWarn(msg,true); }
+      }catch(e){
+        console.error('[previewHand] Kiểm tra trạng thái bàn giao thất bại:', {code:e&&e.code,message:e&&e.message}, e);
+        const msg=`Chưa kiểm tra được trạng thái bàn giao từ máy chủ (${(e&&(e.code||e.message))||e}). Bản xem trước vẫn mở từ dữ liệu trên máy; hệ thống sẽ kiểm tra lại khi bấm Lưu.`;
+        if(pendingHand===ph){ ph.lockWarn=msg; showHandLockWarn(msg,false); }
+      }
+    })();
   }catch(e){
-    alert('Không mở được bản xem trước.\n'+((e&&e.message)||e)+'\nVui lòng thử lại, hoặc kiểm tra kết nối mạng và tắt trình chặn quảng cáo (AdBlock) cho trang này.');
+    console.error('[previewHand] Không mở được bản xem trước:', {code:e&&e.code,message:e&&e.message}, e);
+    alert('Không mở được bản xem trước.\n'+((e&&(e.code||e.message))||e)+'\nVui lòng thử lại, hoặc kiểm tra kết nối mạng và tắt trình chặn quảng cáo (AdBlock) cho trang này.');
   }
 }
 /* Xem trước = chính file Word sẽ gửi lên Drive, đọc lại ngay trên máy (mammoth) */
@@ -1496,7 +1517,21 @@ function exportPreviewHand(){
 /* Bước 2: người dùng đã đồng ý, mới ghi và đẩy lên Drive */
 async function confirmHand(){
   if(!pendingHand) return;
-  const rec=pendingHand.rec, kind=rec.cats[0]; pendingHand=null;
+  const rec=pendingHand.rec, kind=rec.cats[0];
+  /* Xác minh khóa bàn giao ngay trước khi lưu (bản xem trước cố ý mở không chờ bước này): trùng người khác hoặc chưa kiểm tra được với máy chủ thì dừng tại đây và giữ nguyên bản xem trước */
+  if(pendingHand.lockConflict) return alert('Chưa lưu được bàn giao:\n'+pendingHand.lockConflict);
+  if(!myLockKind){
+    try{
+      const lk=await withTimeout(acquireHandLock(kind),10000);
+      if(!lk.ok){ const hm=lk&&lk.at?new Date(lk.at).toTimeString().slice(0,5):'';
+        const msg=`${lk.by||'Người khác'} đang bàn giao "${KIND_NAME[kind]||kind}"${hm?` (từ ${hm})`:''}. Hãy chờ người kia bàn giao xong, quay lại Sửa lại, hoặc chọn loại bàn giao khác.`;
+        pendingHand.lockConflict=msg; showHandLockWarn(msg,true); return alert('Chưa lưu được bàn giao:\n'+msg); }
+    }catch(e){
+      console.error('[confirmHand] Kiểm tra trạng thái bàn giao thất bại:', {code:e&&e.code,message:e&&e.message}, e);
+      return alert(`Không kiểm tra được trạng thái bàn giao: ${(e&&(e.code||e.message))||e}\nChưa lưu bàn giao để tránh bị trùng. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi bấm Lưu lại.`);
+    }
+  }
+  pendingHand=null;
   /* Kết nối Drive ngay trong lúc bấm (lần đầu Google hỏi quyền); lỗi Drive không chặn việc ghi bàn giao */
   let driveErr=null;
   if(!DEMO&&!DRIVE_HOOK&&!gTok){ try{ await driveConnect(); }catch(e){ driveErr=e; } }
