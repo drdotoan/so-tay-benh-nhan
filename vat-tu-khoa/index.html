@@ -1417,7 +1417,7 @@ function openHand(pre){
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     ${nhanField}
-    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện)</option></select></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện) — lấy số liệu từ tab Mô hình</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
     ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt (không tính tài khoản đang bàn giao). Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`
@@ -1449,7 +1449,14 @@ async function previewHand(){
        việc giữ khóa bàn giao chuyển xuống chạy nền sau khi hộp xem trước đã mở, lỗi của nó chỉ thành dòng cảnh báo nhỏ */
     const kind=f.kind, cats=[kind];
     /* Snapshot giữ nguyên mảng beds theo từng máy (nhiều thiết bị cùng giường có nhiều phần tử trùng tên giường) để bản xem trước khớp dữ liệu giường/kho hiện tại */
-    const snap=items.filter(x=>inCat(x,kind)).map(x=>({id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),beds:Array.isArray(x.beds)?x.beds.slice():[],out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)}));
+    /* Loại "Máy": số Đang dùng / Hỏng / Cho mượn / Mượn / Còn lại và giường lấy từ tab Mô hình; lỗi thì lùi về số liệu tab Máy thở (cùng nguồn) */
+    let mdlSnap=null;
+    if(kind==='mt'){ try{ mdlSnap=mdlHandSnapAll(); }catch(e){ console.error('[previewHand] Không đọc được số liệu từ tab Mô hình, dùng số liệu tab Máy thở:',e); } }
+    const snap=items.filter(x=>inCat(x,kind)).map(x=>{
+      const base={id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),beds:Array.isArray(x.beds)?x.beds.slice():[],out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)};
+      const m=mdlSnap&&mdlSnap.get(x.id); if(!m) return base;
+      return {...base,inUse:m.inUse,broken:m.broken,out:m.out,in:m.in,free:m.free,beds:m.beds,note:[base.note,m.note].filter(Boolean).join(' · ')};
+    });
     const tgBG=f.tg||nowDT();
     const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:(me&&me.name)||f.giao||'',items:snap};
     pendingHand={rec,form:f,lockWarn:'',lockConflict:''}; const ph=pendingHand;
@@ -2010,6 +2017,23 @@ function mdlLayout(){
     if(bi===undefined){ overflow++; delete m.bed; continue; } m.bed=MDL_ALL_BEDS[bi]; beds[bi].push(m);
   }
   return {rows,all,beds,overflow};
+}
+/* Số liệu bàn giao loại "Máy" lấy từ chính tab Mô hình: mỗi máy là một ô (Sẵn / Đang dùng / Cho mượn / Hỏng / Mượn về) và nằm ở giường nào,
+   nên file bàn giao luôn khớp với những gì Mô hình đang hiển thị. Tab Máy thở + bơm tiêm điện dùng chung nguồn (items + loans) nên cũng khớp theo.
+   Trả về Map id -> {qty,inUse,broken,out,in,free,beds,note}; chỉ đọc, không ghi gì lên Firestore. */
+function mdlHandSnapAll(){
+  const L=mdlLayout(), out=new Map();
+  for(const r of L.rows){
+    const us=r.units, cnt=f=>us.filter(f).length;
+    const used=us.filter(m=>m.st==='used');
+    const beds=used.filter(m=>m.bed).map(m=>m.bed).sort((a,b)=>MDL_BED_ORDER.indexOf(a)-MDL_BED_ORDER.indexOf(b));
+    const noBed=used.length-beds.length, pv=cnt(m=>m.st==='broken'&&m.pv);
+    const parts=[];
+    if(beds.length||noBed) parts.push(`Giường: ${[...beds.map(mdlBedShort),...(noBed?[`${noBed} máy chưa xếp giường`]:[])].join(', ')}`);
+    if(pv) parts.push(`Gửi sửa Phòng vật tư: ${pv}`);
+    out.set(r.x.id,{qty:num(r.x.qty),inUse:used.length,broken:cnt(m=>m.st==='broken'),out:cnt(m=>m.st==='lent'),in:cnt(m=>!!m.bor),free:cnt(m=>m.st==='ready'),beds,note:parts.join(' · ')});
+  }
+  return out;
 }
 
 /* ---- Trạng thái chọn / kéo ---- */
