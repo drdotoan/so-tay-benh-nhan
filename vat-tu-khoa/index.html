@@ -184,11 +184,24 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .splitter{cursor:col-resize;touch-action:none;position:relative}
 .mdl .splitter::after{content:'';position:absolute;left:4px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#cbd5e1}
 .mdl .splitter:hover::after,.mdl .splitter.active::after{background:var(--brand);height:100%;top:0;margin-top:0}
-.mdl .beds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mdl .beds{display:block}
 .mdl .roomCell{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#64748b;background:#eef2f7;border:1.5px dashed #cbd5e1;border-radius:10px;padding:4px;text-align:center}
 .mdl .roomCell.span2{grid-row:span 2}
 .mdl .bed.span2{grid-row:span 2}
 .mdl .roomBed{border-style:dashed}
+/* Khối phòng: gom giường theo phòng thực tế (107/108/109/Hành lang/Lọc máu/lẻ), mỗi phòng một màu tint nhẹ + tiêu đề kèm số giường có máy */
+.mdl .roomGroup{border:1.5px solid;border-radius:12px;padding:6px;margin-bottom:8px}
+.mdl .roomHead{font-size:12px;font-weight:700;margin:0 0 5px 1px}
+.mdl .roomBeds{display:grid;gap:5px}
+.mdl .roomBeds.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mdl .roomBeds.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mdl .roomGroup .bed{min-height:98px}
+.mdl .roomGroup.r107{background:#eff6ff;border-color:#bfdbfe}.mdl .roomGroup.r107 .roomHead{color:#1d4ed8}
+.mdl .roomGroup.r108{background:#f0fdfa;border-color:#99f6e4}.mdl .roomGroup.r108 .roomHead{color:#0f766e}
+.mdl .roomGroup.r109{background:#eef2ff;border-color:#c7d2fe}.mdl .roomGroup.r109 .roomHead{color:#4338ca}
+.mdl .roomGroup.rhl{background:#fffbeb;border-color:#fde68a}.mdl .roomGroup.rhl .roomHead{color:#b45309}
+.mdl .roomGroup.rlm{background:#fff1f2;border-color:#fecdd3}.mdl .roomGroup.rlm .roomHead{color:#be123c}
+.mdl .roomGroup.rle{background:#faf5ff;border-color:#e9d5ff}.mdl .roomGroup.rle .roomHead{color:#7e22ce}
 .mdl .bed{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 4px;min-height:122px;min-width:0;display:flex;flex-flow:row wrap;gap:4px;align-items:flex-start;align-content:flex-start}
 .mdl .bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
 .mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center;flex:0 0 100%}
@@ -265,7 +278,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:1100px){.mdl .mgrid{grid-template-columns:minmax(0,1fr) 12px minmax(0,1.25fr);grid-template-rows:minmax(0,1.6fr) minmax(0,1fr);row-gap:10px}.mdl .splitter:nth-of-type(4){display:none}.mdl .mcol.dcol{grid-column:1/-1}}
 @media(max-width:700px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}.mdl .mrow{grid-template-columns:minmax(0,1fr)}.mdl .cells{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v1 · 17:53</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v2 · 18:01</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -1900,6 +1913,15 @@ const MDL_ROOMS={'HL1':{label:'106',span:2},'HL3':{label:'LM1',span:1},'HL4':{la
 /* Ô phòng 106/LM1/LM2/110 cũng là giường đặt máy được (đúng vị trí cột hành lang trên sơ đồ), không chỉ là nhãn phòng */
 const MDL_ROOM_BEDS=['106','LM1','LM2','110'];
 const MDL_ALL_BEDS=[...MDL_LAYOUT,...MDL_ROOM_BEDS];
+/* Khối phòng hiển thị ở cột Giường bệnh: gom đủ 28 giường theo phòng thực tế, mỗi khối một màu tint (CSS .roomGroup.r107...) — thứ tự giường trong khối là thứ tự hiển thị, dữ liệu gắn giường vẫn theo từng bed id như cũ */
+const MDL_ROOM_GROUPS=[
+  {title:'Phòng 107', cls:'r107', beds:['1','2','3','4','5','6']},
+  {title:'Phòng 108', cls:'r108', beds:['7','8','9','10','11','12']},
+  {title:'Phòng 109', cls:'r109', beds:['13','14','15','16','17','18']},
+  {title:'Hành lang', cls:'rhl', beds:['HL1','HL2','HL3','HL4','HL5','HL6']},
+  {title:'Phòng Lọc máu', cls:'rlm', beds:['LM1','LM2']},
+  {title:'Phòng lẻ', cls:'rle', beds:['106','110'], labels:{'106':'Phòng 106','110':'Phòng 110'}},
+];
 function mdlBedName(v){
   if(v===null||v===undefined||v==='') return null;
   const s0=String(v).trim().toUpperCase();
@@ -2346,10 +2368,13 @@ function modelHTML(){
   const pvN=n(m=>m.st==='broken'&&m.pv);
   const sum=pill('','Cơ số',L.rows.reduce((a,r)=>a+(num(r.x.qty)||0),0))+pill('ready','Sẵn sàng',n(m=>m.st==='ready'))+pill('vent','Máy thở sẵn sàng',n(m=>m.st==='ready'&&isVent(m.x)))+pill('used','Đang dùng',n(m=>m.st==='used'))+pill('lent','Cho mượn',n(m=>m.st==='lent'))+pill('broken','Bị hư',`${n(m=>m.st==='broken')}${pvN?` (${pvN} gửi PV)`:''}`)+pill('borrow','Mượn về',n(m=>m.bor));
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===3&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){}
-  const beds=MDL_LAYOUT.map((bn,i)=>{ const b=L.beds[i], room=MDL_ROOMS[bn];
-    const roomBed=room?(L.beds[MDL_ALL_BEDS.indexOf(room.label)]||[]):[];
-    const roomHtml=room?`<div class="bed roomBed${room.span===2?' span2':''}" data-bed-id="${esc(room.label)}" onclick="mdlClickBed('${room.label}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${room.label}')"`:''}><div class="bn">${esc(room.label)}</div>${mdlBedUnitsHtml(roomBed)}${roomBed.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`:'';
-    return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`+roomHtml; }).join('');
+  /* Ô giường: cùng một mẫu cho mọi giường trong mọi khối phòng — data-bed-id + dragover/drop/click giữ nguyên, chỉ vị trí hiển thị đổi */
+  const bedCellHtml=(bn,label)=>{ const b=L.beds[MDL_ALL_BEDS.indexOf(bn)]||[];
+    return `<div class="bed" data-bed-id="${esc(bn)}" onclick="mdlClickBed('${bn}')" ${canWrite()?`ondragover="mdlOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="mdlDropBed(event,'${bn}')"`:''}><div class="bn">${esc(label||bn)}</div>${mdlBedUnitsHtml(b)}${b.length?'':'<div class="dropHint">⤵ Thả máy vào đây</div>'}</div>`; };
+  const beds=MDL_ROOM_GROUPS.map(g=>{
+    const usedN=g.beds.filter(bn=>(L.beds[MDL_ALL_BEDS.indexOf(bn)]||[]).length>0).length;
+    return `<div class="roomGroup ${g.cls}"><div class="roomHead">${esc(g.title)} <span style="font-weight:400;font-size:11px">(${usedN}/${g.beds.length})</span></div><div class="roomBeds ${g.beds.length===2?'c2':'c3'}">${g.beds.map(bn=>bedCellHtml(bn,g.labels?g.labels[bn]:null)).join('')}</div></div>`;
+  }).join('');
   const store=L.rows.map(r=>{ const k=mdlKind(r.x);
     return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).sort((a,b)=>mdlStRank(a)-mdlStRank(b)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
