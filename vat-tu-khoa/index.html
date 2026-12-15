@@ -1333,12 +1333,14 @@ async function seedAll(){
 /* ---- Bàn giao ca ---- */
 const tmOf=t=>t?(t.toDate?t.toDate():new Date(t)).getTime():0;
 const CATS={drug:'Thuốc',sup:'Vật tư',mt:MTL};
-const catOf=it=>it.kind==='drug'?'Thuốc':it.kind==='sup'?'Vật tư':it.group==='Máy thở'?(/bơm tiêm điện/i.test(it.name||'')?'Bơm tiêm điện':/HFNC/i.test(it.name||'')?'HFNC (không xâm nhập)':'Máy thở'):'Máy khác';
-const isMtCat=c=>c==='Máy thở'||c==='Bơm tiêm điện'||c==='HFNC (không xâm nhập)';
-const inCat=(x,c)=>c==='mt'?(x.kind==='equip'&&x.group==='Máy thở'):c==='drug'?x.kind==='drug':c==='sup'?x.kind==='sup':false;
+/* Monitor và Máy lọc liên tục (nhóm Máy khác) cũng bàn giao chung loại "Máy" cùng máy thở/bơm tiêm điện, số liệu lấy từ tab Mô hình */
+const MT_EXTRA=x=>x.kind==='equip'&&x.group!=='Máy thở'&&/monitor|lọc liên tục/i.test(x.name||'');
+const catOf=it=>it.kind==='drug'?'Thuốc':it.kind==='sup'?'Vật tư':it.group==='Máy thở'?(/bơm tiêm điện/i.test(it.name||'')?'Bơm tiêm điện':/HFNC/i.test(it.name||'')?'HFNC (không xâm nhập)':'Máy thở'):MT_EXTRA(it)?(/monitor/i.test(it.name||'')?'Monitor':'Máy lọc liên tục'):'Máy khác';
+const isMtCat=c=>c==='Máy thở'||c==='Bơm tiêm điện'||c==='HFNC (không xâm nhập)'||c==='Monitor'||c==='Máy lọc liên tục';
+const inCat=(x,c)=>c==='mt'?((x.kind==='equip'&&x.group==='Máy thở')||MT_EXTRA(x)):c==='drug'?x.kind==='drug':c==='sup'?x.kind==='sup':false;
 const csvCell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại']};
-const CORD=c=>['Thuốc','Vật tư','Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Máy khác'].indexOf(c);
+const CORD=c=>['Thuốc','Vật tư','Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy lọc liên tục','Máy khác'].indexOf(c);
 const handCols=it=>isMtCat(catOf(it))?HAND_COLS.mt:HAND_COLS.other;
 function handRowVals(it){
   return isMtCat(catOf(it))?[it.qty??'',it.inUse??'',it.broken??'',it.out||'',it.in||'',it.free??'']
@@ -1417,7 +1419,7 @@ function openHand(pre){
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     ${nhanField}
-    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện) — lấy số liệu từ tab Mô hình</option></select></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
     ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt (không tính tài khoản đang bàn giao). Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`
@@ -1575,7 +1577,7 @@ async function confirmHand(){
     setTimeout(async()=>{ try{ for(const [n,bytes] of handFilesOf([rec])) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
 }
-const HPARTS=[['thuoc','Thuốc',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện'],'mt']];
+const HPARTS=[['thuoc','Thuốc',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy lọc liên tục'],'mt']];
 const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /* mỗi loại bàn giao ra một file Word: [tên file, nội dung] */
 /* mỗi lần bàn giao ra một file Word riêng, tên có giờ: ban-giao-thuoc-2026-11-29-0807.docx */
