@@ -422,8 +422,10 @@ function heatHTML(k){
     const st='background:#eaeff4;color:#28323c';
     return `<td style="${st}" title="Cơ số mặc định của khoa${role==='admin'?' — admin sửa qua nút ⋯ → Sửa':''}"><div class="va">${d.tot}</div></td>`; };
   const dupKeySet=new Set(dupGroups(items).filter(g=>data.some(d=>nameKey(d.x.name)===nameKey(g[0].name))).map(g=>nameKey(g[0].name)));
+  /* Giường của từng máy ngay trong bảng Máy: cùng nguồn beds[]/phiếu mượn với tab Mô hình nên kéo thả ở Mô hình là bảng này cập nhật theo snapshot, không cần tải lại trang */
+  const bedLine=d=>{ if(isSup) return ''; const bs=[...bedsOf(d.x),...openLoans().filter(l=>l.itemId===d.x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).map(l=>mdlBedName(l.bed))]; return bs.length?`<div class="sub">Giường: ${esc(bs.map(mdlBedShort).join(', '))}</div>`:''; };
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}" data-n="${nrm(d.x.name)}">
-    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
+    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}')">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${bedLine(d)}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
     ${qtyCell(d)}${numCell(d,isSup?'used':'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng'+(((d.x.pv||[]).filter(Boolean).length)?` (${(d.x.pv||[]).filter(Boolean).length} gửi PV)`:''))}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
   const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"${t.fr<0?' title="Tổng Còn trống âm: kiểm tra lại các máy đang âm ở trên"':''}>${t.fr<0?'<span style="color:#b3261e;font-size:16px;margin-right:3px">⚠</span>':''}<b>${t.fr}</b></td></tr>`;
@@ -494,7 +496,7 @@ function startApp(){
   if(role==='leader'){ tab='dash'; saveTab(tab); } else restoreTab();
   db.collection('items').onSnapshot(s=>{
     items=s.docs.map(d=>({id:d.id,...d.data()}));
-    migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog(); scheduleAutoBeds(); scheduleMergeLLT(); schedulePvConvert();
+    migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog(); scheduleAutoBeds(); scheduleReconcileBeds(); scheduleMergeLLT(); schedulePvConvert();
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
@@ -516,7 +518,7 @@ function subHandovers(){
 }
 function subLoans(){
   if(unsubLoans) try{ unsubLoans(); }catch(e){}
-  unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); scheduleAutoBeds(); scheduleMergeLLT(); schedulePvConvert(); render(); });
+  unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); scheduleAutoBeds(); scheduleReconcileBeds(); scheduleMergeLLT(); schedulePvConvert(); render(); });
 }
 function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
@@ -914,6 +916,7 @@ async function saveBeds(id,arr){
   const text=`Giường đang dùng (${x.name}): ${old.length?old.map(b=>mdlBedShort(b)).join(', '):'chưa gán'} → ${arr.length?arr.map(b=>mdlBedShort(b)).join(', '):'chưa gán'}`;
   try{ await db.collection('items').doc(id).update({beds:arr,updatedBy:me.name,updatedAt:serverTs()}); }
   catch(e){ warnWriteFail(e,'Không lưu được giường.'); return false; }
+  mdlManualBedAt[id]=Date.now(); /* mốc ghi giường gần nhất của máy này: autoAssign/reconcile bỏ qua vài giây để không chen ngang thao tác tay vừa xong */
   try{ await addLog(x,text,{field:'beds',oldVal:old,newVal:arr}); }catch(e){} /* nhật ký là ghi phụ: giường đã lưu thì không báo lỗi */
   return true;
 }
@@ -954,6 +957,38 @@ async function autoAssignBeds(){
     mdlAutoBedded.add(x.id);
     try{ await saveBeds(x.id,arr); }catch(e){}
     mdlAutoBedded.delete(x.id);
+  }
+}
+/* Đối chiếu 2 chiều Mô hình <-> tab Máy thở + Bơm tiêm điện trên CÙNG một nguồn (items.beds[] + inUse + loans):
+   beds[] của mỗi máy phải đúng bằng số máy của mục đang dùng do chính mục đó sở hữu (Đang dùng trừ các máy mượn về đã gắn giường trên phiếu mượn).
+   Thừa (vừa giảm Đang dùng ở tab Máy, hoặc mượn về gắn giường làm inUse gồm cả máy mượn) thì cắt phần thừa — giữ nguyên các phần tử trùng tên giường
+   của nhiều bơm cùng giường; thiếu thì autoAssignBeds() bù giường trống. Chỉ ghi khi lệch thật nên snapshot trả về không tạo vòng lặp ghi. */
+let mdlReconcileTimer=null;
+function scheduleReconcileBeds(){ if(mdlReconcileTimer||!canWrite()) return; mdlReconcileTimer=setTimeout(()=>{ mdlReconcileTimer=null; reconcileBeds().catch(()=>{}); },400); }
+async function reconcileBeds(force){
+  if(!canWrite()) return 0;
+  let trimmed=0;
+  for(const x of items.filter(y=>y.kind==='equip')){
+    const arr=bedsOf(x); if(!arr.length) continue;
+    const u=num(x.inUse)||0;
+    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).length;
+    const ownUsed=Math.max(0,u-Math.min(loanBeds,u));
+    if(arr.length<=ownUsed) continue;
+    if(!force&&Date.now()-(mdlManualBedAt[x.id]||0)<5000) continue; /* vừa thao tác giường bằng tay: nhường luồng đó ghi xong trước */
+    if(await saveBeds(x.id,arr.slice(0,ownUsed))!==false) trimmed++;
+  }
+  return trimmed;
+}
+/* Nút đồng bộ thủ công ở cột Giường bệnh: cắt beds thừa theo Đang dùng hiện tại rồi bù giường trống cho máy đang dùng chưa gắn */
+async function mdlSyncBedsNow(){
+  if(!canWrite()) return;
+  try{
+    const n=await reconcileBeds(true);
+    await autoAssignBeds();
+    alert(`Đã đồng bộ giường bệnh giữa tab Mô hình và tab Máy thở + Bơm tiêm điện: cắt phần giường thừa ở ${n} mục (danh sách giường dài hơn số đang dùng của chính máy đó), máy đang dùng chưa gắn giường được tự gán vào giường trống.`);
+  }catch(e){
+    console.error('[mdlSyncBedsNow] Đồng bộ giường thất bại:', {code:e&&e.code,message:e&&e.message}, e);
+    alert('Không đồng bộ được giường bệnh:\n'+((e&&(e.code||e.message))||e)+'\nKiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi thử lại.');
   }
 }
 async function setInUseBeds(id,raw){
@@ -2241,7 +2276,7 @@ function modelHTML(){
     return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).sort((a,b)=>mdlStRank(a)-mdlStRank(b)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
-    <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
+    <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3>${canWrite()?`<button type="button" class="addBtn" title="Đối chiếu danh sách giường (beds) với số Đang dùng của từng máy giữa tab Mô hình và tab Máy thở + Bơm tiêm điện, rồi tự gán giường trống cho máy đang dùng chưa có giường" onclick="mdlSyncBedsNow()">↻ Đồng bộ giường</button>`:''}</div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
     <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
       <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>${split}
