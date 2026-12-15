@@ -80,8 +80,8 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 
 .bar .btn.sm,.bar .ghost.sm{flex-shrink:0}
 .tb{width:100%;border-collapse:collapse}.tb td{padding:6px 7px;border-bottom:1px solid #eef1f4;text-align:center}.tb td:first-child{text-align:left}
-#dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:999}
-#dlg>div{background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto}
+#dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:1000}
+#dlg>div{position:relative;z-index:1001;background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 h3{margin:16px 0 8px;font-size:14.5px;font-weight:500}
 .g4{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,4),64px);gap:4px;align-items:center}
 .item.g4{background:#fff;border-radius:9px;padding:7px 11px;margin-bottom:6px;box-shadow:0 1px 2px #0001}
@@ -193,7 +193,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
 .mdl .bn{font-size:11px;font-weight:600;color:#64748b;text-align:center;flex:0 0 100%}
 .mdl .dropHint{font-size:9.5px;line-height:1.3;color:#94a3b8;text-align:center;margin:auto 0;padding:0 2px;flex:0 0 100%}
-.mdl .bm{position:relative;display:flex;align-items:center;gap:3px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:10.5px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:visible;flex:0 1 auto}
+.mdl .bm{position:relative;z-index:auto;display:flex;align-items:center;gap:3px;min-height:28px;background:#eaf2f8;border-left:4px solid #1f5f8b;border-radius:7px;padding:3px 18px 3px 4px;cursor:pointer;font-size:10.5px;font-weight:700;color:#1e40af;white-space:nowrap;max-width:100%;box-sizing:border-box;min-width:0;overflow:visible;flex:0 1 auto}
 .mdl .bm span{overflow:visible;text-overflow:clip;white-space:nowrap;min-width:0}
 .mdl .bed{container-type:inline-size}
 @container (max-width:104px){.mdl .bm{font-size:9.5px;padding-left:3px;padding-right:16px}.mdl .bm .micon{display:none}}
@@ -201,7 +201,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .bm.pump{background:#eafaf1;border-left-color:#1e8449}.mdl .bm.monitor{background:#fdedec;border-left-color:#c0392b}.mdl .bm.hfnc{background:#e8f8f5;border-left-color:#148f77}
 .mdl .bm.bor{background:#f5f3ff;border:1.5px dashed #7c3aed;color:#5b21b6;font-size:9.5px}
 .mdl .bm.sel{box-shadow:0 0 0 3px var(--brand)}
-.mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:18px;height:18px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer;z-index:10;pointer-events:auto}
+.mdl .bmX{position:absolute;top:50%;transform:translateY(-50%);right:2px;width:18px;height:18px;padding:0;border-radius:50%;background:#fff;border:1.5px solid #cbd5e1;color:#475569;font-size:11px;font-weight:800;display:grid;place-items:center;line-height:1;cursor:pointer;z-index:1;pointer-events:auto}
 .mdl .bmX:hover{background:#dc2626;border-color:#dc2626;color:#fff}
 .mdl .shelves{border:1px solid #e2e8f0;border-radius:10px}
 .mdl .mrow{display:grid;grid-template-columns:124px minmax(0,1fr);gap:6px;align-items:center;padding:5px 6px;border-top:1px solid #e2e8f0}
@@ -1410,7 +1410,7 @@ async function previewHand(){
     const v=id=>{ const el=document.getElementById(id); return el?String(el.value??'').trim():''; };
     const kindEl=document.getElementById('h_kind');
     const f={giao:(me&&(me.name||me.email))||v('h_giao'),nhan:v('h_nhan'),kind:(kindEl&&kindEl.value)||'drug',tg:v('h_tg'),note:v('h_note')};
-    if(!f.nhan) return alert('Chọn người nhận trong danh sách tài khoản.');
+    if(!f.nhan) return alert('Vui lòng chọn người nhận bàn giao trước khi xem lại');
     if(!f.giao) return alert('Chưa xác định được người giao (tài khoản đăng nhập).');
     /* Người nhận và người bàn giao không thể là cùng một người */
     if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
@@ -1426,10 +1426,11 @@ async function previewHand(){
     const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:(me&&me.name)||f.giao||'',items:snap};
     pendingHand={rec,form:f};
     openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
-      <div id="docprev" style="max-height:55vh;overflow:auto;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
+      <div id="docprev" style="max-height:55vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
       <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Bấm "Lưu" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
       <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button type="button" class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
       <button type="button" class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button type="button" class="btn" onclick="confirmHand()">Lưu</button></div>`);
+    document.getElementById('dlg').style.zIndex='1002'; /* lớp xem trước nổi trên cả modal bàn giao (overlay 1000, khung modal 1001) */
     renderDocPreview(rec); /* mở dialog trước rồi mới vẽ nội dung để ô xem trước luôn tồn tại khi render */
   }catch(e){
     alert('Không mở được bản xem trước.\n'+((e&&e.message)||e)+'\nVui lòng thử lại, hoặc kiểm tra kết nối mạng và tắt trình chặn quảng cáo (AdBlock) cho trang này.');
@@ -1465,7 +1466,7 @@ async function renderDocPreview(rec){
 }
 /* Hiển thị dạng bảng (dự phòng) */
 function docPreviewHTML(rec){
-  const parts=HPARTS.filter(([,,,ck])=>rec.cats.includes(ck));
+  const parts=HPARTS.filter(([,,,ck])=>(rec.cats||[]).includes(ck));
   let h='', open=false;
   const closeT=()=>{ if(open){ h+='</table></div>'; open=false; } };
   for(const [key,label,cs,ck] of parts){
@@ -1589,7 +1590,7 @@ function makeDocx(title,blocks){
   let cur=null;
   const flush=()=>{ if(cur){ body.push(wtable(cur.head,cur.rows)); cur=null; } };
   for(const b of blocks){
-    if(b.t==='row'){ cur.rows.push(b.cells); continue; }
+    if(b.t==='row'){ if(!cur) cur={head:[],rows:[]}; cur.rows.push(b.cells); continue; } /* dòng không có đầu bảng trước đó vẫn tạo bảng rỗng thay vì TypeError */
     if(b.t==='head'){ flush(); cur={head:b.cells,rows:[]}; continue; }
     flush();
     if(b.t==='info'){
@@ -2233,7 +2234,7 @@ function mdlResize(e,sp){
   };
   sp.onpointerup=sp.onpointercancel=()=>{ sp.onpointermove=null; sp.classList.remove('active'); };
 }
-function openDlg(html){ const d=document.getElementById('dlg'); document.getElementById('dlgbody').innerHTML=html; d.classList.remove('hidden'); d.style.display='flex'; }
+function openDlg(html){ const d=document.getElementById('dlg'); document.getElementById('dlgbody').innerHTML=html; d.classList.remove('hidden'); d.style.zIndex=''; d.style.display='flex'; }
 function closeDlg(){ document.getElementById('dlg').style.display='none'; if(myLockKind) releaseHandLock(); }
 
 new MutationObserver(() => {
