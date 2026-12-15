@@ -979,18 +979,6 @@ async function reconcileBeds(force){
   }
   return trimmed;
 }
-/* Nút đồng bộ thủ công ở cột Giường bệnh: cắt beds thừa theo Đang dùng hiện tại rồi bù giường trống cho máy đang dùng chưa gắn */
-async function mdlSyncBedsNow(){
-  if(!canWrite()) return;
-  try{
-    const n=await reconcileBeds(true);
-    await autoAssignBeds();
-    alert(`Đã đồng bộ giường bệnh giữa tab Mô hình và tab Máy thở + Bơm tiêm điện: cắt phần giường thừa ở ${n} mục (danh sách giường dài hơn số đang dùng của chính máy đó), máy đang dùng chưa gắn giường được tự gán vào giường trống.`);
-  }catch(e){
-    console.error('[mdlSyncBedsNow] Đồng bộ giường thất bại:', {code:e&&e.code,message:e&&e.message}, e);
-    alert('Không đồng bộ được giường bệnh:\n'+((e&&(e.code||e.message))||e)+'\nKiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi thử lại.');
-  }
-}
 async function setInUseBeds(id,raw){
   const x=byId(id); if(!x) return;
   const old=num(x.inUse)||0, nv=num(raw);
@@ -2042,6 +2030,12 @@ function mdlStart(e,key){
 }
 function mdlOver(e,el){
   e.preventDefault();
+  /* Tự cuộn trang khi kéo gần mép trên/dưới màn hình (vùng 90px): nhờ vậy kéo thả từ Kho lên được các giường phía trên mà không cần bỏ tay ra cuộn,
+     áp dụng cho cả chuột (dragover) lẫn điện thoại khi trình duyệt bắn sự kiện kéo */
+  if(e.clientY!=null&&window.innerHeight){
+    if(e.clientY<90) window.scrollBy(0,-18);
+    else if(e.clientY>window.innerHeight-90) window.scrollBy(0,18);
+  }
   /* Highlight đúng 1 thẻ giường đang kéo qua: bỏ 'over' ở mọi giường khác trước khi tô giường hiện tại */
   if(el){
     document.querySelectorAll('.mdl .bed.over').forEach(x=>{ if(x!==el) x.classList.remove('over'); });
@@ -2051,6 +2045,13 @@ function mdlOver(e,el){
   const r=col.getBoundingClientRect();
   if(e.clientY<r.top+60) col.scrollTop-=18; else if(e.clientY>r.bottom-60) col.scrollTop+=18;
 }
+/* Cùng cơ chế tự-cuộn cho đường cảm ứng: đang kéo một thẻ máy (mdlDrag đã đặt) mà ngón tay chạm vùng mép trên/dưới 90px thì trang tự cuộn theo hướng đó */
+document.addEventListener('touchmove',e=>{
+  if(!mdlDrag) return;
+  const t=e.touches&&e.touches[0]; if(!t) return;
+  if(t.clientY<90) window.scrollBy(0,-18);
+  else if(t.clientY>window.innerHeight-90) window.scrollBy(0,18);
+},{passive:true});
 async function mdlPlace(m,bedName){
   if(!m||!canWrite()) return;
   mdlSel=null;
@@ -2229,7 +2230,7 @@ function mdlActionBar(){
     else b=btn('orange','➜ Cho khoa khác mượn',`mdlLend('${id}')`)+btn('red','⚠ Báo hư',`mdlBroken('${k}',1)`)+btn('orange','🔧 Gửi Phòng vật tư sửa',`mdlSendPvOpen('${k}')`);
     b+=btn('grey','✏️ Số liệu',`mdlOpen('${id}')`);
   }
-  return `<div class="cellAction">${mdlUnitIcon(m)}<b>Ô số ${m.no} — ${esc(mdlUnitTitle(m))}</b><span>${esc(mdlStateText(m))}</span>${b}${btn('grey','✕ Đóng',`mdlPick('${k}')`)}${canWrite()&&(m.st==='ready'||m.st==='used')?'<small>Bấm một giường để đưa máy vào giường đó.</small>':''}</div>`;
+  return `<div class="cellAction">${mdlUnitIcon(m)}<b>Ô số ${m.no} — ${esc(mdlUnitTitle(m))}</b><span>${esc(mdlStateText(m))}</span>${b}${btn('grey','✕ Đóng',`mdlPick('${k}')`)}${canWrite()&&(m.st==='ready'||m.st==='used')?`<small>Chạm vào giường muốn gắn máy <b>${esc(m.code)}</b>${m.st==='used'?' (chạm giường khác để chuyển máy)':' (hoặc kéo thả)'} — cuộn trang thoải mái, máy đã chọn vẫn giữ nguyên.</small>`:''}</div>`;
 }
 function mdlAccToggle(k){ mdlAcc[k]=!mdlAcc[k]; render(true); }
 function mdlDeptToggle(d){ mdlDeptOpen[d]=!mdlDeptOpen[d]; render(true); }
@@ -2276,7 +2277,7 @@ function modelHTML(){
     return `<div class="mrow"><div class="mname"${canWrite()&&mdlEdit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}>${mdlIcon(r.x)}<span${k&&k[1]==='BomTiem'?' title="Bơm tiêm điện"':''}>${esc(k&&k[1]==='BomTiem'?'BĐ':mdlShort(r.x.name))}</span>${canWrite()&&mdlEdit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="cells">${r.units.filter(m=>!(m.st==='broken'&&m.pv)).sort((a,b)=>mdlStRank(a)-mdlStRank(b)).map(mdlCell).join('')}</div></div>`; }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
-    <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3>${canWrite()?`<button type="button" class="addBtn" title="Đối chiếu danh sách giường (beds) với số Đang dùng của từng máy giữa tab Mô hình và tab Máy thở + Bơm tiêm điện, rồi tự gán giường trống cho máy đang dùng chưa có giường" onclick="mdlSyncBedsNow()">↻ Đồng bộ giường</button>`:''}</div><div class="beds">${beds}</div>
+    <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
     <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
       <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b>, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>${split}
