@@ -423,7 +423,7 @@ function heatHTML(k){
     return `<td style="${st}" title="Cơ số mặc định của khoa${role==='admin'?' — admin sửa qua nút ⋯ → Sửa':''}"><div class="va">${d.tot}</div></td>`; };
   const dupKeySet=new Set(dupGroups(items).filter(g=>data.some(d=>nameKey(d.x.name)===nameKey(g[0].name))).map(g=>nameKey(g[0].name)));
   /* Giường của từng máy ngay trong bảng Máy: cùng nguồn beds[]/phiếu mượn với tab Mô hình nên kéo thả ở Mô hình là bảng này cập nhật theo snapshot, không cần tải lại trang */
-  const bedLine=d=>{ if(isSup) return ''; const bs=[...bedsOf(d.x),...openLoans().filter(l=>l.itemId===d.x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).map(l=>mdlBedName(l.bed))]; return bs.length?`<div class="sub">Giường: ${esc(bs.map(mdlBedShort).join(', '))}</div>`:''; };
+  const bedLine=d=>{ if(isSup) return ''; const bs=[...bedsOf(d.x),...openLoans().filter(l=>l.itemId===d.x.id&&l.dir==='in'&&!l.returned).flatMap(l=>loanUnitBeds(l)).filter(Boolean)]; return bs.length?`<div class="sub">Giường: ${esc(bs.map(mdlBedShort).join(', '))}</div>`:''; };
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}" data-n="${nrm(d.x.name)}">
     <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}'${isMt?',true':''})">⋯</button>${canWrite()&&!isMt?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${bedLine(d)}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
     ${qtyCell(d)}${numCell(d,isSup?'used':'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng'+(((d.x.pv||[]).filter(Boolean).length)?` (${(d.x.pv||[]).filter(Boolean).length} gửi PV)`:''))}${loanCell(d,'in')}${freeCell(d)}</tr>`;
@@ -910,6 +910,14 @@ async function setField(id,field,raw){
 /* Giường đang dùng: lưu theo từng máy (mảng beds theo thứ tự các máy đang dùng của mục).
    Mô hình đọc beds để xếp đúng giường; máy Đang dùng chưa gắn giường được autoAssignBeds() tự gán giường trống và lưu lại. */
 function bedsOf(x){ return Array.isArray(x&&x.beds)?x.beds.map(mdlBedName).filter(Boolean):[]; }
+/* Giường của máy mượn về lưu THEO TỪNG MÁY trong phiếu: mảng beds[j] = giường của máy thứ j trong phiếu (song song với qty).
+   Dữ liệu cũ chỉ có bed (số, = giường của máy đầu tiên) vẫn đọc được qua mdlBedName; khi ghi mới luôn ghi beds[] và đồng bộ bed=beds[0] để tương thích ngược. */
+function loanUnitBeds(l){
+  const n=Math.max(0,num(l&&l.qty)||0), arr=Array.isArray(l&&l.beds)?l.beds:null, out=[];
+  for(let j=0;j<n;j++) out.push(arr?mdlBedName(arr[j]):(j===0?mdlBedName(l.bed):null));
+  return out;
+}
+const loanBedCount=l=>loanUnitBeds(l).filter(Boolean).length;
 async function saveBeds(id,arr){
   const x=byId(id); if(!x||!canWrite()) return;
   const old=bedsOf(x);
@@ -935,7 +943,7 @@ async function autoAssignBeds(){
   if(!canWrite()) return;
   const taken=new Set(), pumpTaken=new Set();
   for(const x of items) if(x.kind==='equip'){ bedsOf(x).forEach(b=>taken.add(b)); if(mdlCat(x)==='pump') bedsOf(x).forEach(b=>pumpTaken.add(b)); }
-  for(const l of loans||[]) if(l.dir==='in'&&!l.returned){ const b=mdlBedName(l.bed); if(b){ taken.add(b); const it=byId(l.itemId); if(it&&mdlCat(it)==='pump') pumpTaken.add(b); } }
+  for(const l of loans||[]) if(l.dir==='in'&&!l.returned){ loanUnitBeds(l).filter(Boolean).forEach(b=>{ taken.add(b); const it=byId(l.itemId); if(it&&mdlCat(it)==='pump') pumpTaken.add(b); }); }
   const pickerOpen=bedPickerId&&((document.getElementById('dlg')||{}).style.display==='flex');
   const freeBeds=mdlAutoBedOrder().filter(nm=>!taken.has(nm));
   /* BTĐ không giới hạn/giường: giường đã có máy thở/máy khác vẫn nhận thêm BTĐ (chỉ tránh trùng với BTĐ đã gán) */
@@ -946,7 +954,7 @@ async function autoAssignBeds(){
     if(pickerOpen&&bedPickerId===x.id) continue; /* đang mở picker chọn giường cho đúng máy này: để người dùng tự chọn, không tự gán chen ngang */
     if(Date.now()-(mdlManualBedAt[x.id]||0)<5000) continue; /* máy vừa thả tay vào giường: chỉ đọc bedId đã gán, không tự phân bổ đè lên */
     /* Máy mượn về đã gắn giường trên phiếu mượn cũng tính là đã gán (không tự gán thêm giường thừa cho các máy đó) */
-    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).length;
+    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned).reduce((a,l)=>a+loanBedCount(l),0);
     const missing=(num(x.inUse)||0)-bedsOf(x).length-Math.min(loanBeds,num(x.inUse)||0);
     if(missing<=0) continue;
     const add=[];
@@ -971,7 +979,7 @@ async function reconcileBeds(force){
   for(const x of items.filter(y=>y.kind==='equip')){
     const arr=bedsOf(x); if(!arr.length) continue;
     const u=num(x.inUse)||0;
-    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).length;
+    const loanBeds=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned).reduce((a,l)=>a+loanBedCount(l),0);
     const ownUsed=Math.max(0,u-Math.min(loanBeds,u));
     if(arr.length<=ownUsed) continue;
     if(!force&&Date.now()-(mdlManualBedAt[x.id]||0)<5000) continue; /* vừa thao tác giường bằng tay: nhường luồng đó ghi xong trước */
@@ -1022,7 +1030,7 @@ async function saveBedPicker(){
   if(px&&mdlCat(px)==='vent'){
     for(const b of bedPickerSel){
       const clash=items.find(y=>y.id!==id&&y.kind==='equip'&&mdlCat(y)==='vent'&&bedsOf(y).includes(b))
-        ||items.find(y=>y.id!==id&&y.kind==='equip'&&mdlCat(y)==='vent'&&(loans||[]).some(l=>!l.returned&&l.dir==='in'&&l.itemId===y.id&&mdlBedName(l.bed)===b));
+        ||items.find(y=>y.id!==id&&y.kind==='equip'&&mdlCat(y)==='vent'&&(loans||[]).some(l=>!l.returned&&l.dir==='in'&&l.itemId===y.id&&loanUnitBeds(l).includes(b)));
       if(clash) return alert(`Giường ${mdlBedShort(b)} đã có máy thở "${clash.name}". Mỗi giường tối đa 1 máy thở chính — bỏ chọn giường này hoặc chọn giường khác.`);
     }
   }
@@ -1172,13 +1180,18 @@ async function saveLoan2(presetId){
   const text=dir==='out'?`Cho ${L} mượn ${qty}`:`Mượn của ${L} ${qty}`;
   const loanRef=db.collection('loans').doc();
   const [lref,ldata]=logRefData({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
+  /* Mượn về kèm giường: giường gắn cho máy ĐẦU TIÊN của phiếu (beds[0], đồng bộ bed tương thích ngược) và tính vào Đang dùng của mục */
+  const loanBedsArr=dir==='in'?Array.from({length:qty},(_,j)=>j===0&&bed?bed:null):null;
+  const loanDoc={itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,bed:dir==='in'&&bed?bed:null,...(loanBedsArr?{beds:loanBedsArr}:{}),date:vnDay(),returned:false,by:me.name,at:serverTs()};
   try{
     const b=db.batch();
-    b.set(loanRef,{itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,bed:dir==='in'&&bed?bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    b.set(loanRef,loanDoc);
+    if(dir==='in'&&bed) b.update(db.collection('items').doc(id),{inUse:inc(1),updatedBy:me.name,updatedAt:serverTs()});
     b.set(lref,ldata);
     await b.commit();
   }catch(e){
-    await db.collection('loans').doc(loanRef.id).set({itemId:id,itemName:name,kind:'equip',dir,dept,who,qty,note,photos,bed:dir==='in'&&bed?bed:null,date:vnDay(),returned:false,by:me.name,at:serverTs()});
+    await db.collection('loans').doc(loanRef.id).set(loanDoc);
+    if(dir==='in'&&bed){ try{ await db.collection('items').doc(id).update({inUse:inc(1),updatedBy:me.name,updatedAt:serverTs()}); }catch(e2){} }
     await addLog({id,name,kind:'equip'},text,{loanId:loanRef.id,dir,qty});
   }
   closeDlg();
@@ -1208,15 +1221,22 @@ async function saveReturn(id){
   if(!photos.length){ err.textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
   const ret={returned:true,returnedAt:serverTs(),returnedBy:me.name,returnDate:vnDay(),returnTime:stampVN().slice(11),returnNote:note,returnPhotos:photos};
   const text=`${l.dir==='out'?lname(l)+' đã trả':'Đã trả '+lname(l)} ${r}${r<have?' (còn '+(have-r)+')':''}${note?' — '+note:''}`;
+  /* Máy mượn đang gắn giường mà được trả qua hộp thoại này: giảm Đang dùng tương ứng để số liệu khớp Mô hình (phần trả = các máy cuối phiếu khi trả một phần) */
+  const unitBeds=l.dir==='in'?loanUnitBeds(l):[];
+  const beddedReturned=unitBeds.slice(have-r).filter(Boolean).length;
+  const itForReturn=l.dir==='in'?byId(l.itemId):null;
+  const decInUse=beddedReturned&&itForReturn&&itForReturn.kind==='equip'?Math.max(0,(num(itForReturn.inUse)||0)-beddedReturned):null;
   let doneLoanId=id;
   try{
     const b=db.batch();
     if(r===have) b.update(db.collection('loans').doc(id),ret);
     else{
       const {id:_i,...rest}=l, nref=db.collection('loans').doc(); doneLoanId=nref.id;
-      b.update(db.collection('loans').doc(id),{qty:have-r});
-      b.set(nref,{...rest,...ret,qty:r});
+      const keepBeds=unitBeds.slice(0,have-r);
+      b.update(db.collection('loans').doc(id),{qty:have-r,...(l.dir==='in'?{beds:keepBeds,bed:keepBeds[0]||null}:{})});
+      b.set(nref,{...rest,...ret,qty:r,beds:unitBeds.slice(have-r),bed:unitBeds[have-r]||null});
     }
+    if(decInUse!==null) b.update(db.collection('items').doc(l.itemId),{inUse:decInUse,updatedBy:me.name,updatedAt:serverTs()});
     const [lref,ldata]=logRefData({id:l.itemId,name:l.itemName,kind:l.kind},text,{loanId:doneLoanId,dir:l.dir,qty:r});
     b.set(lref,ldata);
     await b.commit();
@@ -1224,10 +1244,12 @@ async function saveReturn(id){
     if(r===have) await db.collection('loans').doc(id).update(ret);
     else{
       const {id:_i,...rest}=l, b2=db.batch();
-      b2.update(db.collection('loans').doc(id),{qty:have-r});
-      b2.set(db.collection('loans').doc(doneLoanId),{...rest,...ret,qty:r});
+      const keepBeds=unitBeds.slice(0,have-r);
+      b2.update(db.collection('loans').doc(id),{qty:have-r,...(l.dir==='in'?{beds:keepBeds,bed:keepBeds[0]||null}:{})});
+      b2.set(db.collection('loans').doc(doneLoanId),{...rest,...ret,qty:r,beds:unitBeds.slice(have-r),bed:unitBeds[have-r]||null});
       await b2.commit();
     }
+    if(decInUse!==null){ try{ await db.collection('items').doc(l.itemId).update({inUse:decInUse,updatedBy:me.name,updatedAt:serverTs()}); }catch(e2){} }
     await addLog({id:l.itemId,name:l.itemName,kind:l.kind},text,{loanId:doneLoanId,dir:l.dir,qty:r});
   }
   closeDlg();
@@ -1973,9 +1995,12 @@ function mdlUnits(x){
   const loansOf=d=>openLoans().filter(l=>l.itemId===x.id&&l.dir===d);
   const q=num(x.qty)||0, u=num(x.inUse)||0, b=num(x.broken)||0, units=[];
   const borrowed=[];
-  for(const l of loansOf('in')) for(let j=0;j<(num(l.qty)||0);j++) borrowed.push({x,st:'ready',bor:l.dept||l.who||'?',loanId:l.id,bed:j===0?mdlBedName(l.bed):null});
+  for(const l of loansOf('in')){ const lb=loanUnitBeds(l);
+    for(let j=0;j<(num(l.qty)||0);j++) borrowed.push({x,st:'ready',bor:l.dept||l.who||'?',loanId:l.id,loanIdx:j,bed:lb[j]||null}); }
+  /* Máy mượn chỉ là "Đang dùng" khi CÓ giường tường minh trên phiếu (theo từng máy); chưa gắn giường thì ở lại kho trạng thái Mượn (ready) để kéo-thả được như máy Sẵn.
+     Không suy máy mượn nào đang dùng từ tổng Đang dùng của mục — việc đó từng khiến máy mượn số 2+ trong phiếu bị gán giường tự động và không kéo được. */
   let used=0;
-  for(const m of borrowed) if(m.bed&&used<u){ m.st='used'; used++; }
+  for(const m of borrowed) if(m.bed){ m.st='used'; used++; }
   for(const l of loansOf('out')) for(let i=0;i<(num(l.qty)||0)&&units.length<q;i++) units.push({x,st:'lent',dept:l.dept||l.who||'?',who:l.who,loanId:l.id});
   for(let i=0;i<b&&units.length<q;i++) units.push({x,st:'broken',pvIdx:i,pv:(Array.isArray(x.pv)?x.pv[i]:null)||null});
   let ui=0;
@@ -1985,7 +2010,7 @@ function mdlUnits(x){
     units.push(un);
   }
   for(const m of borrowed){
-    if(m.st==='ready'){ delete m.bed; if(used<u){ m.st='used'; m.ui=ui++; used++; } }
+    if(m.st==='ready') delete m.bed; /* máy mượn chưa gắn giường: giữ nguyên ready trong kho (Mượn), không tự đẩy lên giường */
     units.push(m);
   }
   const ab=mdlAbbr(x);
@@ -2079,6 +2104,9 @@ document.addEventListener('touchmove',e=>{
   if(t.clientY<90) window.scrollBy(0,-18);
   else if(t.clientY>window.innerHeight-90) window.scrollBy(0,18);
 },{passive:true});
+/* Số máy của mục HIỆN đang ở giường một cách tường minh: máy của khoa đang dùng (theo layout) + máy mượn đã gắn giường trên phiếu.
+   surplus = inUse - số tường minh = phần Đang dùng phình cũ (trước đây máy mượn bị tự suy là đang dùng từ tổng). Gán thêm máy từ kho sẽ tiêu thụ phần phình này thay vì cộng Đang dùng rồi bị chặn "Còn trống âm". */
+function mdlExplicitUsed(xid){ return mdlLayout().all.filter(y=>y.x.id===xid&&y.st==='used').length; }
 async function mdlPlace(m,bedName){
   if(!m||!canWrite()) return;
   mdlSel=null;
@@ -2095,12 +2123,21 @@ async function mdlPlace(m,bedName){
   mdlManualBedAt[x.id]=Date.now();
   if(m.st==='ready'){
     const u=num(x.inUse)||0;
-    const okUse=await setField(x.id,'inUse',u+1);
-    if(okUse===false){ render(true); return; } /* ghi Firestore thất bại: setField đã cảnh báo, hoàn lại giao diện */
-    if((num((byId(x.id)||{}).inUse)||0)===u) return; /* không lưu được Đang dùng thì không gán giường */
+    /* Mọi máy trong kho không Hư (Sẵn của khoa lẫn Mượn về) đều đặt vào giường được. Chỉ cộng Đang dùng khi tổng chưa phình:
+       còn surplus (inUse đã tính trước máy này từ dữ liệu cũ) thì giữ nguyên Đang dùng, chỉ ghi giường — tránh bị chặn Còn trống âm oan. */
+    if(u-mdlExplicitUsed(x.id)<=0){
+      const okUse=await setField(x.id,'inUse',u+1);
+      /* setField chỉ trả true khi ghi thành công (undefined/false = đã báo lỗi: Còn trống âm, mất mạng...).
+         Không đọc lại items ngay: snapshot Firestore về chậm sẽ khiến tưởng chưa lưu và bỏ ngang việc gán giường (máy mượn dễ dính nhất). */
+      if(okUse!==true){ render(true); return; }
+    }
   }
   if(m.loanId){
-    try{ await db.collection('loans').doc(m.loanId).update({bed:bedName,updatedBy:me.name,updatedAt:serverTs()}); }
+    /* Ghi giường vào ĐÚNG máy mượn trong phiếu (beds[loanIdx]); bed đồng bộ = giường của máy đầu phiếu để tương thích ngược */
+    const l=(loans||[]).find(z=>z.id===m.loanId), lb=l?loanUnitBeds(l):[], j=m.loanIdx||0;
+    while(lb.length<=j) lb.push(null);
+    lb[j]=bedName;
+    try{ await db.collection('loans').doc(m.loanId).update({beds:lb,bed:lb[0]||null,updatedBy:me.name,updatedAt:serverTs()}); }
     catch(e){ warnWriteFail(e,'Không gán được giường cho máy mượn.'); render(true); return; }
   } else {
     const arr=bedsOf(byId(x.id)||x);
@@ -2126,15 +2163,28 @@ function mdlClickBed(bedName){ const m=mdlSel&&mdlUnitMap.get(mdlSel); if(m&&(m.
 async function mdlReturnBed(key){
   const m=mdlUnitMap.get(key); if(!m||!canWrite()) return;
   const x=byId(m.x.id); if(!x) return;
-  if(!confirm(`Trả máy “${x.name}”${m.bed?' ở '+mdlBedLabel(m.bed):''} về kho?\nSố Đang dùng sẽ giảm 1.`)) return;
-  mdlSel=null;
   const u=num(x.inUse)||0, arr=bedsOf(x);
-  const okUse=await setField(x.id,'inUse',Math.max(0,u-1));
+  const beddedBor=(loans||[]).filter(l=>l.itemId===x.id&&l.dir==='in'&&!l.returned).reduce((a,l)=>a+loanBedCount(l),0);
+  /* Máy của khoa: nếu Đang dùng đang phình (surplus > 0) thì trả cả phần phình cho khớp số tường minh, máy mới thật sự về trạng thái Sẵn.
+     Máy mượn: chỉ giảm 1 như cũ; phiếu mượn giữ nguyên nên về kho đúng trạng thái Mượn. */
+  const surplus=m.loanId?0:Math.max(0,u-mdlExplicitUsed(x.id));
+  if(!confirm(`Trả máy “${x.name}”${m.bed?' ở '+mdlBedLabel(m.bed):''} về kho?\nSố Đang dùng sẽ giảm ${1+surplus}.`)) return;
+  mdlSel=null;
+  const newU=Math.max(0,u-1-surplus);
+  const okUse=await setField(x.id,'inUse',newU);
   if(okUse===false){ render(true); return; } /* ghi Firestore thất bại: setField đã cảnh báo, hoàn lại giao diện */
-  if((num((byId(x.id)||{}).inUse)||0)===u) return;
+  /* Không abort theo snapshot items (về chậm): giường của đúng máy này vẫn được gỡ ở loans.beds bên dưới; phiếu mượn giữ nguyên nên máy quay về trạng thái Mượn trong kho */
   if(m.loanId){
-    try{ await db.collection('loans').doc(m.loanId).update({bed:null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){ warnWriteFail(e,'Đã giảm Đang dùng nhưng chưa xóa được giường của máy mượn.'); render(true); return; }
-  } else if(m.ui!==undefined&&m.ui<arr.length){ arr.splice(m.ui,1); if(await saveBeds(x.id,arr)===false){ render(true); return; } } /* saveBeds đã cảnh báo khi ghi thất bại */
+    const l=(loans||[]).find(z=>z.id===m.loanId), lb=l?loanUnitBeds(l):[], j=m.loanIdx||0;
+    lb[j]=null;
+    try{ await db.collection('loans').doc(m.loanId).update({beds:lb,bed:lb[0]||null,updatedBy:me.name,updatedAt:serverTs()}); }catch(e){ warnWriteFail(e,'Đã giảm Đang dùng nhưng chưa xóa được giường của máy mượn.'); render(true); return; }
+  } else {
+    const hadUi=m.ui!==undefined&&m.ui<arr.length;
+    if(hadUi) arr.splice(m.ui,1);
+    const ownKept=Math.max(0,newU-beddedBor); /* bỏ các giường thừa của phần phình cũ để máy trả về thật sự ở kho */
+    const trimmed=arr.length>ownKept; if(trimmed) arr.length=ownKept;
+    if((hadUi||trimmed)&&await saveBeds(x.id,arr)===false){ render(true); return; } /* saveBeds đã cảnh báo khi ghi thất bại */
+  }
   render(true);
 }
 function mdlDropKho(e){ e.preventDefault(); const m=mdlDrag; mdlDrag=null; if(m&&m.st==='used') mdlReturnBed(m.key); }
