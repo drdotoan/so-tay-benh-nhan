@@ -324,10 +324,10 @@ const LOANABLE=['Bơm tiêm điện','Máy thở'];
 const MTL='Máy thở + bơm tiêm điện';
 const catLabel=c=>c==='Máy thở'?'Máy thở (xâm nhập)':c;
 const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
-const TABS=[['drug','Thuốc'],['sup','Vật tư'],['mt',MTL],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan'],['model','Mô hình']];
+const TABS=[['model','Mô hình'],['mt',MTL],['drug','Thuốc'],['sup','Vật tư'],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
-let me=null,role=null,tab='drug',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
+let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
 let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -425,7 +425,7 @@ function heatHTML(k){
   /* Giường của từng máy ngay trong bảng Máy: cùng nguồn beds[]/phiếu mượn với tab Mô hình nên kéo thả ở Mô hình là bảng này cập nhật theo snapshot, không cần tải lại trang */
   const bedLine=d=>{ if(isSup) return ''; const bs=[...bedsOf(d.x),...openLoans().filter(l=>l.itemId===d.x.id&&l.dir==='in'&&!l.returned&&mdlBedName(l.bed)).map(l=>mdlBedName(l.bed))]; return bs.length?`<div class="sub">Giường: ${esc(bs.map(mdlBedShort).join(', '))}</div>`:''; };
   const machineRow=d=>`<tr data-name="${esc(d.x.name)}" data-n="${nrm(d.x.name)}">
-    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}'${isMt?',true':''})">⋯</button>${canWrite()?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${bedLine(d)}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
+    <td class="nm"><button class="ibtn" title="Chi tiết, phiếu mượn" onclick="openItem('${d.x.id}'${isMt?',true':''})">⋯</button>${canWrite()&&!isMt?`<button class="ibtn" title="Ghi chú, ảnh" onclick="editTuaNote('${d.x.id}')">📝</button>`:''}<b>${esc(d.x.name)}</b>${dupKeySet.has(nameKey(d.x.name))?'<span title="Trùng tên: đang có nhiều dòng cùng tên này — admin kiểm tra và xoá dòng thừa (⋯ → Sửa → Xoá)" style="color:#b3261e;margin-left:4px">⚠ trùng</span>':''}${bedLine(d)}${isSup&&(d.x.unit||d.x.group)?`<div class="sub">${esc(d.x.unit||'')}${d.x.unit&&d.x.group?' · ':''}${esc(d.x.group||'')}</div>`:''}</td>
     ${qtyCell(d)}${numCell(d,isSup?'used':'inUse','use',C.use,'Đang dùng')}${loanCell(d,'out')}${numCell(d,'broken','brk',C.brk,'Hỏng'+(((d.x.pv||[]).filter(Boolean).length)?` (${(d.x.pv||[]).filter(Boolean).length} gửi PV)`:''))}${loanCell(d,'in')}${freeCell(d)}</tr>`;
   const sumOf=list=>list.reduce((o,d)=>({fr:o.fr+d.fr,use:o.use+d.use,out:o.out+d.out,brk:o.brk+d.brk,inn:o.inn+d.inn,tot:o.tot+d.tot}),{fr:0,use:0,out:0,brk:0,inn:0,tot:0});
   const totalRow=(label,t)=>`<tr class="tot"><td class="nm">${esc(label)}</td><td>${t.tot}</td><td>${t.use}</td><td>${t.out||'·'}</td><td>${t.brk}</td><td class="hin">${t.inn||'·'}</td><td class="tfree${t.fr>0?'':' no'}"${t.fr<0?' title="Tổng Còn trống âm: kiểm tra lại các máy đang âm ở trên"':''}>${t.fr<0?'<span style="color:#b3261e;font-size:16px;margin-right:3px">⚠</span>':''}<b>${t.fr}</b></td></tr>`;
@@ -439,7 +439,7 @@ function heatHTML(k){
   return `${dupBannerHTML(data.map(d=>d.x))}<div class="heatwrap"><table class="heat">
       <thead><tr><th class="hnm">${isSup?'Vật tư':'Máy'}</th><th>Cơ số</th><th>Đang dùng</th><th>Cho mượn</th><th>Hỏng</th><th>Mượn về</th><th>Còn trống</th></tr></thead>
       <tbody>${body}</tbody></table></div>
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">${isMt?'<b>Chỉ xem</b> — số liệu lấy từ tab <a href="#model" onclick="go(\'model\');return false">Mô hình</a>; muốn sửa Đang dùng / Hỏng / mượn / trả, hãy làm ở tab Mô hình. Cơ số là số mặc định của khoa.':`Bấm ô Đang dùng / Hỏng để sửa tại chỗ; bấm ô Cho mượn / Mượn về để mở phiếu. Cơ số là số mặc định`}${role==='admin'?', chỉ admin sửa qua nút ⋯ → Sửa':''}. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.${isSup?' Ở Vật tư, “Đang dùng” là số đã dùng; số “Nhận” cũ vẫn giữ trong bàn giao và Tổng quan.':''}</div>`;
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">${isMt?'<b>Chỉ xem</b> (xuất từ tab Mô hình sang) — số liệu lấy từ tab <a href="#model" onclick="go(\'model\');return false">Mô hình</a>; muốn sửa Đang dùng / Hỏng / mượn / trả, hãy làm ở tab Mô hình. Cơ số là số mặc định của khoa.':`Bấm ô Đang dùng / Hỏng để sửa tại chỗ; bấm ô Cho mượn / Mượn về để mở phiếu. Cơ số là số mặc định`}${role==='admin'?', chỉ admin sửa qua nút ⋯ → Sửa':''}. Còn trống = Cơ số − Đang dùng − Cho mượn − Hỏng + Mượn về.${isSup?' Ở Vật tư, “Đang dùng” là số đã dùng; số “Nhận” cũ vẫn giữ trong bàn giao và Tổng quan.':''}</div>`;
 }
 const mtChartHTML=()=>heatHTML('mt');
 
