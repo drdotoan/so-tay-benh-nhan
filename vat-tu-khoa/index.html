@@ -287,7 +287,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:1100px){.mdl .mgrid{grid-template-columns:minmax(0,1fr) 12px minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);row-gap:10px}}
 @media(max-width:700px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}.mdl .mrow{grid-template-columns:minmax(0,1fr)}.mdl .cells{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v3 · 13:00</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v4 · 14:24</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -2055,14 +2055,12 @@ function mdlUnits(x){
 /* Xếp giường: máy đã gán giường xếp đúng giường; máy đang dùng chưa gán xếp vào giường còn trống cùng nhóm theo số giường */
 function mdlLayout(){
   const shown=items.filter(x=>x.kind==='equip'&&(x.group==='Máy thở'||/monitor|lọc máu|lọc liên tục|prismaflex|ecmo|sốc điện/i.test(x.name)||(num(x.inUse)||0)>0||loanSum(x.id,'out')||loanSum(x.id,'in')));
-  /* Thứ tự Kho máy từ trên xuống: BTĐ -> Monitor -> Máy lọc liên tục -> máy thở theo cơ số giảm dần -> máy khác -> HFNC cuối cùng */
-  const rank=x=>/hfnc/i.test(x.name)?5:/lọc liên tục/i.test(x.name)?2:{pump:0,mon:1,vent:3,other:4}[mdlCat(x)];
+  /* Thứ tự Kho máy từ trên xuống: Monitor -> BTĐ -> Máy lọc liên tục -> máy thở theo cơ số giảm dần -> máy khác -> HFNC cuối cùng */
+  const rank=x=>/hfnc/i.test(x.name)?5:/lọc liên tục/i.test(x.name)?2:{pump:1,mon:0,vent:3,other:4}[mdlCat(x)];
   shown.sort((a,c)=>{ const r=rank(a)-rank(c); if(r) return r; if(rank(a)===3) return (num(c.qty)||0)-(num(a.qty)||0)||a.name.localeCompare(c.name,'vi'); return a.name.localeCompare(c.name,'vi'); });
   const rows=shown.map(x=>({x,units:mdlUnits(x)})), all=rows.flatMap(r=>r.units);
-  /* Đẩy nhóm hết máy Sẵn xuống cuối danh sách Kho máy (sort ổn định: giữ thứ tự rank BTĐ/Monitor/máy thở/... trong từng nửa còn-Sẵn và hết-Sẵn).
-     Phân bổ giường ở dưới vẫn dùng `all` theo thứ tự cũ nên không xáo trộn giường đã lưu; thứ tự này chỉ ảnh hưởng hiển thị Kho và tự cập nhật sau mỗi snapshot/thao tác. */
-  const readyOf=r=>r.units.filter(m=>m.st==='ready').length;
-  rows.sort((a,b)=>((readyOf(a)===0)?1:0)-((readyOf(b)===0)?1:0));
+  /* Thứ tự hàng Kho máy cố định theo rank ở trên, không đẩy nhóm hết máy Sẵn xuống cuối nữa (trước đây có đẩy, nay giữ đúng vị trí Monitor/BTĐ/Máy lọc liên tục ở đầu).
+     Phân bổ giường ở dưới vẫn dùng `all` theo thứ tự cũ nên không xáo trộn giường đã lưu. */
   const beds=MDL_ALL_BEDS.map(()=>[]); let overflow=0;
   const seq=mdlAutoBedOrder().map(nm=>MDL_ALL_BEDS.indexOf(nm)).filter(bi=>bi>=0);
   const free_=(bi,m)=>mdlCat(m.x)==='pump'||!beds[bi].some(y=>mdlCat(y.x)===mdlCat(m.x)); /* BTĐ không giới hạn số lượng/giường; mỗi giường tối đa 1 máy thở chính (và 1 máy cùng loại khác) */
