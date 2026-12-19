@@ -287,7 +287,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:1100px){.mdl .mgrid{grid-template-columns:minmax(0,1fr) 12px minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);row-gap:10px}}
 @media(max-width:700px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}.mdl .mrow{grid-template-columns:minmax(0,1fr)}.mdl .cells{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v6 · 15:30</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v7 · 06:14</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -1092,6 +1092,19 @@ const lname=l=>[l.dept,l.who].filter(Boolean).join(' – ');
 function loanItemSync(){
   const dirEl=document.getElementById('l_dir'), sel=document.getElementById('l_item'), txt=document.getElementById('l_new');
   if(!dirEl) return;
+  /* Đồng bộ ô Máy trước tiên: mượn về ('in') ẩn hẳn dropdown danh sách máy, chỉ hiện ô nhập tên máy.
+     autoNew đánh dấu '__new__' do chế độ mượn-về tự đặt (không phải người dùng tự chọn "Máy khác" ở chế độ cho mượn),
+     để khi chuyển Loại về cho mượn thì đặt lại dropdown về "— chọn —" thay vì giữ dòng "Máy khác" đang chọn. */
+  if(sel&&txt){
+    if(dirEl.value==='in'){
+      sel.value='__new__'; sel.dataset.autoNew='1';
+      sel.style.display='none'; txt.style.display='block';
+    }else{
+      sel.style.display='';
+      if(sel.dataset.autoNew==='1'){ delete sel.dataset.autoNew; sel.value=''; txt.style.display='none'; }
+      else txt.style.display=sel.value==='__new__'?'block':'none';
+    }
+  }
   /* Loại "Gửi sửa (Phòng vật tư)": ẩn Khoa/Giường, đổi nhãn Người->Kỹ sư phụ trách, Ghi chú->Lý do hỏng/lỗi, hiện Ngày gửi */
   const isPv=dirEl.value==='pv';
   const setLab=(id,t)=>{const e=document.getElementById(id); if(e) e.textContent=t;};
@@ -1099,20 +1112,13 @@ function loanItemSync(){
   setLab('l_note_lab',isPv?'Lý do hỏng/lỗi':'Ghi chú');
   const showRow=(id,vis)=>{const e=document.getElementById(id); if(e) e.style.display=vis?'':'none';};
   showRow('l_dept_row',!isPv); showRow('l_bed_row',!isPv); showRow('l_date_row',isPv);
-  if(!sel||!txt) return;
-  if(dirEl.value==='in'){
-    sel.value='__new__';
-    sel.style.display='none';
-    txt.style.display='block';
-  }else{
-    sel.style.display='';
-    txt.style.display=sel.value==='__new__'?'block':'none';
-  }
 }
 function loanDialog(presetId,dir){
   const opts=items.filter(x=>x.loanable).sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi')).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
-  const pick=presetId?'':`<div class="full"><label>Máy / thiết bị</label><select id="l_item" onchange="document.getElementById('l_new').style.display=this.value==='__new__'?'block':'none'"><option value="">— chọn —</option>${opts}<option value="__new__">Máy khác (nhập tên)</option></select>
-    <input id="l_new" placeholder="Tên máy, ví dụ: Savina của khoa X" style="display:none;margin-top:6px"></div>`;
+  /* Mở thẳng ở chế độ mượn về ('in'): dropdown danh sách máy ẩn ngay từ HTML và ô nhập tên hiện sẵn,
+     không phụ thuộc loanItemSync() chạy sau khi mở dialog (tránh danh sách máy + dòng "Máy khác" vẫn hiện trên một số máy). */
+  const pick=presetId?'':`<div class="full"><label>Máy / thiết bị</label><select id="l_item" ${dir==='in'?'style="display:none"':''} onchange="document.getElementById('l_new').style.display=this.value==='__new__'?'block':'none'"><option value="">— chọn —</option>${opts}<option value="__new__"${dir==='in'?' selected':''}>Máy khác (nhập tên)</option></select>
+    <input id="l_new" placeholder="Tên máy, ví dụ: Savina của khoa X" style="${dir==='in'?'display:block;':'display:none;'}margin-top:6px"></div>`;
   const title=presetId?`Mượn / cho mượn — ${esc((byId(presetId)||{}).name)}`:'Mượn / cho mượn';
   openDlg(`<h3 style="margin-top:0">${title}</h3><div class="form">
     <div><label>Loại</label><select id="l_dir" onchange="loanItemSync()"><option value="out" ${dir!=='in'&&dir!=='pv'?'selected':''}>Cho khoa khác mượn</option><option value="in" ${dir==='in'?'selected':''}>Mượn của khoa khác</option><option value="pv" ${dir==='pv'?'selected':''}>Gửi sửa (Phòng vật tư)</option></select></div>
