@@ -327,6 +327,13 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .drg-sak-toggle{flex:none;font-size:11px;font-weight:600;border-radius:999px;padding:4px 10px;cursor:pointer;white-space:nowrap}
 .drg-sak-toggle.pend{background:#fef3c7;color:#92400e;border:1px solid #f59e0b}
 .drg-sak-toggle.done{background:#dcfce7;color:#15803d;border:1px solid #22c55e;text-decoration:line-through}
+.drg-meds .drg-mn{cursor:pointer}
+.drg-meds .drg-mn:hover{text-decoration:underline}
+.drg-sak-batch-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 30px;gap:6px;margin-bottom:6px;align-items:center}
+.drg-sak-batch-row select,.drg-sak-batch-row input,.drg-sak-field input,.drg-sak-field select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;width:100%;min-width:0}
+.drg-sak-field{margin-bottom:10px}
+.drg-sak-field label{display:block;font-size:12px;font-weight:600;color:#64748b;margin-bottom:4px}
+.drg-sak-batch-del{border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;height:30px;cursor:pointer;font-size:14px;padding:0}
 .drg-foot{display:flex;gap:4px;align-items:stretch}
 .drg-drop{flex:1;min-width:0;border:1px dashed #94a3b8;border-radius:6px;background:#fff;color:#475569;font-size:10.5px;line-height:1.3;padding:4px 5px;text-align:center;cursor:pointer;user-select:none}
 .drg-drop:hover{border-color:#1f5f8b;color:#1f5f8b;background:#f0f7fd}
@@ -440,7 +447,7 @@ const TABS=[['model','Mô hình'],['drug','Thuốc'],['sup','Vật tư'],['equip
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[];
-let drgSakuraPickId=null, drgSakuraDragId=null, drgSakPendingOnly=false;
+let drgSakuraPickId=null, drgSakuraDragId=null, drgSakPendingOnly=false, drgSakBatch=null, drgSakEdit=null;
 let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2227,11 +2234,12 @@ function drgSel(n){
   document.querySelectorAll('.drg-bed').forEach(el=>el.classList.toggle('sel',Number(el.dataset.bed)===n));
   drgHint();
 }
-function drgBedMedsHtml(meds){
+function drgBedMedsHtml(meds,bedNo){
   if(!meds||!meds.length) return '<span class="drg-empty">Chưa có thuốc</span>';
   const groups=drgTimeGroups(meds), show=groups.slice(0,3);
   let h=show.map(([t,list])=>{
-    const parts=list.map(m=>`<span class="drg-mn${m.ngoai?' out':''}" title="${m.ngoai?'Ngoài danh mục tủ trực — vẫn lưu để bàn giao, không cộng/trừ cột Dùng–Thiếu':esc(m.name)}">${esc(m.name)} (${esc(drgFmtDose(m.dose))}${m.unit?' '+esc(m.unit):''})${m.sakura?'<span class="drg-sak done" title="Đã lên Sakura">✓ Sakura</span>':'<span class="drg-sak pend" title="Chờ lên Sakura">⏳ Sakura</span>'}</span>`).join(', ');
+    const parts=list.map(m=>{ const mi=meds.indexOf(m); const tog=(bedNo&&canWrite()&&mi>=0)?` onclick="event.stopPropagation();drgSakuraToggle(${bedNo},${mi})"`:'';
+      return `<span class="drg-mn${m.ngoai?' out':''}"${tog} title="${m.ngoai?'Ngoài danh mục tủ trực — vẫn lưu để bàn giao, không cộng/trừ cột Dùng–Thiếu':esc(m.name)} — bấm để đổi trạng thái Sakura">${esc(m.name)} (${esc(drgFmtDose(m.dose))}${m.unit?' '+esc(m.unit):''})${m.sakura?'<span class="drg-sak done" title="Đã lên Sakura">✓ Sakura</span>':'<span class="drg-sak pend" title="Chờ lên Sakura">⏳ Sakura</span>'}</span>`; }).join(', ');
     return `<div class="drg-tline"><span class="drg-t">${esc(t||'--:--')}:</span>${parts}</div>`;
   }).join('');
   if(groups.length>show.length) h+=`<div class="drg-more">… +${groups.length-show.length} khung giờ (bấm để xem)</div>`;
@@ -2247,7 +2255,7 @@ function drugHTML(){
   const beds=[];
   for(let n=1;n<=DRG_BEDS;n++){
     const pat=drgPat(n), name=(pat&&pat.name)||'', meds=drgMeds(pat);
-    const sakPend=meds.filter(m=>!m.sakura).reduce((s,m)=>s+drgMedTotal(m),0); sakPendTotal+=sakPend;
+    const sakPend=meds.filter(m=>!m.sakura).reduce((s,m)=>s+drgMedTotal(m),0); sakPendTotal+=meds.filter(m=>!m.sakura).length; /* thống kê tổng tính theo LƯỢT thuốc chờ (mỗi dòng thuốc = 1 lượt), badge trên ô giường vẫn là tổng số lượng */
     beds.push(`<div class="drg-bed${drgSelBed===n?' sel':''}${sakPend?' has-sakura-pending':''}" data-bed="${n}" data-pat="${esc(nameKey(name))}" data-sakpend="${sakPend?'1':'0'}" onclick="drgBedClick(event,${n})" ${canWrite()?`ondragover="drgSakuraOver(event,this)" ondragleave="this.classList.remove('sakura-over')" ondrop="drgSakuraDrop(event,${n})"`:''}>
       <div class="drg-bhead">
         <span class="drg-bcode" title="Mã giường G${n}">G${n}</span>
@@ -2255,7 +2263,7 @@ function drugHTML(){
         ${sakPend?`<span class="drg-sak-count" title="Tổng số lượng thuốc chờ lên Sakura ở giường này">⏳ ${esc(drgFmtDose(sakPend))} Sakura</span>`:''}
         ${meds.length?`<button type="button" class="drg-mini" title="Xem / xóa y lệnh đã lưu" onclick="event.stopPropagation();drgOpenMeds(${n})">🧾</button>`:''}
       </div>
-      <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm để đổi trạng thái Sakura / xem y lệnh đã lưu">${drgBedMedsHtml(meds)}</div>
+      <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm trực tiếp tên thuốc để đổi trạng thái Sakura; bấm nút 🧾 để xem/sửa chi tiết">${drgBedMedsHtml(meds,n)}</div>
       <div class="drg-foot">
         <div class="drg-drop" ${canWrite()?`onclick="drgDropClick(event,${n})" ondragover="drgOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drgDrop(event,${n})"`:'style="cursor:default;color:#94a3b8"'}>${canWrite()?'📷 Ảnh y lệnh<br>chọn · thả · Ctrl+V':'Chỉ xem'}</div>
         ${canWrite()?`<button type="button" class="drg-mini drg-addm" title="Chọn nhanh thuốc từ danh mục tủ trực" onclick="event.stopPropagation();drgManual(${n})">+ Thêm tay</button>`:''}
@@ -2270,7 +2278,7 @@ function drugHTML(){
       ${search}
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 2px">
         <button type="button" id="drgSakFilterBtn" class="ghost sm" style="${drgSakPendingOnly?'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700':''}" onclick="drgSakuraToggleFilter()">⏳ Chỉ hiện giường chờ Sakura</button>
-        <span class="drg-sak-stat" id="drgSakStat" title="Tổng số lượng thuốc chưa đánh dấu đã lên Sakura (mọi giường)">Chờ lên Sakura: ${esc(drgFmtDose(sakPendTotal))}</span>
+        <span class="drg-sak-stat" id="drgSakStat" title="Số lượt thuốc (dòng thuốc) chưa đánh dấu đã lên Sakura trên mọi giường">Chờ lên Sakura: ${esc(drgFmtDose(sakPendTotal))} lượt</span>
       </div>
       <div class="dhint" id="drgSelHint"></div>
       <div class="drg-beds">${beds.join('')}</div>
@@ -2852,7 +2860,7 @@ async function drgConfirmPreview(){
   let patName=(pat&&pat.name)||'';
   if(!patName){ const ni=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`); if(ni) patName=String(ni.value||'').trim(); }
   const now=Date.now(), rid=()=>Math.random().toString(36).slice(2,10);
-  const saved=rows.map(r=>({id:rid(),name:r.name,dose:r.dose,unit:r.unit,gio:r.gio.slice(),ngoai:r.ngoai,itemId:r.itemId,thoiGianUpload:now,thoi_gian_upload:now,tong:Math.round(r.dose*r.gio.length*1000)/1000,srcMode:p.mode,sakura:false}));
+  const saved=rows.map(r=>({id:rid(),name:r.name,dose:r.dose,unit:r.unit,gio:r.gio.slice(),ngoai:r.ngoai,itemId:r.itemId,thoiGianUpload:now,thoi_gian_upload:now,tong:Math.round(r.dose*r.gio.length*1000)/1000,srcMode:p.mode,sakura:false,performer:me.name||''}));
   const oldMeds=(pat&&Array.isArray(pat.meds))?pat.meds:[], newMeds=[...oldMeds,...saved];
   const addMap=new Map();
   for(const r of rows){ if(r.ngoai||!r.itemId) continue; const t=r.dose*r.gio.length; addMap.set(r.itemId,(addMap.get(r.itemId)||0)+t); }
@@ -2923,28 +2931,75 @@ function drgSakuraToggleFilter(){
   if(b) b.style.cssText=drgSakPendingOnly?'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700':'';
   drgApplyFilter();
 }
-/* Ghi 1 lượt thuốc tủ trực vào giường với trạng thái CHỜ lên Sakura; cộng +1 vào cột Dùng như một dòng y lệnh (dose 1 × 1 giờ) */
-async function drgSakuraAdd(bedNo,itemId){
+/* Thả/chạm chọn thuốc vào giường mở BẢNG NHẬP 1 LƯỢT THUỐC: người thực hiện (tự nhớ lần sau) + nhiều thuốc kèm số lượng (bước 0,5).
+   Lưu thì mỗi thuốc thành một dòng CHỜ lên Sakura (dose = số lượng, 1 giờ hiện tại) và cộng cột Dùng đúng số lượng. */
+function drgSakuraBatchOpen(bedNo,itemId){
   if(!canWrite()) return;
   const x=byId(itemId); if(!x||x.kind!=='drug') return;
-  const pat=drgPat(bedNo);
+  drgSakuraClearPick(); drgSakuraDragId=null; drgSelBed=bedNo;
+  drgSakBatch={bedNo,rows:[{itemId,qty:1}]};
+  const pat=drgPat(bedNo), nm=(pat&&pat.name)||'';
+  const performer=localStorage.getItem('vt_last_performer')||me.name||'';
+  openDlg(`<h3 style="margin-top:0">Ghi nhận thuốc — Giường G${bedNo}${nm?' · '+esc(nm):''}</h3>
+    <div class="drg-sak-field"><label>Người thực hiện (tự nhớ cho lần sau)</label><input id="drgSakPerformer" type="text" value="${esc(performer)}" placeholder="VD: ĐD Lan / BS Toàn" autocomplete="off"></div>
+    <div class="drg-sak-field"><label>Các thuốc trong lượt thực hiện này</label><div id="drgSakBatchRows"></div></div>
+    <button type="button" class="ghost sm" onclick="drgSakBatchAddRow()">+ Thêm thuốc khác vào lượt này</button>
+    <div class="muted" style="font-size:11.5px;margin-top:8px">Mỗi thuốc lưu thành một dòng <b>chờ lên Sakura</b> với giờ hiện tại ${esc(drgHHMM())}; số lượng cộng vào cột Dùng của tủ trực.</div>
+    <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="drgSakBatch=null;closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSakBatchSave()">Lưu tất cả</button></div></div>`);
+  drgSakBatchDraw();
+  const pf=document.getElementById('drgSakPerformer'); if(pf) setTimeout(()=>pf.focus(),30);
+}
+function drgSakBatchDraw(){
+  const b=drgSakBatch, box=document.getElementById('drgSakBatchRows'); if(!b||!box) return;
+  const cat=drgCatalog();
+  box.innerHTML=b.rows.map((r,i)=>`<div class="drg-sak-batch-row">
+    <select class="drg-sak-batch-med" onchange="drgSakBatchSet(${i},'itemId',this.value)">${cat.map(x=>`<option value="${esc(x.id)}"${x.id===r.itemId?' selected':''}>${esc(x.name)} (${esc(x.unit||'')})</option>`).join('')}</select>
+    <input class="drg-sak-batch-qty" type="number" min="0.5" step="0.5" value="${esc(r.qty)}" aria-label="Số lượng" oninput="drgSakBatchSet(${i},'qty',this.value)">
+    <button type="button" class="drg-sak-batch-del" title="Bỏ dòng" ${b.rows.length===1?'disabled style="opacity:.4"':''} onclick="drgSakBatchDelRow(${i})">×</button>
+  </div>`).join('');
+}
+function drgSakBatchSet(i,field,val){ const b=drgSakBatch; if(!b||!b.rows[i]) return; b.rows[i][field]=field==='qty'?(parseFloat(val)||0):val; }
+function drgSakBatchAddRow(){ const b=drgSakBatch; if(!b) return; const c=drgCatalog(); b.rows.push({itemId:c.length?c[0].id:'',qty:1}); drgSakBatchDraw(); }
+function drgSakBatchDelRow(i){ const b=drgSakBatch; if(!b||b.rows.length===1) return; b.rows.splice(i,1); drgSakBatchDraw(); }
+async function drgSakBatchSave(){
+  const b=drgSakBatch; if(!b||drgSaving||!canWrite()) return;
+  const pfEl=document.getElementById('drgSakPerformer');
+  const performerRaw=pfEl?pfEl.value.trim():'';
+  const performer=performerRaw||'Chưa ghi tên';
+  try{ localStorage.setItem('vt_last_performer',performerRaw); }catch(e){}
+  const items=[];
+  for(let i=0;i<b.rows.length;i++){
+    const r=b.rows[i], x=byId(r.itemId);
+    if(!x||x.kind!=='drug') return alert(`Dòng ${i+1}: thuốc không hợp lệ.`);
+    const qty=Number(r.qty);
+    if(!qty||qty<=0) return alert(`Dòng ${i+1}: số lượng phải lớn hơn 0.`);
+    items.push({x,qty});
+  }
+  if(!items.length) return alert('Chưa có thuốc nào trong lượt này.');
+  const bedNo=b.bedNo, pat=drgPat(bedNo);
   let patName=(pat&&pat.name)||'';
   if(!patName){ const ni=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`); if(ni) patName=String(ni.value||'').trim(); }
-  const now=Date.now(), hm=drgHHMM(now);
-  const entry={id:Math.random().toString(36).slice(2,10),name:x.name,dose:1,unit:x.unit||'',gio:[hm],ngoai:false,itemId:x.id,thoiGianUpload:now,thoi_gian_upload:now,tong:1,srcMode:'sakura',sakura:false};
-  const newMeds=[...drgMeds(pat),entry];
-  const [lref,ldata]=logRefData({id:'',name:`Thuốc chờ lên Sakura G${bedNo}${patName?' – '+patName:''}`,kind:'drug'},`${x.name} (1${x.unit?' '+x.unit:''}) · ${hm} · chờ lên Sakura`,{sakura:true,bed:bedNo,patient:patName,meds:[{name:entry.name,dose:entry.dose,unit:entry.unit,gio:entry.gio.slice(),ngoai:false,sakura:false}]});
+  const now=Date.now(), hm=drgHHMM(now), rid=()=>Math.random().toString(36).slice(2,10);
+  const entries=items.map(({x,qty})=>({id:rid(),name:x.name,dose:qty,unit:x.unit||'',gio:[hm],ngoai:false,itemId:x.id,thoiGianUpload:now,thoi_gian_upload:now,tong:qty,srcMode:'sakura',sakura:false,performer}));
+  const newMeds=[...drgMeds(pat),...entries];
+  const addMap=new Map();
+  for(const {x,qty} of items) addMap.set(x.id,(addMap.get(x.id)||0)+qty);
+  const txt=entries.map(e=>`${e.name} (${drgFmtDose(e.dose)}${e.unit?' '+e.unit:''}) · ${hm} · ${performer} · chờ lên Sakura`).join('; ');
+  const [lref,ldata]=logRefData({id:'',name:`Thuốc chờ lên Sakura G${bedNo}${patName?' – '+patName:''}`,kind:'drug'},txt,{sakura:true,bed:bedNo,patient:patName,performer,meds:entries.map(e=>({name:e.name,dose:e.dose,unit:e.unit,gio:e.gio.slice(),ngoai:false,sakura:false,performer}))});
+  drgSaving=true;
   try{
-    const b=db.batch();
-    b.set(db.collection('patients').doc('bed-'+bedNo),{bed:String(bedNo),name:patName,meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    const cur=num(x.used)||0; b.update(db.collection('items').doc(x.id),{used:Math.round((cur+1)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()});
-    b.set(lref,ldata);
-    await b.commit();
-    drgSakuraClearPick(); drgSelBed=bedNo;
-    drgToast(`Đã ghi ${x.name} chờ lên Sakura cho giường G${bedNo}`);
+    const batch=db.batch();
+    batch.set(db.collection('patients').doc('bed-'+bedNo),{bed:String(bedNo),name:patName,meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
+    for(const [id,add] of addMap){ const x=byId(id); if(!x) continue; const cur=num(x.used)||0; batch.update(db.collection('items').doc(id),{used:Math.round((cur+add)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
+    batch.set(lref,ldata);
+    await batch.commit();
+    drgSaving=false; drgSakBatch=null; closeDlg(); drgSelBed=bedNo;
+    drgToast(`Đã ghi ${entries.length} thuốc chờ lên Sakura cho giường G${bedNo}`);
     render(true);
-  }catch(e){ warnWriteFail(e,'Không ghi được thuốc chờ lên Sakura cho giường G'+bedNo+'.'); }
+  }catch(e){ drgSaving=false; warnWriteFail(e,'Không ghi được thuốc chờ lên Sakura cho giường G'+bedNo+'.'); }
 }
+/* Giữ tên gọi cũ: mở bảng nhập lượt thuốc (thay cho ghi thẳng 1 thuốc như bản trước) */
+function drgSakuraAdd(bedNo,itemId){ drgSakuraBatchOpen(bedNo,itemId); }
 /* Đổi trạng thái một dòng thuốc: ⏳ Chờ lên Sakura ↔ ✓ Đã lên Sakura (lưu ngay vào patients + Lịch sử) */
 async function drgSakuraToggle(bedNo,idx){
   if(!canWrite()) return;
@@ -2958,10 +3013,79 @@ async function drgSakuraToggle(bedNo,idx){
     b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
     b.set(lref,ldata);
     await b.commit();
-    if(pat) pat.meds=newMeds; /* cập nhật lạc quan để modal vẽ lại đúng ngay cả khi snapshot về chậm */
-    drgOpenMeds(bedNo);
+    if(pat) pat.meds=newMeds; /* cập nhật lạc quan để giao diện vẽ lại đúng ngay cả khi snapshot về chậm */
+    const dlgEl=document.getElementById('dlg');
+    if(dlgEl&&dlgEl.style.display==='flex') drgOpenMeds(bedNo); else render(true);
     drgToast(done?`Đã lên Sakura: ${m.name} (G${bedNo})`:`Chờ lên Sakura: ${m.name} (G${bedNo})`);
   }catch(e){ warnWriteFail(e,'Không đổi được trạng thái Sakura.'); }
+}
+/* ---- Sửa / xóa 1 dòng thuốc đã lưu (đổi thuốc, số lượng, người thực hiện, trạng thái Sakura) ---- */
+function drgSakResolveItemId(m){ if(!m||m.ngoai) return ''; if(m.itemId&&byId(m.itemId)) return m.itemId; const c=drgMatchCatalog(m.name); return c?c.id:''; }
+function drgSakEditOpen(bedNo,idx){
+  if(!canWrite()) return;
+  const pat=drgPat(bedNo), meds=drgMeds(pat), m=meds[idx]; if(!m) return;
+  drgSakEdit={bedNo,idx};
+  const cat=drgCatalog(), curId=drgSakResolveItemId(m);
+  const opts=(curId?'':`<option value="" selected>${esc(m.name)} (ngoài danh mục)</option>`)+cat.map(x=>`<option value="${esc(x.id)}"${x.id===curId?' selected':''}>${esc(x.name)} (${esc(x.unit||'')})</option>`).join('');
+  const gioTxt=(Array.isArray(m.gio)&&m.gio.length?m.gio.join(', '):'—');
+  openDlg(`<h3 style="margin-top:0">Sửa thuốc đã ghi nhận</h3>
+    <p class="muted" style="margin-top:0">Giường G${bedNo}${pat&&pat.name?' · '+esc(pat.name):''} · giờ dùng: ${esc(gioTxt)}</p>
+    <div class="drg-sak-field"><label>Tên thuốc</label><select id="drgSakEditMed">${opts}</select></div>
+    <div class="drg-sak-field"><label>Số lượng (tổng${(Array.isArray(m.gio)&&m.gio.length>1)?' cho '+m.gio.length+' giờ dùng':''})</label><input id="drgSakEditQty" type="number" min="0.5" step="0.5" value="${esc(drgFmtDose(drgMedTotal(m)))}"></div>
+    <div class="drg-sak-field"><label>Người thực hiện</label><input id="drgSakEditPerformer" type="text" value="${esc(m.performer||'')}" placeholder="Nhập tên người thực hiện" autocomplete="off"></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;cursor:pointer"><input type="checkbox" id="drgSakEditDone" ${m.sakura?'checked':''} style="width:auto"> Đã lên phần mềm Sakura</label>
+    <div class="row" style="margin-top:14px"><div><button type="button" class="ghost" style="color:#b00020" onclick="drgSakEditDelete()">Xóa dòng này</button></div><div><button type="button" class="ghost" onclick="drgSakEdit=null;closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSakEditSave()">Cập nhật</button></div></div>`);
+}
+async function drgSakEditSave(){
+  const ed=drgSakEdit; if(!ed||drgSaving||!canWrite()) return;
+  const pat=drgPat(ed.bedNo); if(!pat) return;
+  const meds=drgMeds(pat), m=meds[ed.idx]; if(!m) return;
+  const sel=document.getElementById('drgSakEditMed'), qtyEl=document.getElementById('drgSakEditQty'), pfEl=document.getElementById('drgSakEditPerformer'), doneEl=document.getElementById('drgSakEditDone');
+  const qty=parseFloat(qtyEl?qtyEl.value:'');
+  if(!qty||qty<=0) return alert('Số lượng phải lớn hơn 0.');
+  const performer=pfEl?pfEl.value.trim():'';
+  const done=doneEl?doneEl.checked:false, now=Date.now();
+  const newItem=sel&&sel.value?byId(sel.value):null;
+  const gioLen=(Array.isArray(m.gio)&&m.gio.length)?m.gio.length:1;
+  const oldTong=drgMedTotal(m), oldId=drgSakResolveItemId(m), newId=newItem?newItem.id:'';
+  /* Thuốc ngoài danh mục giữ nguyên tên gốc; thuốc trong danh mục đổi cả tên/đơn vị/id theo danh mục */
+  const nm=newItem?newItem.name:m.name, nu=newItem?(newItem.unit||m.unit||''):m.unit;
+  const newEntry={...m,name:nm,unit:nu,itemId:newId,ngoai:!newId,dose:Math.round(qty/gioLen*1000)/1000,tong:Math.round(qty*1000)/1000,performer,sakura:done,sakuraTs:done?(m.sakura&&m.sakuraTs?m.sakuraTs:now):null};
+  const newMeds=meds.map((x,i)=>i===ed.idx?newEntry:x);
+  const delta=new Map();
+  if(oldId) delta.set(oldId,(delta.get(oldId)||0)-oldTong);
+  if(newId) delta.set(newId,(delta.get(newId)||0)+qty);
+  const [lref,ldata]=logRefData({id:'',name:`Sửa thuốc G${ed.bedNo}${pat.name?' – '+pat.name:''}`,kind:'drug'},`${m.name} -> ${nm} ×${drgFmtDose(qty)}${nu?' '+nu:''} · ${performer||'Chưa ghi tên'} · ${done?'đã lên Sakura':'chờ lên Sakura'}`,{sakura:true,bed:ed.bedNo,patient:pat.name||'',performer});
+  drgSaving=true;
+  try{
+    const b=db.batch();
+    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
+    for(const [id,d] of delta){ if(!d) continue; const x=byId(id); if(!x) continue; const cur=num(x.used)||0; b.update(db.collection('items').doc(id),{used:Math.round(Math.max(0,cur+d)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
+    b.set(lref,ldata);
+    await b.commit();
+    drgSaving=false; drgSakEdit=null; pat.meds=newMeds;
+    drgOpenMeds(ed.bedNo);
+    drgToast(`Đã cập nhật ${nm} (G${ed.bedNo})`);
+  }catch(e){ drgSaving=false; warnWriteFail(e,'Không cập nhật được dòng thuốc.'); }
+}
+async function drgSakEditDelete(){
+  const ed=drgSakEdit; if(!ed||drgSaving||!canWrite()) return;
+  const pat=drgPat(ed.bedNo); if(!pat) return;
+  const meds=drgMeds(pat), m=meds[ed.idx]; if(!m) return;
+  const bedNo=ed.bedNo, total=drgMedTotal(m), cid=drgSakResolveItemId(m);
+  const newMeds=meds.filter((_,i)=>i!==ed.idx);
+  const [lref,ldata]=logRefData({id:'',name:`Xóa thuốc G${bedNo}${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa: ${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''})${(m.gio||[]).length?' · '+m.gio.join(', '):''}`,{sakura:true,bed:bedNo,patient:pat.name||''});
+  drgSaving=true;
+  try{
+    const b=db.batch();
+    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
+    if(cid&&total>0){ const x=byId(cid); if(x){ const cur=num(x.used)||0; b.update(db.collection('items').doc(cid),{used:Math.round(Math.max(0,cur-total)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); } }
+    b.set(lref,ldata);
+    await b.commit();
+    drgSaving=false; drgSakEdit=null; pat.meds=newMeds; closeDlg();
+    drgToast('Đã xóa dòng thuốc '+m.name);
+    render(true);
+  }catch(e){ drgSaving=false; warnWriteFail(e,'Không xóa được dòng thuốc.'); }
 }
 function drgOpenMeds(bedNo){
   const pat=drgPat(bedNo), meds=drgMeds(pat), nm=(pat&&pat.name)||'';
@@ -2970,7 +3094,8 @@ function drgOpenMeds(bedNo){
     const tgMs=num(m.thoiGianUpload??m.thoi_gian_upload), tg=tgMs?new Date(tgMs).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'';
     return `<div class="drg-srow${m.ngoai?' ngoai':''}">
       <div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="muted">${esc(drgFmtDose(m.dose))} ${esc(m.unit||'')}</span>${m.ngoai?' <span class="tag" style="background:#fff4dc;color:#92400e">Ngoài danh mục</span>':''}
-      <div class="muted" style="font-size:11.5px">Giờ dùng: ${esc((Array.isArray(m.gio)&&m.gio.length?m.gio.join(', '):'—'))} · Tổng ${esc(drgFmtDose(drgMedTotal(m)))}${tg?` · lưu lúc ${tg}`:''}</div></div>
+      <div class="muted" style="font-size:11.5px">Giờ dùng: ${esc((Array.isArray(m.gio)&&m.gio.length?m.gio.join(', '):'—'))} · Tổng ${esc(drgFmtDose(drgMedTotal(m)))}${tg?` · lưu lúc ${tg}`:''}${m.performer?` · người thực hiện: ${esc(m.performer)}`:''}</div></div>
+      ${canWrite()?`<button type="button" class="ghost sm drg-sak-edit" title="Sửa thuốc, số lượng, người thực hiện, trạng thái Sakura" onclick="drgSakEditOpen(${bedNo},${idx})">Sửa</button>`:''}
       ${canWrite()?`<button type="button" class="drg-sak-toggle ${m.sakura?'done':'pend'}" title="Bấm để đổi trạng thái lên Sakura" onclick="drgSakuraToggle(${bedNo},${idx})">${m.sakura?'✓ Đã lên Sakura':'⏳ Chờ lên Sakura'}</button>`:''}
       ${canWrite()?`<button type="button" class="ghost sm" style="color:#b00020" onclick="drgDelMed(${bedNo},'${esc(String(m.id||''))}')">Xóa</button>`:''}
     </div>`;
