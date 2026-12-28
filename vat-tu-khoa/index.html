@@ -287,8 +287,84 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .actBtn.purple{color:#5b21b6;border-color:#7c3aed}.mdl .actBtn.grey{color:#475569;border-color:#cbd5e1}
 @media(max-width:1100px){.mdl .mgrid{grid-template-columns:minmax(0,1fr) 12px minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);row-gap:10px}}
 @media(max-width:700px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}.mdl .mrow{grid-template-columns:minmax(0,1fr)}.mdl .cells{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* ===== Tab Thuốc: 2 cột — giường bệnh nhân & y lệnh (trái ~65%) + danh mục thuốc tủ trực (phải ~35%) ===== */
+.drg .dgrid{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:10px;height:calc(100vh - 100px);min-height:560px}
+.drg .dcol{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:0 10px 10px;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden}
+.drg .colHead{position:sticky;top:0;background:#fff;z-index:8;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px 0 8px}
+.drg h3{margin:0;font-size:15px;font-weight:700;color:#1f5f8b;white-space:nowrap}
+.drg h3 small{font-size:12px;font-weight:400;color:#64748b}
+.drg .drg-search{padding:6px 9px;margin:0 0 5px;font-size:13px}
+.drg .dhint{font-size:11.5px;color:#64748b;margin:2px 0 6px;line-height:1.45}
+.drg .dhint b{font-weight:600;color:#334155}
+.drg-beds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(14,auto);gap:6px;padding-top:2px}
+.drg-bed{position:relative;border:1px solid #dbe3ea;border-radius:10px;padding:6px;background:#f8fafc;min-width:0;display:flex;flex-direction:column;gap:4px;min-height:112px;cursor:pointer;box-sizing:border-box}
+.drg-bed.sel{border-color:#1f5f8b;box-shadow:0 0 0 2px rgba(31,95,139,.25);background:#f2f8fd}
+.drg-bed.over{background:#ecfdf3;border-color:#16a34a;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
+.drg-bhead{display:flex;align-items:center;gap:4px;min-width:0}
+.drg-bcode{flex:none;background:#1f5f8b;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;line-height:1.3}
+.drg-pname{flex:1;min-width:0;padding:3px 5px;font-size:12.5px;font-weight:600;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a}
+.drg-pname:focus{outline:2px solid #1f5f8b;outline-offset:-1px}
+.drg-pname[readonly]{background:#f1f5f9}
+.drg-mini{flex:none;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:1px 5px;font-size:11px;line-height:1.55;cursor:pointer;color:#334155;white-space:nowrap}
+.drg-mini:hover{background:#eef2f7}
+.drg-meds{flex:1;min-height:28px;font-size:11px;line-height:1.38;color:#1e293b;background:#fff;border:1px dashed #dbe3ea;border-radius:6px;padding:3px 5px;overflow:hidden;word-break:break-word}
+.drg-meds.has{cursor:pointer}
+.drg-meds .drg-tline{margin:0}
+.drg-meds .drg-t{font-weight:700;color:#1f5f8b;margin-right:2px}
+.drg-meds .drg-mn.out{color:#92400e;background:#fff4dc;border-radius:4px;padding:0 3px}
+.drg-meds .drg-empty{color:#94a3b8}
+.drg-meds .drg-more{color:#64748b;font-size:10px}
+.drg-foot{display:flex;gap:4px;align-items:stretch}
+.drg-drop{flex:1;min-width:0;border:1px dashed #94a3b8;border-radius:6px;background:#fff;color:#475569;font-size:10.5px;line-height:1.3;padding:4px 5px;text-align:center;cursor:pointer;user-select:none}
+.drg-drop:hover{border-color:#1f5f8b;color:#1f5f8b;background:#f0f7fd}
+.drg-addm{font-size:10.5px;padding:2px 6px}
+.drg-right .g4{grid-template-columns:minmax(0,1fr) repeat(4,50px);gap:3px}
+.drg-right .item.g4{padding:5px 7px;margin-bottom:4px}
+.drg-right .item .nm b{font-size:12.5px}
+.drg-right .item .nm .muted{font-size:11px}
+.drg-right .item.g4 input.c{padding:4px 0;font-size:13.5px}
+.drg-right .item.g4 .cc{font-size:13.5px}
+.drg-right .hdr.g4{font-size:10.5px;padding:0 7px}
+.drg-right .bar{margin-bottom:4px}
+.drg-right .srch{margin-bottom:0}
+.drg-spin{width:28px;height:28px;border:3px solid #cbd5e1;border-top-color:#1f5f8b;border-radius:50%;animation:drgspin .8s linear infinite;margin:12px auto 0}
+@keyframes drgspin{to{transform:rotate(360deg)}}
+.drg-opt{display:flex;gap:8px;align-items:flex-start;border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;margin:6px 0;cursor:pointer}
+.drg-opt input{width:auto;margin-top:3px;flex:none}
+.drg-opt b{font-weight:600;font-size:13.5px}
+.drg-prev{display:grid;grid-template-columns:minmax(0,38%) minmax(0,62%);gap:12px;margin-top:8px;align-items:start}
+.drg-prev.noimg{grid-template-columns:minmax(0,1fr)}
+.drg-pv-left{min-width:0}
+.drg-pv-left img{width:100%;max-height:52vh;object-fit:contain;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:zoom-in;display:block}
+.drg-pv-left details{margin-top:6px;font-size:11.5px}
+.drg-pv-left pre{white-space:pre-wrap;word-break:break-word;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;padding:6px;max-height:150px;overflow:auto;font-size:11px;margin:4px 0 0}
+.drg-pv-right{min-width:0;display:flex;flex-direction:column;gap:6px}
+.drg-pv-note{font-size:11.5px;line-height:1.45}
+.drg-rhead,.drg-row{display:grid;grid-template-columns:minmax(0,1.6fr) 58px 66px minmax(0,1.4fr) 26px;gap:4px;align-items:start}
+.drg-rhead{font-size:10.5px;color:#64748b;padding:0 3px}
+.drg-row{padding:5px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;margin-bottom:5px}
+.drg-row.ngoai{background:#fff7e6;border-color:#f0c36d}
+.drg-row input{padding:4px 6px;font-size:12.5px;border-radius:6px;min-width:0}
+.drg-badge{display:block;font-size:10.5px;margin-top:2px;min-height:14px;line-height:1.3}
+.drg-row.ngoai .drg-badge{color:#92400e;font-weight:600}
+.drg-row:not(.ngoai) .drg-badge{color:#166534}
+.drg-chips{display:flex;gap:3px;flex-wrap:wrap;margin-top:2px}
+.drg-chip{font-size:10px;background:#e0f2fe;color:#075985;border-radius:999px;padding:1px 5px;white-space:nowrap}
+.drg-chip.fb{background:#f1f5f9;color:#64748b}
+.drg-del{border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;width:26px;height:30px;cursor:pointer;font-size:12px;padding:0}
+.drg-srow{display:flex;gap:8px;align-items:flex-start;justify-content:space-between;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:6px;background:#fff}
+.drg-srow.ngoai{background:#fff7e6;border-color:#f0c36d}
+.drg-handsum{margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:12.5px;line-height:1.5}
+.drg-handsum .hp{font-weight:600;color:#1f5f8b;margin-top:4px}
+.drg-handsum .hl{margin-left:4px}
+.drg-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#0f172a;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;z-index:1200;box-shadow:0 6px 20px #0003;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
+.drg-toast.on{opacity:.95}
+@media(max-width:1100px){.drg .dgrid{grid-template-columns:minmax(0,60fr) minmax(0,40fr)}}
+@media(max-width:900px){.drg .dgrid{grid-template-columns:minmax(0,1fr);height:auto;gap:10px}.drg .dcol{overflow:visible}.drg .colHead{position:static}}
+@media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
+@media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v11 · 16:16</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v12 · 17:36</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -350,8 +426,8 @@ const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
 const TABS=[['model','Mô hình'],['drug','Thuốc'],['sup','Vật tư'],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
-let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[];
-let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null;
+let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[];
+let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p2=n=>String(n).padStart(2,'0');
@@ -524,7 +600,7 @@ function startApp(){
     render();
   },e=>alert('Lỗi tải dữ liệu: '+e.message));
   subLoans();
-  subLogs(); subHandovers();
+  subLogs(); subHandovers(); subPatients();
   /* Danh sách tài khoản cần cho cả người bàn giao (chọn người nhận); nếu không đọc được thì form bàn giao tự lùi về ô nhập tay */
   if(canWrite()) db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); render(); },e=>{});
   render();
@@ -542,6 +618,11 @@ function subHandovers(){
 function subLoans(){
   if(unsubLoans) try{ unsubLoans(); }catch(e){}
   unsubLoans=db.collection('loans').orderBy('at','desc').limit(loanLim).onSnapshot(s=>{ loans=s.docs.map(d=>({id:d.id,...d.data()})); scheduleAutoBeds(); scheduleReconcileBeds(); scheduleMergeLLT(); schedulePvConvert(); render(); });
+}
+/* Bệnh nhân theo giường của tab Thuốc (tên bệnh nhân + y lệnh đã xác nhận) — đồng bộ Firestore như các collection khác */
+function subPatients(){
+  if(unsubPatients) try{ unsubPatients(); }catch(e){}
+  unsubPatients=db.collection('patients').onSnapshot(s=>{ patients=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='drug') render(); },e=>{});
 }
 function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
@@ -641,8 +722,9 @@ function render(force){
   const npend=users.filter(u=>u.role==='pending').length;
   const TB=role==='admin'?[...TABS,['users','Người dùng'+(npend?` (${npend})`:'')]]:TABS;
   document.getElementById('tabs').innerHTML=TB.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
-  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():tab==='model'?modelHTML():listHTML(tab);
-  document.getElementById('main').style.maxWidth=tab==='model'?'1600px':'';
+  document.getElementById('main').innerHTML=tab==='dash'?dashHTML():tab==='hist'?histHTML():tab==='users'&&role==='admin'?usersHTML():tab==='model'?modelHTML():tab==='drug'?drugHTML():listHTML(tab);
+  document.getElementById('main').style.maxWidth=(tab==='model'||tab==='drug')?'1600px':'';
+  if(tab==='drug'&&typeof drgAfterRender==='function') drgAfterRender();
   /* Nút thao tác nhanh của 2 tab Máy (Máy thở + bơm tiêm điện, Máy khác) nằm trên thanh tiêu đề cho gọn */
   const mtOn=tab==='equip'&&canWrite(); /* tab Máy thở + bơm tiêm điện chỉ xem: mượn/cho mượn và máy mới làm ở tab Mô hình */
   const bL=document.getElementById('btnLoan'), bN=document.getElementById('btnNewMt');
@@ -1415,10 +1497,11 @@ function handCard(h,open){
     tables+=`<h4 style="margin:10px 0 4px">${catLabel(c)}</h4><div style="overflow-x:auto"><table class="tb"><tr class="muted"><td>Tên</td>${cols.map(x=>`<td>${x}</td>`).join('')}</tr>${rows}</table></div>${c==='Máy thở'?`<div class="muted" style="margin-top:4px">Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện): <b>${ventStat(groups[c]).free}</b></div>`:''}`;
   }
   const chips=(h.cats||[]).map(c=>`<span class="tag">${CATS[c]||c}</span>`).join(' ');
-  const ds=esc(nrm(`Bàn giao tua ${h.giao||''} ${h.nhan||''} ${h.note||''} ${its.map(i=>i.name).join(' ')}`));
+  const pmTxt=(h.patientMeds||[]).map(p=>`${p.bed||''} ${p.name||''} ${(p.meds||[]).map(m=>m.name).join(' ')}`).join(' ');
+  const ds=esc(nrm(`Bàn giao tua ${h.giao||''} ${h.nhan||''} ${h.note||''} ${its.map(i=>i.name).join(' ')} ${pmTxt}`));
   return `<details class="card hist-ev" data-s="${ds}" ${open?'open':''}><summary>${chips} ${fmtDT(tgOf(h))} · giao <b>${esc(h.giao||'—')}</b> → nhận <b>${esc(h.nhan||'—')}</b></summary>
     ${h.note?`<p class="muted">${esc(h.note)}</p>`:''}<div class="muted">Ghi bởi ${esc(h.by||'')}</div>
-    ${tables}<div class="row" style="margin-top:8px"><span></span><button class="ghost sm" onclick="exportOneHand('${h.id}')">Xuất file Word bàn giao này</button></div></details>`;
+    ${tables}${drgHandSumHTML(h.patientMeds)}<div class="row" style="margin-top:8px"><span></span><button class="ghost sm" onclick="exportOneHand('${h.id}')">Xuất file Word bàn giao này</button></div></details>`;
 }
 function handHTML(){
   const d=hdate||today();
@@ -1516,6 +1599,8 @@ async function previewHand(){
     });
     const tgBG=f.tg||nowDT();
     const rec={cats,giao:f.giao,nhan:f.nhan,tgBG,note:f.note,by:(me&&me.name)||f.giao||'',items:snap};
+    /* Bàn giao thuốc: kèm bản chụp y lệnh đã dùng theo từng bệnh nhân (chỉ giường có thuốc) để tổng hợp trong bàn giao/Lịch sử */
+    if(kind==='drug') rec.patientMeds=drgHandSnap();
     pendingHand={rec,form:f,lockWarn:'',lockConflict:''}; const ph=pendingHand;
     openDlg(`<h3 style="margin-top:0">Xem lại file bàn giao</h3>
       <div id="docprev" style="max-height:55vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#eef1f4;padding:8px;border-radius:8px"><p class="muted" style="text-align:center">Đang tạo file Word để xem…</p></div>
@@ -1588,6 +1673,7 @@ function docPreviewHTML(rec){
       else if(b.t==='head'){ closeT(); open=true; h+=`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tr>${b.cells.map(c=>`<th style="text-align:left;border-bottom:2px solid #999;padding:3px 4px">${esc(c)}</th>`).join('')}</tr>`; }
       else if(b.t==='row'){ h+=`<tr>${b.cells.map(c=>`<td style="border-bottom:1px solid #eee;padding:3px 4px">${esc(c)}</td>`).join('')}</tr>`; }
       else if(b.t==='sum'){ closeT(); h+=`<div style="font-size:13px;margin-top:4px">${esc(b.text)}: <b>${esc(b.value)}</b></div>`; }
+      else if(b.t==='line'){ closeT(); h+=`<div style="font-size:12.5px;margin:2px 0;${b.bold?'font-weight:500;color:#1f5f8b;margin-top:6px':''}">${esc(b.text)}</div>`; }
     }
     closeT();
     h+='</div>';
@@ -1628,6 +1714,11 @@ async function confirmHand(){
   /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
   for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
+  /* Bàn giao thuốc xong: xóa y lệnh đã dùng của các giường cho tua mới (giữ tên bệnh nhân; bản chụp đã nằm trong phiếu bàn giao/Lịch sử) */
+  if(kind==='drug'){
+    for(const p of patients){ if(!Array.isArray(p.meds)||!p.meds.length) continue;
+      try{ await db.collection('patients').doc(p.id).update({meds:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
+  }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
     setTimeout(async()=>{ try{ for(const [n,bytes] of handFilesOf([rec])) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
@@ -1664,6 +1755,14 @@ function handBlocks(list,only,ck){
       B.push({t:'head',cells:['Tên','Đơn vị',...handCols(groups[c][0]),...(hasN?['Ghi chú']:[])]});
       for(const it of groups[c]) B.push({t:'row',cells:[it.name,it.unit,...handRowVals(it),...(hasN?[it.note||'']:[])].map(v=>v==null?'':String(v))});
       if(c==='Máy thở'){ const t=ventStat(groups[c]); B.push({t:'sum',text:'Máy thở còn lại (xâm nhập, không tính HFNC và bơm tiêm điện)',value:String(t.free)}); }
+    }
+    /* Tổng hợp sử dụng thuốc theo từng bệnh nhân (chỉ giường có thuốc) — cùng định dạng với thẻ bàn giao */
+    if(ck==='drug'&&Array.isArray(h.patientMeds)&&h.patientMeds.length){
+      B.push({t:'cat',text:'TỔNG HỢP SỬ DỤNG THUỐC THEO BỆNH NHÂN'});
+      for(const p of [...h.patientMeds].sort((a,b)=>(a.bedNo||0)-(b.bedNo||0)||String(a.bed||'').localeCompare(String(b.bed||'')))){
+        B.push({t:'line',text:`[${p.bed||''} - ${p.name||'(chưa có tên)'}]`,bold:true});
+        for(const ln of drgHandLines(p)) B.push({t:'line',text:ln});
+      }
     }
     B.push({t:'sign',giao:h.giao||'',nhan:h.nhan||''});
   });
@@ -1723,6 +1822,8 @@ function makeDocx(title,blocks){
       body.push(wpara(b.text,{b:true,sz:24,before:240,after:100,keep:true}));
     } else if(b.t==='sum'){
       body.push(wpara(`${b.text}: ${b.value}`,{b:true,before:80,after:160}));
+    } else if(b.t==='line'){
+      body.push(wpara(b.text,{b:!!b.bold,before:b.bold?120:0,after:40}));
     } else if(b.t==='sign'){
       const cell=(who,name)=>`<w:tc><w:tcPr><w:tcW w:w="5040" w:type="dxa"/></w:tcPr>${wpara(who,{b:true,before:240,after:40,keep:true})}${wpara('(Ký, ghi rõ họ tên)',{after:600,keep:true})}${wpara(name||'',{b:true,after:0})}</w:tc>`;
       body.push(`<w:tbl><w:tblPr><w:tblW w:w="10080" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid><w:gridCol w:w="5040"/><w:gridCol w:w="5040"/></w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>${cell('Người giao',b.giao)}${cell('Người nhận',b.nhan)}</w:tr></w:tbl>`);
@@ -1865,6 +1966,12 @@ function loanOfLog(l){
   return (exact||timed[0]).z;
 }
 function logEventHTML(l){
+  if(l.ylenh){
+    const meds=Array.isArray(l.meds)?l.meds:[];
+    const sum=meds.length?drgHandLines({meds}).map(x=>`<div style="margin-left:8px">${esc(x)}</div>`).join(''):(l.text?`<div class="muted" style="margin-left:8px">${esc(l.text)}</div>`:'');
+    const ds=esc(nrm(`${l.itemName||''} ${l.text||''} ${l.by||''} ${meds.map(m=>m.name).join(' ')}`));
+    return `<div class="card hist-ev" data-s="${ds}"><span class="muted">${timeOf(tmOf(l.at)||num(l.thoiGianUpload??l.thoi_gian_upload)||Date.now())}</span> · <b>${esc(l.itemName)}</b> <span class="tag">Y lệnh</span> <span class="muted">(${esc(l.by||'')})</span>${sum}</div>`;
+  }
   const loan=loanOfLog(l);
   let extra='';
   if(loan){
@@ -1888,7 +1995,7 @@ function histEvents(){
   }
   for(const l of logs){
     if(l.kind==='hand') continue; /* phiếu bàn giao đã có thẻ riêng phía trên, tránh lặp */
-    const ms=tmOf(l.at); if(!ms) continue;
+    const ms=tmOf(l.at)||num(l.thoiGianUpload??l.thoi_gian_upload)||0; if(!ms) continue;
     ev.push({ms,day:ymdOf(ms),html:logEventHTML(l)});
   }
   ev.sort((a,b)=>b.ms-a.ms);
@@ -1917,6 +2024,679 @@ function histHTML(){
     <p class="hint" style="margin-top:4px">Mọi sự việc theo thứ tự thời gian, mới nhất ở trên. Lịch sử được giữ nguyên, không bị xóa khi sang ngày mới.</p></div>
     ${body||'<p class="muted">Chưa có lịch sử nào.</p>'}${more}`;
 }
+
+/* ==================== TAB THUỐC: 42 giường bệnh nhân + y lệnh bằng ảnh ====================
+   - Cột trái (~65%): lưới 3 cột × 14 hàng = 42 giường; mỗi giường sửa tên bệnh nhân trực tiếp, lưu y lệnh đã xác nhận
+     (theo giờ dùng), kéo thả / dán Ctrl+V / chọn ảnh y lệnh để bóc tách, nút "+ Thêm tay" chọn nhanh thuốc trong tủ trực.
+   - Cột phải (~35%): giữ nguyên ô tìm thuốc, nút "+ Thêm" và bảng danh mục thuốc (Tên, Cơ số, Nhận, Dùng, Thiếu)
+     làm chuẩn so khớp; xác nhận y lệnh thì tự cộng Dùng / tính lại Thiếu (trừ thuốc ngoài danh mục).
+   - Dữ liệu bệnh nhân & y lệnh lưu Firestore collection "patients" (doc id bed-<số>); cài đặt AI/OCR lưu localStorage. */
+const DRG_BEDS=42;
+const DRG_SET_KEY='vt_drg_ai';
+const DRG_GEM_MODELS=['gemini-2.5-flash-lite','gemini-2.5-flash'];
+const DRG_TESSERACT='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+let drgSelBed=null, drgPickBed=null, drgPatQuery='', drgPreview=null, drgBusy=false, drgSaving=false, drgOcrW=null, drgToastT=null;
+const drgScripts={};
+
+const drgHHMM=ms=>{ const d=new Date(ms||Date.now()); return p2(d.getHours())+':'+p2(d.getMinutes()); };
+const drgNum=v=>{ if(v===null||v===undefined||v==='') return null; if(typeof v==='number') return isFinite(v)?v:null; const n=Number(String(v).trim().replace(',','.')); return isFinite(n)?n:null; };
+const drgDoseVal=v=>{ const n=drgNum(v); return n!==null&&n>0?n:1; };
+const drgFmtDose=v=>{ const n=Number(v); if(!isFinite(n)) return String(v??''); return (Math.round(n*100)/100).toString().replace('.',','); };
+function drgMedTotal(m){ const t=drgNum(m&&m.tong); if(t!==null) return t; return drgDoseVal(m&&m.dose)*((m&&Array.isArray(m.gio)&&m.gio.length)?m.gio.length:1); }
+function drgParseOneTime(tok){
+  const m=String(tok??'').trim().match(/^(\d{1,2})\s*[:hH.]\s*(\d{1,2})$/);
+  if(!m) return null; const h=+m[1], mi=+m[2];
+  if(h<0||h>23||mi<0||mi>59) return null; return p2(h)+':'+p2(mi);
+}
+function drgParseTimes(str){
+  const s=String(str??'').trim(); if(!s) return {times:[],invalid:false};
+  const out=[]; let invalid=false;
+  for(const tok of s.split(/[,;\/\s]+/).filter(Boolean)){ const v=drgParseOneTime(tok); if(v){ if(!out.includes(v)) out.push(v); } else invalid=true; }
+  out.sort(); return {times:out,invalid};
+}
+function drgNormTimes(vals){
+  const out=[];
+  for(const v of (Array.isArray(vals)?vals:[vals])){
+    if(v===null||v===undefined||v==='') continue;
+    for(const tok of String(v).split(/[,;\/\s]+/).filter(Boolean)){ const t=drgParseOneTime(tok); if(t&&!out.includes(t)) out.push(t); }
+  }
+  out.sort(); return out;
+}
+function drgNameSig(s){ const k=nrm(s).trim().replace(/\s+/g,' '); return {k,alpha:k.replace(/[^a-z]/g,''),digits:(k.match(/\d+/g)||[]).join(''),alnum:k.replace(/[^a-z0-9]/g,'')}; }
+function drgDice(a,b){
+  if(!a||!b) return 0; if(a===b) return 1; if(a.length<2||b.length<2) return 0;
+  const m=new Map(); for(let i=0;i<a.length-1;i++){ const g=a.slice(i,i+2); m.set(g,(m.get(g)||0)+1); }
+  let hit=0; for(let i=0;i<b.length-1;i++){ const g=b.slice(i,i+2); const c=m.get(g)||0; if(c>0){ hit++; m.set(g,c-1); } }
+  return 2*hit/((a.length-1)+(b.length-1));
+}
+const drgCatalog=()=>items.filter(x=>x.kind==='drug').sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
+/* So khớp tên thuốc với danh mục tủ trực: ưu tiên trùng khít (bỏ dấu/hoa thường/khoảng trắng), sau đó mới mờ;
+   hai thuốc khác hàm lượng (40mg vs 60mg, 5% vs 20%) tuyệt đối không bị ghép nhầm. */
+function drgMatchCatalog(name){
+  const raw=String(name||'').trim(); if(!raw) return null;
+  const cat=drgCatalog(); if(!cat.length) return null;
+  const s=drgNameSig(raw); if(!s.alnum) return null;
+  let hit=cat.find(x=>drgNameSig(x.name).k===s.k);
+  if(hit) return hit;
+  hit=cat.find(x=>drgNameSig(x.name).alnum===s.alnum);
+  if(hit) return hit;
+  /* Tên ghi thiếu/thừa chữ (VD "Diphenhydramin 0,01g" cho "Diphenhydramin 0,01g (Dimedrol)", "Glucose 5%" cho "Glucose 5% 500ml"):
+     chỉ nhận khi duy nhất một thuốc trong danh mục khớp phần chữ-số; nhiều ứng viên thì để bác sỹ tự chọn. */
+  if(s.alnum.length>=5){
+    const sub=cat.filter(x=>{ const a=drgNameSig(x.name).alnum; return a.includes(s.alnum)||(a.length>=5&&s.alnum.includes(a)); });
+    if(sub.length===1) return sub[0];
+    if(sub.length>1) return null; /* nhiều thuốc cùng chứa tên này (VD "Paracetamol" khớp cả viên lẫn 1g): không đoán, để bác sỹ tự chọn */
+  }
+  const sameA=cat.filter(x=>{ const t=drgNameSig(x.name); return t.alpha===s.alpha&&(!s.digits||!t.digits||s.digits===t.digits); });
+  if(sameA.length===1) return sameA[0];
+  if(sameA.length>1){ const ex=sameA.filter(x=>drgNameSig(x.name).digits===s.digits); return ex.length===1?ex[0]:null; }
+  let best=null,bs=0,second=0;
+  for(const x of cat){
+    const t=drgNameSig(x.name);
+    if(s.digits&&t.digits&&s.digits!==t.digits) continue;
+    if(s.digits&&!t.digits) continue;
+    if(s.alpha.length<4||t.alpha.length<4) continue;
+    const ad=drgDice(s.alpha,t.alpha), d=drgDice(s.alnum,t.alnum);
+    const sc=Math.max(d,ad*0.97);
+    if(sc>bs){ second=bs; bs=sc; best=x; } else if(sc>second){ second=sc; }
+  }
+  if(best&&bs>=0.87&&(second===0||bs-second>=0.04)) return best;
+  return null;
+}
+function drgPat(n){ n=Number(n); if(!n) return null; const id='bed-'+n; return patients.find(p=>p.id===id)||patients.find(p=>String(p.bed)===String(n))||null; }
+function drgMeds(pat){ return pat&&Array.isArray(pat.meds)?pat.meds:[]; }
+function drgTimeGroups(meds){
+  const map=new Map();
+  for(const m of (meds||[])){
+    const gs=(Array.isArray(m.gio)&&m.gio.length)?m.gio:[''];
+    for(const raw of gs){
+      const t=drgParseOneTime(raw)||'';
+      if(!map.has(t)) map.set(t,[]);
+      const arr=map.get(t);
+      if(!arr.some(x=>x===m||(x.id&&m.id&&String(x.id)===String(m.id)))) arr.push(m);
+    }
+  }
+  return [...map.entries()].sort((a,b)=>(a[0]||'99:99').localeCompare(b[0]||'99:99'));
+}
+function drgHandLines(p){
+  const out=[];
+  for(const [t,list] of drgTimeGroups(p&&p.meds)){
+    const parts=list.map(m=>`${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''})`);
+    out.push(`+ ${t||'--:--'}: ${parts.join(', ')}`);
+  }
+  return out;
+}
+function drgHandSnap(){
+  const out=[];
+  for(let n=1;n<=DRG_BEDS;n++){
+    const pat=drgPat(n), meds=drgMeds(pat);
+    if(!meds.length) continue;
+    out.push({bedNo:n, bed:'G'+n, name:(pat&&pat.name)||'', meds:meds.map(m=>({name:m.name,dose:drgDoseVal(m.dose),unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),ngoai:!!m.ngoai}))});
+  }
+  return out;
+}
+function drgHandSumHTML(pm){
+  if(!Array.isArray(pm)||!pm.length) return '';
+  const sorted=[...pm].sort((a,b)=>(a.bedNo||0)-(b.bedNo||0)||String(a.bed||'').localeCompare(String(b.bed||'')));
+  return `<div class="drg-handsum"><div style="font-weight:600;color:#1f5f8b;margin-bottom:2px">Tổng hợp sử dụng thuốc theo bệnh nhân</div>${sorted.map(p=>`<div class="hp">[${esc(p.bed||'')} - ${esc(p.name||'(chưa có tên)')}]</div>${drgHandLines(p).map(ln=>`<div class="hl">${esc(ln)}</div>`).join('')}`).join('')}</div>`;
+}
+
+/* ---- Cài đặt AI/OCR (localStorage của trình duyệt này) ---- */
+function drgSettings(){
+  let o={}; try{ o=JSON.parse(localStorage.getItem(DRG_SET_KEY)||'{}')||{}; }catch(e){}
+  return {mode:o.mode==='gemini'?'gemini':'offline', model:DRG_GEM_MODELS.includes(o.model)?o.model:DRG_GEM_MODELS[0], key:String(o.key||'')};
+}
+function drgSaveSettings(o){
+  try{ localStorage.setItem(DRG_SET_KEY,JSON.stringify({mode:o.mode==='gemini'?'gemini':'offline',model:DRG_GEM_MODELS.includes(o.model)?o.model:DRG_GEM_MODELS[0],key:String(o.key||'')})); }catch(e){}
+}
+function drgOpenSettings(fromMissing){
+  const st=drgSettings();
+  openDlg(`<h3 style="margin-top:0">Cài đặt AI/OCR đọc ảnh y lệnh</h3>
+    ${fromMissing?'<div class="dupBanner" role="alert">Chưa có khóa API Gemini. Nhập khóa API bên dưới để dùng chế độ AI Vision, hoặc chọn chế độ Offline (không cần khóa).</div>':''}
+    <label class="drg-opt"><input type="radio" name="drg_mode" value="offline" ${st.mode==='offline'?'checked':''}><span><b>Chế độ A — Offline (Bảo mật tuyệt đối)</b><br><span class="muted">Tesseract.js chạy ngay trong trình duyệt (tiếng Việt + tiếng Anh), ảnh không gửi đi đâu. Lần đầu cần Internet để tải bộ nhận dạng (vài MB); sau đó trình duyệt tự lưu đệm. Độ chính xác thấp hơn AI Vision — luôn kiểm tra lại trước khi xác nhận.</span></span></label>
+    <label class="drg-opt"><input type="radio" name="drg_mode" value="gemini" ${st.mode==='gemini'?'checked':''}><span><b>Chế độ B — AI Vision (Gemini, độ chính xác cao)</b><br><span class="muted">Ảnh được thu nhỏ (chiều rộng tối đa 1280px, giữ độ nét chữ in) rồi gửi lên Google Gemini cùng danh mục thuốc tủ trực để bóc tách cột Y LỆNH. Ảnh có thể chứa thông tin bệnh nhân — chỉ dùng khi được phép gửi lên Gemini.</span></span></label>
+    <div class="form" style="margin-top:8px">
+      <div><label>Mô hình Gemini</label><select id="drg_set_model"><option value="gemini-2.5-flash-lite"${st.model==='gemini-2.5-flash-lite'?' selected':''}>gemini-2.5-flash-lite (mặc định · nhanh)</option><option value="gemini-2.5-flash"${st.model==='gemini-2.5-flash'?' selected':''}>gemini-2.5-flash (chính xác hơn)</option></select></div>
+      <div><label>API Key Gemini</label><input id="drg_set_key" type="password" autocomplete="off" value="${esc(st.key)}" placeholder="Dán khóa API Gemini..."></div>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Lựa chọn và khóa API chỉ lưu trong localStorage của trình duyệt này (không ghi vào Firestore, không chia sẻ sang máy khác).</p>
+    <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSaveSettingsUI()">Lưu cài đặt</button></div></div>`);
+}
+function drgSaveSettingsUI(){
+  const mEl=document.querySelector('input[name="drg_mode"]:checked');
+  const mode=mEl&&mEl.value==='gemini'?'gemini':'offline';
+  const model=document.getElementById('drg_set_model').value;
+  const key=document.getElementById('drg_set_key').value.trim();
+  if(mode==='gemini'&&!key){ alert('Vui lòng nhập API Key Gemini cho chế độ AI Vision.'); return; }
+  drgSaveSettings({mode,model,key});
+  closeDlg();
+  drgToast('Đã lưu cài đặt AI/OCR: '+(mode==='gemini'?'AI Vision ('+model+')':'Offline (Tesseract.js)'));
+  render(true);
+}
+
+/* ---- Giao diện tab Thuốc ---- */
+function drgHint(){
+  const el=document.getElementById('drgSelHint'); if(!el) return;
+  el.innerHTML=drgSelBed?`Đang chọn <b>giường G${drgSelBed}</b> — bấm vùng ảnh để chọn tệp, kéo thả ảnh JPG/PNG/WebP hoặc dán ảnh bằng <b>Ctrl+V</b>.`:`Bấm chọn một ô giường rồi <b>dán ảnh (Ctrl+V)</b>, hoặc <b>kéo thả</b> ảnh JPG/PNG/WebP vào ô, hoặc bấm vùng ảnh để chọn tệp. Ảnh chỉ là vùng <b>Y LỆNH</b> đã crop, không nhận PDF.`;
+}
+function drgApplyFilter(){
+  const q=nameKey(drgPatQuery||'');
+  document.querySelectorAll('.drg-bed').forEach(el=>{ el.style.display=!q||(el.dataset.pat||'').includes(q)?'':'none'; });
+}
+function drgAfterRender(){ drgApplyFilter(); drgHint(); }
+function drgTypeFilter(v){ drgPatQuery=String(v||''); drgApplyFilter(); }
+function drgSel(n){
+  n=Number(n); if(!n) return;
+  drgSelBed=n;
+  document.querySelectorAll('.drg-bed').forEach(el=>el.classList.toggle('sel',Number(el.dataset.bed)===n));
+  drgHint();
+}
+function drgBedMedsHtml(meds){
+  if(!meds||!meds.length) return '<span class="drg-empty">Chưa có thuốc</span>';
+  const groups=drgTimeGroups(meds), show=groups.slice(0,3);
+  let h=show.map(([t,list])=>{
+    const parts=list.map(m=>`<span class="drg-mn${m.ngoai?' out':''}" title="${m.ngoai?'Ngoài danh mục tủ trực — vẫn lưu để bàn giao, không cộng/trừ cột Dùng–Thiếu':esc(m.name)}">${esc(m.name)} (${esc(drgFmtDose(m.dose))}${m.unit?' '+esc(m.unit):''})</span>`).join(', ');
+    return `<div class="drg-tline"><span class="drg-t">${esc(t||'--:--')}:</span>${parts}</div>`;
+  }).join('');
+  if(groups.length>show.length) h+=`<div class="drg-more">… +${groups.length-show.length} khung giờ (bấm để xem)</div>`;
+  return h;
+}
+function drugHTML(){
+  const tops=[...document.querySelectorAll('.drg .dcol')].map(c=>c.scrollTop);
+  if(tops.some(v=>v>0)) Promise.resolve().then(()=>{ if(tab!=='drug') return; document.querySelectorAll('.drg .dcol').forEach((c,i)=>c.scrollTop=tops[i]||0); });
+  const st=drgSettings();
+  const all=itemsOf('drug'), f=F.drug;
+  const list=all.filter(x=>f==='all'||(f==='warn'&&attention(x))||(f.startsWith('g:')&&x.group===f.slice(2))).sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
+  const beds=[];
+  for(let n=1;n<=DRG_BEDS;n++){
+    const pat=drgPat(n), name=(pat&&pat.name)||'', meds=drgMeds(pat);
+    beds.push(`<div class="drg-bed${drgSelBed===n?' sel':''}" data-bed="${n}" data-pat="${esc(nameKey(name))}" onclick="drgSel(${n})">
+      <div class="drg-bhead">
+        <span class="drg-bcode" title="Mã giường G${n}">G${n}</span>
+        <input class="drg-pname" value="${esc(name)}" placeholder="Tên bệnh nhân" ${canWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}">
+        ${meds.length?`<button type="button" class="drg-mini" title="Xem / xóa y lệnh đã lưu" onclick="event.stopPropagation();drgOpenMeds(${n})">🧾</button>`:''}
+      </div>
+      <div class="drg-meds${meds.length?' has':''}" ${meds.length?`onclick="event.stopPropagation();drgOpenMeds(${n})" title="Bấm để xem / xóa y lệnh đã lưu"`:''}>${drgBedMedsHtml(meds)}</div>
+      <div class="drg-foot">
+        <div class="drg-drop" ${canWrite()?`onclick="event.stopPropagation();drgPick(${n})" ondragover="drgOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drgDrop(event,${n})"`:'style="cursor:default;color:#94a3b8"'}>${canWrite()?'📷 Ảnh y lệnh<br>chọn · thả · Ctrl+V':'Chỉ xem'}</div>
+        ${canWrite()?`<button type="button" class="drg-mini drg-addm" title="Chọn nhanh thuốc từ danh mục tủ trực" onclick="event.stopPropagation();drgManual(${n})">+ Thêm tay</button>`:''}
+      </div>
+    </div>`);
+  }
+  const search=`<input class="drg-search" type="search" placeholder="Tìm tên bệnh nhân..." value="${esc(drgPatQuery)}" oninput="drgTypeFilter(this.value)">`;
+  const bar=`<div class="bar"><input class="srch grow" type="search" placeholder="Tìm tên thuốc..." oninput="filterRows(this.value)">${canWrite()?addBtn('drug'):''}</div>`;
+  return `<div class="drg"><div class="dgrid">
+    <div class="dcol drg-left">
+      <div class="colHead"><h3>🛏️ Giường bệnh &amp; Y lệnh <small>(${DRG_BEDS} giường · 3 cột × 14 hàng)</small></h3><button type="button" class="ghost sm" onclick="drgOpenSettings()" title="Chọn chế độ đọc ảnh y lệnh: Offline (Tesseract.js) hoặc AI Vision (Gemini)">⚙ Cài đặt AI/OCR <span class="tag" style="background:#eef2f7;color:#1f5f8b">${st.mode==='gemini'?'AI Vision':'Offline'}</span></button></div>
+      ${search}
+      <div class="dhint" id="drgSelHint"></div>
+      <div class="drg-beds">${beds.join('')}</div>
+      <input type="file" id="drgFile" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="drgFileChosen(this)">
+    </div>
+    <div class="dcol drg-right">
+      <div class="colHead"><h3>💊 Danh mục thuốc <small>(tủ trực · chuẩn so khớp)</small></h3></div>
+      ${bar}${dupBannerHTML(all)}
+      ${list.length?hdr('drug')+list.map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}
+      <p class="hint">Cột <b>Dùng</b> tự cộng số lượng khi bác sỹ xác nhận y lệnh (thuốc ngoài danh mục không cộng/trừ tủ trực); <b>Thiếu</b> tự tính lại. Bấm tên thuốc để xem / sửa chi tiết.</p>
+    </div>
+  </div></div>`;
+}
+async function drgSaveName(bedNo, raw){
+  if(!canWrite()) return;
+  const name=String(raw||'').trim(), pat=drgPat(bedNo);
+  if((pat&&(pat.name||''))===name) return;
+  try{
+    const ref=db.collection('patients').doc('bed-'+bedNo);
+    if(pat) await ref.update({name,updatedBy:me.name,updatedAt:serverTs()});
+    else await ref.set({bed:String(bedNo),name,meds:[],updatedBy:me.name,updatedAt:serverTs()});
+  }catch(e){ warnWriteFail(e,'Không lưu được tên bệnh nhân giường G'+bedNo+'.'); render(); }
+}
+function drgPick(n){
+  if(!canWrite()) return;
+  drgSel(n); drgPickBed=n;
+  const inp=document.getElementById('drgFile');
+  if(inp){ inp.value=''; inp.click(); } else alert('Chưa có ô chọn ảnh — hãy mở lại tab Thuốc.');
+}
+function drgFileChosen(inp){ const f=inp&&inp.files?inp.files[0]:null, bed=drgPickBed; if(inp) inp.value=''; if(f&&bed) drgAnalyze(bed,f); }
+function drgOver(e,el){ e.preventDefault(); e.stopPropagation(); if(el&&el.classList) el.classList.add('over'); }
+function drgDrop(e,bed){ e.preventDefault(); e.stopPropagation(); if(e.currentTarget&&e.currentTarget.classList) e.currentTarget.classList.remove('over'); const f=e.dataTransfer&&e.dataTransfer.files?e.dataTransfer.files[0]:null; if(f) drgAnalyze(bed,f); }
+function drgToast(msg){
+  let el=document.getElementById('drgToast');
+  if(!el){ el=document.createElement('div'); el.id='drgToast'; el.className='drg-toast'; document.body.appendChild(el); }
+  el.textContent=msg; el.classList.add('on'); clearTimeout(drgToastT); drgToastT=setTimeout(()=>el.classList.remove('on'),2800);
+}
+
+/* ---- Đọc ảnh y lệnh: chuẩn bị ảnh, Tesseract.js offline, Gemini Vision ---- */
+function drgIsAllowedImg(f){
+  if(!f) return false;
+  const t=String(f.type||'').toLowerCase(), n=String(f.name||'').toLowerCase();
+  if(t==='application/pdf'||/\.pdf$/i.test(n)) return false;
+  if(['image/jpeg','image/png','image/webp'].includes(t)) return true;
+  return /\.(jpe?g|png|webp)$/i.test(n)&&(!t||t==='image/jpg');
+}
+/* Nén/giữ độ nét chữ in: chiều rộng tối đa 1280px, JPEG chất lượng cao, nền trắng */
+function drgPrepImage(file){
+  return new Promise((res,rej)=>{
+    const im=new Image(), u=URL.createObjectURL(file);
+    im.onload=()=>{
+      const k=Math.min(1,1280/Math.max(1,im.width));
+      const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(im.width*k)); c.height=Math.max(1,Math.round(im.height*k));
+      const ctx=c.getContext('2d'); ctx.fillStyle='#fff'; ctx.fillRect(0,0,c.width,c.height); ctx.imageSmoothingQuality='high'; ctx.drawImage(im,0,0,c.width,c.height);
+      URL.revokeObjectURL(u);
+      const dataUrl=c.toDataURL('image/jpeg',0.85);
+      res({dataUrl,b64:dataUrl.split(',')[1]||'',mime:'image/jpeg'});
+    };
+    im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('Không đọc được ảnh (hãy dùng JPG/PNG/WebP chụp màn hình vùng y lệnh).')); };
+    im.src=u;
+  });
+}
+function drgSetProg(msg){ const el=document.getElementById('drgProg'); if(el) el.textContent=msg; }
+function drgLoadScript(src){
+  return drgScripts[src] ||= new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src;
+    s.onload=()=>res(); s.onerror=()=>{ delete drgScripts[src]; rej(new Error('Không tải được thư viện nhận dạng chữ (cần Internet lần đầu).')); };
+    document.head.appendChild(s); });
+}
+async function drgOcrImage(src){
+  if(!drgOcrW) drgOcrW=(async()=>{
+    drgSetProg('Đang tải bộ nhận dạng chữ tiếng Việt + tiếng Anh (lần đầu có thể mất 10–30 giây)…');
+    await drgLoadScript(DRG_TESSERACT);
+    if(typeof Tesseract==='undefined') throw new Error('Chưa tải được Tesseract.js.');
+    const w=await Tesseract.createWorker('vie+eng',1,{logger:m=>{
+      if(m&&m.status==='recognizing text') drgSetProg('Đang nhận dạng chữ… '+Math.round((m.progress||0)*100)+'%');
+      else if(m&&m.status) drgSetProg('Đang chuẩn bị bộ nhận dạng chữ…');
+    }});
+    await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+    return w;
+  })().catch(e=>{ drgOcrW=null; throw e; });
+  const w=await drgOcrW;
+  drgSetProg('Đang nhận dạng chữ trên ảnh…');
+  const r=await w.recognize(src);
+  return (r&&r.data&&r.data.text)||'';
+}
+function drgGeminiPrompt(cat){
+  const lines=cat.map(x=>`- ${x.name}${x.unit?' — '+x.unit:''}`).join('\n');
+  return `Bạn là trợ lý y khoa. Ảnh là ảnh chụp màn hình bệnh án điện tử của Việt Nam (tờ điều trị). Hãy bóc tách CHỈ cột "Y LỆNH" (phần thuốc được chỉ định), bỏ qua hoàn toàn các cột "THỜI GIAN", "DIỄN BIẾN BỆNH", "Chế độ ăn", "Chế độ chăm sóc" và watermark chéo trên ảnh.
+
+Quy tắc bắt buộc:
+1. Tách từng thuốc thành một phần tử riêng, kể cả thuốc pha truyền được ghi trong ngoặc dọc (ví dụ trong ngoặc đơn "Natri clorid 0,9% 500ml (pha cùng ...)" thì tách riêng từng thuốc).
+2. Quy đổi đơn vị ml sang Chai đối với dịch truyền (ví dụ 500ml → 1 Chai; 250ml → 1 Chai; 1000ml → 2 Chai).
+3. "so_luong_moi_lan" là số lượng dùng mỗi lần (số); "don_vi" là đơn vị (Ống, Lọ, Chai, Viên, Túi, Gói, Bơm tiêm...); "tong_so_luong" là tổng số lượng cho cả y lệnh (số).
+4. "gio_dung" là mảng các giờ dùng theo định dạng HH:mm (ví dụ ["08:00","20:00"]). Chỉ lấy giờ ghi trên ảnh; thuốc không ghi giờ thì để mảng rỗng [].
+5. Ưu tiên map tên thuốc theo DANH MỤC THUỐC KHOA bên dưới (dùng đúng tên và đơn vị trong danh mục nếu khớp, đặt "ngoai_danh_muc": false). Nếu thuốc không có trong danh mục, giữ nguyên tên gốc trên ảnh, giữ đơn vị như trên ảnh và đặt "ngoai_danh_muc": true.
+
+DANH MỤC THUỐC KHOA (tên — đơn vị):
+${lines||'(chưa có danh mục)'}
+
+Trả về DUY NHẤT một mảng JSON hợp lệ (không thêm chữ, không giải thích, không bọc code fence) theo đúng cấu trúc:
+[{"ten_thuoc":"...","so_luong_moi_lan":1,"don_vi":"Ống","tong_so_luong":2,"gio_dung":["08:00","20:00"],"ngoai_danh_muc":false}]`;
+}
+function drgParseJsonArray(t){
+  let s=String(t||'').trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  const a=s.indexOf('['), b=s.lastIndexOf(']'); if(a>=0&&b>a) s=s.slice(a,b+1);
+  let j; try{ j=JSON.parse(s); }catch(e){ throw new Error('Gemini trả về không phải JSON hợp lệ.'); }
+  if(!Array.isArray(j)){ const alt=j&&(j.items||j.thuoc||j.data||j.result); if(Array.isArray(alt)) j=alt; else throw new Error('Gemini không trả về mảng JSON.'); }
+  return j;
+}
+async function drgGeminiExtract(b64, mime, st){
+  const models=[st.model,...DRG_GEM_MODELS.filter(m=>m!==st.model)];
+  const prompt=drgGeminiPrompt(drgCatalog());
+  const body=JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime,data:b64}}]}],generationConfig:{temperature:0,responseMimeType:'application/json'}});
+  let lastErr=null;
+  for(const model of models){
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),60000);
+    try{
+      const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'Content-Type':'application/json','x-goog-api-key':st.key},body});
+      if(!r.ok){ let m=''; try{ const j=await r.json(); m=(j&&j.error&&j.error.message)||''; }catch(e){} lastErr=new Error(`Gemini ${r.status}${m?': '+m:''}`); if(r.status===401||r.status===403||r.status===400) break; continue; }
+      const j=await r.json();
+      const t=j&&j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts&&j.candidates[0].content.parts.map(x=>x.text||'').join('');
+      if(!t){ lastErr=new Error('Gemini không trả kết quả.'); continue; }
+      return drgParseJsonArray(t);
+    }catch(e){ lastErr=new Error(e.name==='AbortError'?'Gemini không phản hồi sau 60 giây':e.message); }
+    finally{ clearTimeout(tm); }
+  }
+  throw lastErr||new Error('Gemini không trả kết quả.');
+}
+function drgRowsFromAI(arr){
+  const out=[];
+  for(const o of (Array.isArray(arr)?arr:[])){
+    if(!o) continue;
+    const rawName=String(o.ten_thuoc||o.name||'').trim(); if(!rawName) continue;
+    const cat=drgMatchCatalog(rawName);
+    const dose=drgDoseVal(o.so_luong_moi_lan);
+    /* Không ghi giờ thì để trống — modal xem trước hiện chip giờ upload kèm nhãn "mặc định", lúc xác nhận mới điền giờ upload */
+    const gio=drgNormTimes(o.gio_dung);
+    const unit=cat?(cat.unit||String(o.don_vi||'').trim()):String(o.don_vi||'').trim();
+    out.push({name:cat?cat.name:rawName,dose,unit,gio,gioText:gio.join(', '),itemId:cat?cat.id:'',ngoai:!cat});
+  }
+  return out;
+}
+/* ---- Bóc tách text OCR offline: regex giờ HH:mm + fuzzy match danh mục tủ trực ---- */
+function drgOcrTimes(line){
+  const out=[]; let m; const re=/(?:^|[^\d])([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)(?!\d)/g;
+  while((m=re.exec(String(line||'')))){ const t=p2(+m[1])+':'+m[2]; if(!out.includes(t)) out.push(t); }
+  return out.sort();
+}
+function drgOcrMatchesLine(line, cat){
+  const L=nrm(line).replace(/[^a-z0-9%./:\s-]+/g,' ').replace(/\s+/g,' ').trim();
+  if(!L) return [];
+  const lt=L.split(/\s+/).map(t=>t.replace(/[^a-z0-9]/g,'')).filter(Boolean);
+  if(!lt.length) return [];
+  const lineAlnum=lt.join(''), lset=new Set(lt), res=[];
+  for(const x of cat){
+    const cx=drgNameSig(x.name); if(cx.alnum.length<4) continue;
+    let sc=0;
+    if(lineAlnum.includes(cx.alnum)) sc=1;
+    if(sc<1&&cx.alnum.length>=5){
+      const ct=nrm(x.name).replace(/[^a-z0-9%./\s-]+/g,' ').trim().split(/\s+/).map(t=>t.replace(/[^a-z0-9]/g,'')).filter(Boolean);
+      const wl=ct.length;
+      for(let w=Math.max(1,wl-1);w<=wl+1;w++){
+        for(let i=0;i+w<=lt.length;i++){
+          const v=drgDice(lt.slice(i,i+w).join(''),cx.alnum); if(v>sc) sc=v;
+        }
+      }
+      const hits=ct.filter(t=>lset.has(t)).length, cov=ct.length?hits/ct.length:0;
+      if(cov>=0.75) sc=Math.max(sc,0.95*cov);
+    }
+    if(sc>=0.82) res.push({x,score:sc});
+  }
+  res.sort((a,b)=>b.score-a.score||String(a.x.name).length-String(b.x.name).length);
+  const picked=[];
+  for(const r of res){
+    const sig=drgNameSig(r.x.name);
+    if(picked.some(p=>{ const ps=drgNameSig(p.x.name); return ps.alnum.includes(sig.alnum)&&p.score>=r.score-0.02; })) continue;
+    picked.push(r);
+  }
+  return picked;
+}
+function drgExtractDose(text){
+  const s=nrm(text||'');
+  const um=[['bom tiem','Bơm tiêm'],['ong','Ống'],['lo','Lọ'],['chai','Chai'],['vien','Viên'],['tui','Túi'],['goi','Gói']];
+  const m=s.match(/(\d+(?:[.,]\d+)?)\s*(?:x\s*)?(bom tiem|ong|lo|chai|vien|tui|goi)\b/);
+  if(m){ const d=drgNum(m[1]), u=um.find(u=>u[0]===m[2]); return {dose:d&&d>0?d:1,unit:u?u[1]:''}; }
+  const m2=s.match(/\b(?:x|sl|so luong)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/);
+  if(m2){ const d=drgNum(m2[1]); if(d&&d>0) return {dose:d,unit:''}; }
+  return {dose:1,unit:''};
+}
+function drgStripForName(cl){
+  let s=String(cl||'');
+  s=s.replace(/\b([01]?\d|2[0-3])\s*[:hH]\s*([0-5]\d)\b/g,' ');
+  /* (?![\\p{L}]) thay \\b: chữ Việt cuối từ như "lọ" không phải word-char ASCII nên \\b không khớp */
+  s=s.replace(/\d+(?:[.,]\d+)?\s*(?:x\s*)?(bơm tiêm|ống|lọ|chai|viên|túi|gói)(?![\p{L}])/giu,' ');
+  s=s.replace(/\b(?:x|sl|số lượng)\s*[:=]?\s*\d+(?:[.,]\d+)?\b/gi,' ');
+  return s.replace(/\s+/g,' ').replace(/^[\s\-–:.,]+|[\s\-–:.,]+$/g,'').trim();
+}
+function drgParseOcrText(text){
+  const cat=drgCatalog(), out=[]; let last=null;
+  const rawLines=String(text||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  for(const line of rawLines){
+    if(/^(thoi gian|dien bien|y lenh|che do an|che do cham soc)\b/.test(nrm(line))) continue;
+    const clauses=line.split(/[;•]+/).map(s=>s.trim()).filter(Boolean);
+    for(const cl of clauses){
+      if(!/[a-zA-Z0-9]/.test(cl)) continue;
+      if(/^(thoi gian|dien bien|y lenh|che do an|che do cham soc)\b/.test(nrm(cl))) continue;
+      const times=drgOcrTimes(cl);
+      const ms=drgOcrMatchesLine(cl,cat);
+      if(ms.length){
+        const x=ms[0].x, ex=drgExtractDose(cl);
+        /* Cùng thuốc, cùng liều xuất hiện nhiều khung giờ (bảng kê từng giờ) → gộp thành 1 dòng nhiều giờ */
+        const hit=out.find(r=>!r.ngoai&&r.itemId===x.id&&Math.abs(r.dose-ex.dose)<1e-9);
+        if(hit){
+          for(const t of times) if(!hit.gio.includes(t)) hit.gio.push(t);
+          hit.gio.sort(); hit.gioText=hit.gio.join(', ');
+          last=hit; continue;
+        }
+        const gio=times.slice();
+        const row={name:x.name,dose:ex.dose,unit:x.unit||ex.unit||'',gio,gioText:gio.join(', '),itemId:x.id,ngoai:false};
+        out.push(row); last=row;
+      } else if(times.length&&last&&!last.gio.length){
+        last.gio=times.slice(); last.gioText=times.join(', '); last.unit=last.unit||drgExtractDose(cl).unit;
+      } else {
+        const ex=drgExtractDose(cl);
+        if(ex.unit){
+          const nm=drgStripForName(cl);
+          if(nm.length>=3&&/[a-zA-ZÀ-ỹ]/.test(nm)&&!/^\d+$/.test(nm)){
+            const hit=out.find(r=>r.ngoai&&drgNameSig(r.name).alnum===drgNameSig(nm).alnum&&Math.abs(r.dose-ex.dose)<1e-9);
+            if(hit){
+              for(const t of times) if(!hit.gio.includes(t)) hit.gio.push(t);
+              hit.gio.sort(); hit.gioText=hit.gio.join(', ');
+              last=hit; continue;
+            }
+            const gio=times.slice();
+            const row={name:nm,dose:ex.dose,unit:ex.unit,gio,gioText:gio.join(', '),itemId:'',ngoai:true};
+            out.push(row); last=row;
+          }
+        } else if(times.length&&last&&!last.gio.length){
+          last.gio=times.slice(); last.gioText=times.join(', ');
+        }
+      }
+    }
+  }
+  /* Dòng không có giờ để trống — modal hiện chip giờ upload kèm "mặc định", lúc xác nhận mới điền giờ upload */
+  const uniq=[], seen=new Set();
+  for(const r of out){
+    r.gioText=r.gio.join(', ');
+    const key=[drgNameSig(r.name).alnum,drgFmtDose(r.dose),r.itemId||'out'].join('|');
+    if(seen.has(key)) continue; seen.add(key); uniq.push(r);
+  }
+  return uniq;
+}
+async function drgAnalyze(bed, file){
+  if(!canWrite()) return;
+  if(!drgIsAllowedImg(file)){
+    alert('Chỉ nhận ảnh chụp màn hình vùng y lệnh (JPG/PNG/WebP). Không nhận file PDF hay tệp khác.');
+    return;
+  }
+  if(drgBusy) return alert('Đang phân tích một ảnh khác, vui lòng chờ…');
+  const st=drgSettings();
+  if(st.mode==='gemini'&&!st.key){ drgOpenSettings(true); return; }
+  drgBusy=true; drgSel(bed);
+  const uploadTs=Date.now(), uploadHM=drgHHMM(uploadTs);
+  openDlg(`<h3 style="margin-top:0">Đang phân tích ảnh y lệnh — Giường G${bed}</h3><p id="drgProg" class="muted">Đang chuẩn bị ảnh…</p><div class="drg-spin"></div>`);
+  try{
+    const img=await drgPrepImage(file);
+    let rows=[], ocrText='', mode=st.mode;
+    if(mode==='gemini'){
+      drgSetProg('Đang gửi ảnh cho Gemini Vision ('+st.model+')…');
+      const arr=await drgGeminiExtract(img.b64,img.mime,st);
+      rows=drgRowsFromAI(arr);
+    } else {
+      const text=await drgOcrImage(img.dataUrl);
+      ocrText=text;
+      rows=drgParseOcrText(text);
+    }
+    drgPreview={bedNo:bed,dataUrl:img.dataUrl,mode,uploadHM,uploadTs,fallbackHM:uploadHM,rows,ocrText,manual:false};
+    drgOpenPreview();
+  }catch(e){
+    console.error('[drgAnalyze] Không phân tích được ảnh y lệnh:',e);
+    closeDlg();
+    alert('Không phân tích được ảnh y lệnh.\n'+((e&&e.message)||e));
+  }finally{ drgBusy=false; }
+}
+
+/* ---- Modal xem trước / sửa y lệnh trước khi xác nhận ---- */
+const drgBlankRow=()=>({name:'',dose:1,unit:'',gio:[],gioText:'',itemId:'',ngoai:false});
+function drgManual(bedNo){
+  if(!canWrite()) return;
+  drgSel(bedNo);
+  const now=Date.now(), hm=drgHHMM(now);
+  drgPreview={bedNo:bedNo,dataUrl:'',mode:'manual',uploadHM:hm,uploadTs:now,fallbackHM:hm,rows:[drgBlankRow()],ocrText:'',manual:true};
+  drgOpenPreview();
+}
+function drgOpenPreview(){
+  const p=drgPreview; if(!p) return;
+  const pat=drgPat(p.bedNo), nm=(pat&&pat.name)||'';
+  const modeLbl=p.mode==='gemini'?'AI Vision (Gemini)':p.mode==='offline'?'Offline OCR (Tesseract.js)':'Thêm tay từ danh mục';
+  const left=p.dataUrl?`<div class="drg-pv-left">
+      <img src="${p.dataUrl}" alt="Ảnh y lệnh" onclick="viewPhoto(this.src)" title="Bấm để xem ảnh lớn">
+      <div class="muted" style="font-size:11.5px;margin-top:4px">Nguồn: <b>${modeLbl}</b> · giờ upload <b>${esc(p.uploadHM)}</b> · bấm ảnh để xem lớn</div>
+      ${p.ocrText?`<details><summary>Văn bản OCR (tham khảo)</summary><pre>${esc(p.ocrText)}</pre></details>`:''}
+    </div>`:'';
+  openDlg(`<h3 style="margin-top:0">${p.manual?'Thêm tay':'Xem trước y lệnh'} — Giường G${p.bedNo}${nm?' · '+esc(nm):''}</h3>
+    <div class="drg-prev${p.dataUrl?'':' noimg'}">
+      ${left}
+      <div class="drg-pv-right">
+        <div class="muted drg-pv-note">Kiểm tra và sửa trực tiếp trước khi xác nhận. Dòng <span style="color:#92400e;font-weight:600">tô vàng</span> = thuốc <b>ngoài danh mục tủ trực</b>: vẫn lưu vào bệnh nhân để bàn giao nhưng <b>không</b> cộng/trừ cột Dùng–Thiếu. Giờ để trống sẽ dùng giờ upload <b>${esc(p.fallbackHM)}</b>.</div>
+        <div id="drgRows"></div>
+        <div><button type="button" class="ghost sm" onclick="drgAddRow()">+ Thêm dòng</button></div>
+        <div id="drgPrevErr" class="bad" style="font-size:12.5px"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgConfirmPreview()">Xác nhận</button></div></div>`);
+  drgDrawRows();
+  if(p.manual){ const el=document.getElementById('drgName_0'); if(el) setTimeout(()=>el.focus(),30); }
+}
+function drgRowHtml(r,i){
+  return `<div class="drg-row${r.ngoai?' ngoai':''}" id="drgRow_${i}">
+    <div class="drg-f-name"><input id="drgName_${i}" list="drgCatDL" value="${esc(r.name||'')}" placeholder="Tên thuốc" autocomplete="off" oninput="drgSetField(${i},'name',this.value)"><span class="drg-badge" id="drgBadge_${i}"></span></div>
+    <div class="drg-f-dose"><input id="drgDose_${i}" type="number" step="any" min="0" value="${esc(r.dose??1)}" oninput="drgSetField(${i},'dose',this.value)" aria-label="Số lượng mỗi lần"></div>
+    <div class="drg-f-unit"><input id="drgUnit_${i}" value="${esc(r.unit||'')}" placeholder="Đơn vị" oninput="drgSetField(${i},'unit',this.value)"></div>
+    <div class="drg-f-gio"><input id="drgGio_${i}" value="${esc(r.gioText||'')}" placeholder="VD: 08:00, 20:00" oninput="drgSetField(${i},'gio',this.value)"><div class="drg-chips" id="drgTimes_${i}"></div></div>
+    <button type="button" class="drg-del" title="Xóa dòng" onclick="drgDelRow(${i})">✕</button>
+  </div>`;
+}
+function drgDrawRows(){
+  const p=drgPreview, box=document.getElementById('drgRows'); if(!p||!box) return;
+  const dl=`<datalist id="drgCatDL">${drgCatalog().map(x=>`<option value="${esc(x.name)}">${esc(x.unit||'')}</option>`).join('')}</datalist>`;
+  box.innerHTML=dl+`<div class="drg-rhead"><div>Tên thuốc</div><div>SL/lần</div><div>Đơn vị</div><div>Giờ dùng (HH:mm)</div><div></div></div>`+p.rows.map((r,i)=>drgRowHtml(r,i)).join('');
+  p.rows.forEach((r,i)=>drgRowVisual(i));
+}
+function drgTimesChips(i){
+  const p=drgPreview, el=document.getElementById('drgTimes_'+i); if(!p||!el||!p.rows[i]) return;
+  const pr=drgParseTimes(p.rows[i].gioText);
+  if(pr.invalid){ el.innerHTML='<span class="drg-chip" style="background:#fee2e2;color:#b91c1c">Giờ không hợp lệ</span>'; return; }
+  const ts=pr.times.length?pr.times:[p.fallbackHM];
+  el.innerHTML=ts.map(t=>`<span class="drg-chip${pr.times.length?'':' fb'}" title="${pr.times.length?'':'Không ghi giờ — dùng giờ upload làm mặc định'}">${esc(t)}${pr.times.length?'':' · mặc định'}</span>`).join('');
+}
+function drgRowVisual(i){
+  const p=drgPreview; if(!p||!p.rows[i]) return;
+  const r=p.rows[i], row=document.getElementById('drgRow_'+i), b=document.getElementById('drgBadge_'+i);
+  if(row) row.classList.toggle('ngoai',!!r.ngoai);
+  if(b){ const nm=String(r.name||'').trim(); b.textContent=!nm?'':r.ngoai?'⚠ Ngoài danh mục tủ trực':'✓ Trong danh mục tủ trực'; }
+  drgTimesChips(i);
+}
+function drgSetField(i,field,val){
+  const p=drgPreview; if(!p||!p.rows[i]) return;
+  const r=p.rows[i];
+  if(field==='name'){
+    r.name=val;
+    const nm=String(val||'').trim();
+    if(!nm){ r.itemId=''; r.ngoai=false; }
+    else{
+      const cat=drgMatchCatalog(nm);
+      if(cat){ r.itemId=cat.id; r.ngoai=false; r.unit=cat.unit||r.unit||''; const u=document.getElementById('drgUnit_'+i); if(u) u.value=r.unit; }
+      else { r.itemId=''; r.ngoai=true; }
+    }
+    drgRowVisual(i);
+  } else if(field==='dose'){ r.dose=val; }
+  else if(field==='unit'){ r.unit=val; }
+  else if(field==='gio'){ r.gioText=val; const pr=drgParseTimes(val); if(!pr.invalid) r.gio=pr.times; drgTimesChips(i); }
+  const err=document.getElementById('drgPrevErr'); if(err) err.textContent='';
+}
+function drgAddRow(){
+  const p=drgPreview; if(!p) return;
+  p.rows.push(drgBlankRow()); drgDrawRows();
+  const idx=p.rows.length-1, el=document.getElementById('drgName_'+idx); if(el) el.focus();
+}
+function drgDelRow(i){
+  const p=drgPreview; if(!p) return;
+  p.rows.splice(i,1);
+  const err=document.getElementById('drgPrevErr'); if(err) err.textContent='';
+  drgDrawRows();
+}
+async function drgConfirmPreview(){
+  const p=drgPreview; if(!p) return;
+  if(drgSaving) return;
+  if(!canWrite()) return alert('Tài khoản chỉ xem, không thể lưu y lệnh.');
+  const errEl=document.getElementById('drgPrevErr');
+  const fail=msg=>{ if(errEl) errEl.textContent=msg; alert(msg); };
+  const rows=[];
+  for(let i=0;i<p.rows.length;i++){
+    const r=p.rows[i], nm=String(r.name||'').trim(); if(!nm) continue;
+    const doseRaw=String(r.dose??'').trim(), dose=doseRaw===''?1:drgNum(doseRaw);
+    if(dose===null||dose<=0) return fail(`Dòng ${i+1}: số lượng mỗi lần không hợp lệ.`);
+    const pr=drgParseTimes(r.gioText);
+    if(pr.invalid) return fail(`Dòng ${i+1}: giờ dùng không hợp lệ — nhập dạng HH:mm, nhiều giờ cách nhau dấu phẩy (VD: 08:00, 20:00).`);
+    const gio=pr.times.length?pr.times:[p.fallbackHM];
+    const cat=drgMatchCatalog(nm);
+    rows.push({name:cat?cat.name:nm, dose, unit:cat?(cat.unit||String(r.unit||'').trim()):String(r.unit||'').trim(), gio, itemId:cat?cat.id:'', ngoai:!cat});
+  }
+  if(!rows.length) return fail('Chưa có dòng thuốc nào. Nhập tên thuốc (hoặc chọn trong danh mục tủ trực) rồi xác nhận.');
+  const bedNo=p.bedNo, pat=drgPat(bedNo);
+  let patName=(pat&&pat.name)||'';
+  if(!patName){ const ni=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`); if(ni) patName=String(ni.value||'').trim(); }
+  const now=Date.now(), rid=()=>Math.random().toString(36).slice(2,10);
+  const saved=rows.map(r=>({id:rid(),name:r.name,dose:r.dose,unit:r.unit,gio:r.gio.slice(),ngoai:r.ngoai,itemId:r.itemId,thoiGianUpload:now,thoi_gian_upload:now,tong:Math.round(r.dose*r.gio.length*1000)/1000,srcMode:p.mode}));
+  const oldMeds=(pat&&Array.isArray(pat.meds))?pat.meds:[], newMeds=[...oldMeds,...saved];
+  const addMap=new Map();
+  for(const r of rows){ if(r.ngoai||!r.itemId) continue; const t=r.dose*r.gio.length; addMap.set(r.itemId,(addMap.get(r.itemId)||0)+t); }
+  const summaryTxt=saved.map(m=>`${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''}) ${m.gio.join(', ')}`).join('; ');
+  const [lref,ldata]=logRefData({id:'',name:`Y lệnh G${bedNo}${patName?' – '+patName:''}`,kind:'drug'},summaryTxt,{ylenh:true,bed:bedNo,patient:patName,meds:saved.map(m=>({name:m.name,dose:m.dose,unit:m.unit,gio:m.gio.slice(),ngoai:m.ngoai})),thoiGianUpload:now,thoi_gian_upload:now});
+  drgSaving=true;
+  try{
+    const b=db.batch();
+    b.set(db.collection('patients').doc('bed-'+bedNo),{bed:String(bedNo),name:patName,meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
+    for(const [id,add] of addMap){ const x=byId(id); if(!x) continue; const cur=num(x.used)||0; b.update(db.collection('items').doc(id),{used:Math.round((cur+add)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
+    b.set(lref,ldata);
+    await b.commit();
+    drgSaving=false; drgPreview=null; closeDlg();
+    const nOut=saved.filter(m=>m.ngoai).length;
+    drgToast(`Đã lưu ${saved.length} thuốc cho giường G${bedNo}${nOut?` (${nOut} ngoài danh mục)`:''}`);
+  }catch(e){ drgSaving=false; warnWriteFail(e,'Không lưu được y lệnh cho giường G'+bedNo+'.'); }
+}
+function drgOpenMeds(bedNo){
+  const pat=drgPat(bedNo), meds=drgMeds(pat), nm=(pat&&pat.name)||'';
+  if(!meds.length){ drgManual(bedNo); return; }
+  const rows=meds.map(m=>{
+    const tgMs=num(m.thoiGianUpload??m.thoi_gian_upload), tg=tgMs?new Date(tgMs).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'';
+    return `<div class="drg-srow${m.ngoai?' ngoai':''}">
+      <div style="flex:1;min-width:0"><b>${esc(m.name)}</b> <span class="muted">${esc(drgFmtDose(m.dose))} ${esc(m.unit||'')}</span>${m.ngoai?' <span class="tag" style="background:#fff4dc;color:#92400e">Ngoài danh mục</span>':''}
+      <div class="muted" style="font-size:11.5px">Giờ dùng: ${esc((Array.isArray(m.gio)&&m.gio.length?m.gio.join(', '):'—'))} · Tổng ${esc(drgFmtDose(drgMedTotal(m)))}${tg?` · lưu lúc ${tg}`:''}</div></div>
+      ${canWrite()?`<button type="button" class="ghost sm" style="color:#b00020" onclick="drgDelMed(${bedNo},'${esc(String(m.id||''))}')">Xóa</button>`:''}
+    </div>`;
+  }).join('');
+  openDlg(`<h3 style="margin-top:0">Y lệnh đã lưu — Giường G${bedNo}${nm?' · '+esc(nm):''}</h3>
+    <p class="muted">Các thuốc đã xác nhận cho bệnh nhân này (dùng để tổng hợp khi bàn giao và tra cứu Lịch sử). Xóa dòng sẽ trừ lại đúng số lượng vào cột Dùng của thuốc trong danh mục (trừ thuốc ngoài danh mục).</p>
+    ${rows}
+    <div class="row" style="margin-top:12px"><div>${canWrite()?`<button type="button" class="ghost" onclick="closeDlg();drgManual(${bedNo})">+ Thêm tay</button>`:''}</div><div><button type="button" class="ghost" onclick="closeDlg()">Đóng</button></div></div>`);
+}
+async function drgDelMed(bedNo, medId){
+  if(!canWrite()) return;
+  const pat=drgPat(bedNo), meds=drgMeds(pat);
+  const med=meds.find(m=>String(m.id)===String(medId)); if(!med) return;
+  const total=drgMedTotal(med);
+  if(!confirm(`Xóa y lệnh "${med.name}" của giường G${bedNo}?${!med.ngoai?'\nSố lượng '+drgFmtDose(total)+' '+med.unit+' sẽ được trừ lại vào cột Dùng của thuốc trong danh mục.':''}`)) return;
+  const newMeds=meds.filter(m=>String(m.id)!==String(medId));
+  try{
+    const b=db.batch();
+    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
+    if(!med.ngoai&&total>0){
+      let cid=med.itemId; if(!byId(cid)){ const c=drgMatchCatalog(med.name); cid=c?c.id:''; }
+      const x=cid?byId(cid):null;
+      if(x){ const cur=num(x.used)||0; b.update(db.collection('items').doc(cid),{used:Math.round(Math.max(0,cur-total)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
+    }
+    const delTs=Date.now();
+    const [lref,ldata]=logRefData({id:'',name:`Xóa y lệnh G${bedNo}${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa y lệnh: ${med.name} (${drgFmtDose(med.dose)} ${med.unit||''})${(med.gio||[]).length?' · '+med.gio.join(', '):''}`,{ylenh:true,bed:bedNo,patient:pat.name||'',thoiGianUpload:delTs,thoi_gian_upload:delTs});
+    b.set(lref,ldata);
+    await b.commit();
+    closeDlg(); drgToast('Đã xóa y lệnh '+med.name);
+  }catch(e){ warnWriteFail(e,'Không xóa được y lệnh.'); }
+}
+/* Kéo thả tệp vào trang Thuốc không mở tệp; dán ảnh (Ctrl+V) khi đang chọn ô giường */
+document.addEventListener('dragover',e=>{ if(tab==='drug'&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files')) e.preventDefault(); });
+document.addEventListener('drop',e=>{ if(tab!=='drug') return; if(e.target&&e.target.closest&&e.target.closest('.drg-drop')) return; if(e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files')) e.preventDefault(); });
+document.addEventListener('paste',e=>{
+  if(tab!=='drug'||!canWrite()||!drgSelBed) return;
+  const dlg=document.getElementById('dlg'); if(dlg&&dlg.style.display==='flex') return;
+  const t=e.target;
+  if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]')&&!(t.classList&&t.classList.contains('drg-pname'))) return;
+  const its=(e.clipboardData&&e.clipboardData.items)||[];
+  for(const it of its){
+    if(it.type&&/^image\//i.test(it.type)){
+      const f=it.getAsFile&&it.getAsFile();
+      if(f){ e.preventDefault(); if(drgSelBed) drgAnalyze(drgSelBed,f); else alert('Hãy bấm chọn một ô giường trước khi dán ảnh.'); return; }
+    }
+  }
+});
 
 /* ==================== TAB MÔ HÌNH: giường — kho máy (ô vị trí) — khoa mượn ====================
    Chỉ đọc số liệu có sẵn; sửa số và mượn/trả dùng lại đúng các hàm của app (ảnh bắt buộc, ghi Lịch sử). */

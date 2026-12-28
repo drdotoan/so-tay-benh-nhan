@@ -28,5 +28,7 @@ service cloud.firestore {
     // Khoá bàn giao theo loại (hand_drug, hand_sup, hand_mt); chỉ ghi được khoá của chính mình.
     match /locks/{id}     { allow read: if canRead(); allow write: if isStaff(); }
     match /log/{id}        { allow read: if canRead(); allow create: if isStaff(); }
+    // Tab Thuốc: tên bệnh nhân theo giường + y lệnh đã xác nhận (chỉ lưu tên giường/bệnh nhân và thuốc đã dùng).
+    match /patients/{id}   { allow read: if canRead(); allow write: if isStaff(); }
   }
 }
