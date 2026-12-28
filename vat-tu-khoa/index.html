@@ -288,7 +288,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:1100px){.mdl .mgrid{grid-template-columns:minmax(0,1fr) 12px minmax(0,1.25fr);grid-template-rows:minmax(0,1fr);row-gap:10px}}
 @media(max-width:700px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}.mdl .mrow{grid-template-columns:minmax(0,1fr)}.mdl .cells{grid-template-columns:repeat(6,minmax(0,1fr))}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v10 · 16:14</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v11 · 16:16</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -1191,7 +1191,7 @@ async function saveLoan2(presetId){
     if(!who) return alert('Nhập kỹ sư phụ trách nhận sửa.');
     const pv0=Array.isArray(it.pv)?it.pv:[]; let nonPv=0; for(let i=0;i<(num(it.broken)||0);i++) if(!pv0[i]) nonPv++;
     const fromReady=Math.max(0,qty-nonPv), avail=Math.max(0,free(it));
-    if(fromReady>avail) return alert(`Không gửi sửa được ${qty} “${name}”: tối đa ${nonPv+avail} (hỏng chưa gửi PV: ${nonPv}, sẵn sàng: ${avail}).`);
+    if(fromReady>avail) return alert(`Không gửi sửa được ${qty} “${name}”: tối đa ${nonPv+avail} (hỏng chưa gửi VT: ${nonPv}, sẵn sàng: ${avail}).`);
   }
   const photos=await uploadPhotos(document.getElementById('l_ph'),[stampVN(),dir==='out'?'Cho mượn':'Mượn',name,dept,who],`Mượn · ${name} · SL ${qty} · ${[dept,who].filter(Boolean).join(' – ')} · ${today()}`);
   if(!photos.length){ document.getElementById('l_err').textContent='Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'; return alert('Ảnh chưa tải lên được. Hãy chụp hoặc chọn lại ảnh rồi lưu.'); }
@@ -2321,7 +2321,7 @@ function mdlAddDept(){
 const mdlStateText=m=>({ready:m.bor?'Mượn về · '+m.bor:'Sẵn sàng',used:'Đang dùng'+(m.bed?' · '+mdlBedLabel(m.bed):''),lent:'Cho mượn · '+m.dept,broken:m.pv?'Đang sửa tại Phòng vật tư':'Bị hư'}[m.st])+(m.bor&&m.st==='used'?' · mượn của '+m.bor:'');
 const mdlStRank=m=>({ready:0,used:1,lent:2,broken:3}[m.st]??4); /* thứ tự trong nhóm Kho máy: máy Sẵn lên trước, máy trên giường/đang cho mượn/hỏng xuống sau (sort ổn định nên cùng trạng thái giữ nguyên số thứ tự) */
 function mdlCell(m){
-  const lbl={ready:m.bor?'Mượn':'Sẵn',used:m.bed?mdlBedShort(m.bed):'Dùng',lent:mdlInitials(m.dept),broken:m.pv?'PV':'Hư'}[m.st];
+  const lbl={ready:m.bor?'Mượn':'Sẵn',used:m.bed?mdlBedShort(m.bed):'Dùng',lent:mdlInitials(m.dept),broken:m.pv?'VT':'Hư'}[m.st];
   const drag=canWrite()&&(m.st==='ready');
   const corner=!canWrite()?'':m.st==='lent'?`<button class="xCorner" title="Nhận máy từ ${esc(m.dept)} về kho" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`
     :(m.bor&&m.st==='ready')?`<button class="xCorner" title="Trả máy mượn về ${esc(m.bor)}" onclick="event.stopPropagation();mdlBack('${m.key}')">×</button>`:'';
@@ -2397,7 +2397,7 @@ function modelHTML(){
   const pill=(c,t,v)=>`<span class="pill ${c}">${c?'<i></i>':''}${t} <b>${v}</b></span>`;
   const pvN=n(m=>m.st==='broken'&&m.pv);
   const sum=pill('','Cơ số',L.rows.reduce((a,r)=>a+(num(r.x.qty)||0),0))+pill('ready','Sẵn sàng',n(m=>m.st==='ready'))+pill('vent','Máy thở sẵn sàng',n(m=>m.st==='ready'&&isVent(m.x)))+pill('used','Đang dùng',n(m=>m.st==='used'))+pill('lent','Cho mượn',n(m=>m.st==='lent'))+pill('broken','Bị hư',n(m=>m.st==='broken'&&!m.pv))+pill('pvsent','Gửi vật tư',pvN)+pill('borrow','Mượn về',n(m=>m.bor));
-  const badges=`<div class="mbadges"><button type="button" class="mbadge lent" title="Bấm để xem khoa đang mượn máy" onclick="mdlOpenGroup('dept')">Cho mượn<b>${n(m=>m.st==='lent')}</b></button><button type="button" class="mbadge pv" title="Bấm để xem máy đang sửa tại Phòng vật tư" onclick="mdlOpenGroup('pv')">Đang sửa PV<b>${pvN}</b></button><button type="button" class="mbadge bor" title="Bấm để xem máy mình đang mượn của khoa khác" onclick="mdlOpenGroup('bor')">Mượn về<b>${n(m=>m.bor)}</b></button></div>`;
+  const badges=`<div class="mbadges"><button type="button" class="mbadge lent" title="Bấm để xem khoa đang mượn máy" onclick="mdlOpenGroup('dept')">Cho mượn<b>${n(m=>m.st==='lent')}</b></button><button type="button" class="mbadge pv" title="Bấm để xem máy đang sửa tại Phòng vật tư" onclick="mdlOpenGroup('pv')">Đang sửa VT<b>${pvN}</b></button><button type="button" class="mbadge bor" title="Bấm để xem máy mình đang mượn của khoa khác" onclick="mdlOpenGroup('bor')">Mượn về<b>${n(m=>m.bor)}</b></button></div>`;
   let w=''; try{ const a=JSON.parse(localStorage.getItem(MDL_KEY)); if(a&&a.length===2&&a.every(v=>v>0)) w=a.map((v,i)=>`--w${i+1}:${v}fr`).join(';'); }catch(e){} /* bản 3 cột cũ lưu mảng 3 số -> bỏ qua, dùng mặc định 2 cột */
   /* Ô giường: cùng một mẫu cho mọi giường trong mọi panel phòng — data-bed-id + dragover/drop/click giữ nguyên, chỉ vị trí hiển thị đổi */
   const bedCellHtml=bn=>{ const b=L.beds[MDL_ALL_BEDS.indexOf(bn)]||[];
@@ -2411,7 +2411,7 @@ function modelHTML(){
     <div class="mcol"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="beds">${beds}</div>
       <p class="hint">Kéo một <b>ô máy</b> từ kho thả vào giường. Bấm × để trả máy về kho.${L.overflow?` <b>Có ${L.overflow} máy đang dùng không còn giường trống để hiển thị.</b>`:''}</p></div>${split}
     <div class="mcol" ${canWrite()?'ondragover="mdlOver(event)" ondrop="mdlDropKho(event)"':''}><div class="colHead"><h3>🏭 Kho máy</h3><div class="sum">${sum}</div>${badges}${canWrite()?`<button class="addBtn" onclick="loanDialog(null,'in')">+ Mượn/cho mượn</button>`:''}${role==='admin'?`<button class="addBtn" onclick="openForm(null,'mt')">+ Máy mới</button>`:''}${canWrite()?`<button class="addBtn${mdlEdit?' orange':''}" title="Bật/tắt chế độ sửa các dòng máy" onclick="mdlToggleEdit()">${mdlEdit?'Xong':'✏️ Sửa'}</button>`:''}</div>
-      <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b> = hỏng còn ở khoa, <b>PV</b> = hỏng đã gửi Phòng vật tư sửa, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>
+      <div class="shelves">${store}</div><p class="hint">Mỗi ô là một máy, đánh số theo từng loại: <b>Sẵn</b> = sẵn sàng, <b>G3</b> = đang dùng ở giường 3, chữ viết tắt = khoa đang mượn, <b>Hư</b> = hỏng còn ở khoa, <b>VT</b> = hỏng đã gửi Phòng vật tư sửa, <b>Mượn</b> = mượn về. Bấm vào ô để đổi trạng thái.</p></div>
   </div>${mdlActionBar()}</div>`;
 }
 /* Sửa số liệu một loại máy */
