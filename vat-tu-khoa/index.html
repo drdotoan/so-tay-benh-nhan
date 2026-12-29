@@ -384,7 +384,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v16 · 20:49</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v17 · 20:50</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -2092,14 +2092,14 @@ function histHTML(){
     ${body||'<p class="muted">Chưa có lịch sử nào.</p>'}${more}`;
 }
 
-/* ==================== TAB THUỐC: giường bệnh nhân (25 ô mặc định, thêm khi cần) + y lệnh bằng ảnh ====================
-   - Cột trái (~65%): lưới 5 cột, mặc định 25 giường (giường đã có dữ liệu luôn hiện, nút "+ Thêm giường" mở thêm ô mới);
-     ô trên cùng mỗi giường nhập họ tên bệnh nhân (gợi ý tên cũ + nút "+ Thêm bệnh nhân"), kéo thả thuốc / dán Ctrl+V / chọn ảnh y lệnh để bóc tách, nút "+ Thêm tay" chọn nhanh thuốc.
+/* ==================== TAB THUỐC: giường bệnh nhân (10 ô mặc định, thêm khi cần) + y lệnh bằng ảnh ====================
+   - Cột trái (~65%): lưới 5 cột, mặc định 10 giường (giường đã có dữ liệu luôn hiện; nhiều bệnh nhân hơn thì bấm "+ Thêm bệnh nhân" dưới lưới để đẩy thêm ô giường mới);
+     ô trên cùng mỗi giường nhập họ tên bệnh nhân (gợi ý tên cũ + nút lưu tên ở chân ô), kéo thả thuốc / dán Ctrl+V / chọn ảnh y lệnh để bóc tách, nút "+ Thêm tay" chọn nhanh thuốc.
    - Chỉ nhóm thuốc an thần/gây nghiện (drgCatalog) và chỉ người được cấp quyền drugWrite mới kéo/thêm/sửa thuốc (canDrugWrite).
    - Cột phải (~35%): giữ nguyên ô tìm thuốc, nút "+ Thêm" và bảng danh mục thuốc (Tên, Cơ số, Nhận, Dùng, Thiếu)
      làm chuẩn so khớp; xác nhận y lệnh thì tự cộng Dùng / tính lại Thiếu (trừ thuốc ngoài danh mục).
    - Dữ liệu bệnh nhân & y lệnh lưu Firestore collection "patients" (doc id bed-<số>); cài đặt AI/OCR lưu localStorage. */
-const DRG_BEDS=25; /* số giường HIỂN THỊ MẶC ĐỊNH: khoa có thể tới ~40 bệnh nhân nhưng không phải giường nào cũng dùng thuốc an thần nên chỉ để 25 ô trống; giường nào đã có bệnh nhân/thuốc (kể cả số >25 từ trước) vẫn hiện, cần thêm thì bấm "+ Thêm giường" */
+const DRG_BEDS=10; /* số giường HIỂN THỊ MẶC ĐỊNH: khoa có thể tới ~40 bệnh nhân nhưng không phải bệnh nhân nào cũng dùng thuốc an thần nên chỉ để 10 ô trống lúc đầu; giường nào đã có bệnh nhân/thuốc (kể cả số >10 từ trước) vẫn hiện, cần thêm thì bấm "+ Thêm bệnh nhân" ở dưới lưới để đẩy thêm ô giường mới */
 function drgBedNoOf(p){ const m=String((p&&p.id)||'').match(/^bed-(\d+)$/); const n=m?Number(m[1]):Number(p&&p.bed); return isFinite(n)&&n>0?n:0; }
 function drgShowBeds(){ return Math.max(DRG_BEDS,...(patients||[]).map(drgBedNoOf)); }
 async function drgAddBed(){
@@ -2108,7 +2108,7 @@ async function drgAddBed(){
   if(n>DRG_BEDS+40) return alert('Đã thêm đủ số giường cần thiết — nếu cần thêm nữa hãy báo quản trị viên.');
   try{ await db.collection('patients').doc('bed-'+n).set({bed:String(n),name:'',meds:[],updatedBy:me.name,updatedAt:serverTs()}); }
   catch(e){ warnWriteFail(e,'Không thêm được giường G'+n+'.'); return; }
-  drgSel(n); drgToast(`Đã thêm giường G${n} — nhập họ tên bệnh nhân ở ô trên cùng của giường mới.`);
+  drgSel(n); drgToast(`Đã thêm bệnh nhân mới ở giường G${n} — nhập họ tên bệnh nhân ở ô trên cùng của giường mới.`);
   const el=document.querySelector(`.drg-bed[data-bed="${n}"] .drg-pname`); if(el) setTimeout(()=>el.focus(),60);
 }
 const DRG_SET_KEY='vt_drg_ai';
@@ -2320,14 +2320,14 @@ function drugHTML(){
     beds.push(`<div class="drg-bed${drgSelBed===n?' sel':''}${sakPend?' has-sakura-pending':''}" data-bed="${n}" data-pat="${esc(nameKey(name))}" data-sakpend="${sakPend?'1':'0'}" onclick="drgBedClick(event,${n})" ${canDrugWrite()?`ondragover="drgSakuraOver(event,this)" ondragleave="this.classList.remove('sakura-over')" ondrop="drgSakuraDrop(event,${n})"`:''}>
       <div class="drg-bhead">
         <span class="drg-bcode" title="Mã giường G${n}">G${n}</span>
-        <input class="drg-pname" list="drgPatDL" value="${esc(name)}" placeholder="Họ tên bệnh nhân" ${canDrugWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}" title="Ô trên cùng của giường: nhập họ tên bệnh nhân (gõ để gợi ý tên đã có; chưa có thì bấm + Thêm bệnh nhân)">
+        <input class="drg-pname" list="drgPatDL" value="${esc(name)}" placeholder="Họ tên bệnh nhân" ${canDrugWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}" title="Ô trên cùng của giường: nhập họ tên bệnh nhân (gõ để gợi ý tên đã có; tên mới thì bấm ✓ Lưu tên BN ở chân ô giường)">
         ${sakPend?`<span class="drg-sak-count" title="Tổng số lượng thuốc chờ lên Sakura ở giường này">⏳ ${esc(drgFmtDose(sakPend))} Sakura</span>`:''}
         ${meds.length?`<button type="button" class="drg-mini" title="Xem / xóa y lệnh đã lưu" onclick="event.stopPropagation();drgOpenMeds(${n})">🧾</button>`:''}
       </div>
       <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm trực tiếp tên thuốc để đổi trạng thái Sakura; bấm nút 🧾 để xem/sửa chi tiết">${drgBedMedsHtml(meds,n)}</div>
       <div class="drg-foot">
         <div class="drg-drop" ${canDrugWrite()?`onclick="drgDropClick(event,${n})" ondragover="drgOver(event,this)" ondragleave="this.classList.remove('over')" ondrop="drgDrop(event,${n})"`:'style="cursor:default;color:#94a3b8"'}>${canDrugWrite()?'📷 Ảnh y lệnh<br>chọn · thả · Ctrl+V':'Chỉ xem'}</div>
-        ${canDrugWrite()?`<button type="button" class="drg-mini drg-addm" title="Chọn nhanh thuốc từ danh mục tủ trực" onclick="event.stopPropagation();drgManual(${n})">+ Thêm tay</button><button type="button" class="drg-mini drg-addm" title="Lưu họ tên bệnh nhân vừa nhập ở ô trên cùng vào giường này (dùng khi tên chưa có trong gợi ý)" onclick="event.stopPropagation();drgAddPatient(${n})">+ Thêm bệnh nhân</button>`:''}
+        ${canDrugWrite()?`<button type="button" class="drg-mini drg-addm" title="Chọn nhanh thuốc từ danh mục tủ trực" onclick="event.stopPropagation();drgManual(${n})">+ Thêm tay</button><button type="button" class="drg-mini drg-addm" title="Lưu họ tên bệnh nhân vừa nhập ở ô trên cùng vào giường này (dùng khi tên chưa có trong gợi ý)" onclick="event.stopPropagation();drgAddPatient(${n})">✓ Lưu tên BN</button>`:''}
       </div>
     </div>`);
   }
@@ -2338,14 +2338,14 @@ function drugHTML(){
       <div class="colHead"><h3>🛏️ Giường bệnh &amp; Y lệnh <small>(${drgShowBeds()} giường · mặc định ${DRG_BEDS} ô trống)</small></h3><button type="button" class="ghost sm" onclick="drgOpenSettings()" title="Chọn chế độ đọc ảnh y lệnh: Offline (Tesseract.js) hoặc AI Vision (Gemini)">⚙ Cài đặt AI/OCR <span class="tag" style="background:#eef2f7;color:#1f5f8b">${st.mode==='gemini'?'AI Vision':'Offline'}</span></button></div>
       ${search}
       <datalist id="drgPatDL">${patNames.map(nm=>`<option value="${esc(nm)}"></option>`).join('')}</datalist>
-      ${canDrugWrite()?'<p class="dhint">Ô trên cùng mỗi giường là <b>họ tên bệnh nhân</b>: gõ để chọn tên đã có trong gợi ý, hoặc nhập tên mới rồi bấm <b>+ Thêm bệnh nhân</b> ở chân ô giường đó. Kéo thuốc ở cột phải vào ô giường và nhập <b>số lượng</b> trong bảng hiện ra.</p>':'<p class="dhint">Tài khoản của bạn <b>chỉ xem</b> tab Thuốc — chưa được cấp quyền kéo/thêm thuốc. Liên hệ quản trị viên để được cấp quyền.</p>'}
+      ${canDrugWrite()?'<p class="dhint">Ô trên cùng mỗi giường là <b>họ tên bệnh nhân</b>: gõ để chọn tên đã có trong gợi ý, hoặc nhập tên mới rồi bấm <b>✓ Lưu tên BN</b> ở chân ô giường đó. Mặc định hiện 10 giường — bệnh nhân nhiều hơn thì bấm <b>+ Thêm bệnh nhân</b> ở dưới lưới để thêm ô. Kéo thuốc ở cột phải vào ô giường và nhập <b>số lượng</b> trong bảng hiện ra.</p>':'<p class="dhint">Tài khoản của bạn <b>chỉ xem</b> tab Thuốc — chưa được cấp quyền kéo/thêm thuốc. Liên hệ quản trị viên để được cấp quyền.</p>'}
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 2px">
         <button type="button" id="drgSakFilterBtn" class="ghost sm" style="${drgSakPendingOnly?'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700':''}" onclick="drgSakuraToggleFilter()">⏳ Chỉ hiện giường chờ Sakura</button>
         <span class="drg-sak-stat" id="drgSakStat" title="Số lượt thuốc (dòng thuốc) chưa đánh dấu đã lên Sakura trên mọi giường">Chờ lên Sakura: ${esc(drgFmtDose(sakPendTotal))} lượt</span>
       </div>
       <div class="dhint" id="drgSelHint"></div>
       <div class="drg-beds">${beds.join('')}</div>
-      ${canDrugWrite()?`<div style="margin-top:6px"><button type="button" class="ghost sm" title="Thêm một ô giường trống tiếp theo (G${drgShowBeds()+1}) khi số bệnh nhân dùng thuốc vượt quá số giường đang hiện" onclick="drgAddBed()">+ Thêm giường G${drgShowBeds()+1}</button> <span class="muted" style="font-size:11.5px">Chưa cần thì khỏi thêm — giường đã có bệnh nhân/thuốc luôn hiện đủ.</span></div>`:''}
+      ${canDrugWrite()?`<div style="margin-top:6px"><button type="button" class="ghost sm" title="Thêm một bệnh nhân nữa: đẩy thêm ô giường trống tiếp theo (G${drgShowBeds()+1}) khi số bệnh nhân dùng thuốc vượt quá số giường đang hiện, rồi nhập họ tên vào ô trên cùng của giường mới" onclick="drgAddBed()">+ Thêm bệnh nhân</button> <span class="muted" style="font-size:11.5px">Mặc định hiện ${DRG_BEDS} giường — nhiều hơn thì bấm nút này để thêm ô. Giường đã có bệnh nhân/thuốc luôn hiện đủ.</span></div>`:''}
       <input type="file" id="drgFile" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="drgFileChosen(this)">
     </div>
     <div class="dcol drg-right">
@@ -2356,7 +2356,8 @@ function drugHTML(){
     </div>
   </div></div>`;
 }
-/* Nút "+ Thêm bệnh nhân" ở chân ô giường: lưu họ tên vừa nhập ở ô trên cùng (trường hợp tên chưa có trong gợi ý) vào giường đó */
+/* Nút "✓ Lưu tên BN" ở chân ô giường: lưu họ tên vừa nhập ở ô trên cùng (trường hợp tên chưa có trong gợi ý) vào giường đó.
+   (Nút "+ Thêm bệnh nhân" DƯỚI LƯỚI — drgAddBed — dùng khi hết ô giường trống: đẩy thêm ô giường mới.) */
 async function drgAddPatient(bedNo){
   if(!canDrugWrite()) return;
   const inp=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`);
