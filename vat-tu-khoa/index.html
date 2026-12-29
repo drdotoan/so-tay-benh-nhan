@@ -384,7 +384,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v17 · 20:50</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v18 · 20:52</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -2323,6 +2323,7 @@ function drugHTML(){
         <input class="drg-pname" list="drgPatDL" value="${esc(name)}" placeholder="Họ tên bệnh nhân" ${canDrugWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}" title="Ô trên cùng của giường: nhập họ tên bệnh nhân (gõ để gợi ý tên đã có; tên mới thì bấm ✓ Lưu tên BN ở chân ô giường)">
         ${sakPend?`<span class="drg-sak-count" title="Tổng số lượng thuốc chờ lên Sakura ở giường này">⏳ ${esc(drgFmtDose(sakPend))} Sakura</span>`:''}
         ${meds.length?`<button type="button" class="drg-mini" title="Xem / xóa y lệnh đã lưu" onclick="event.stopPropagation();drgOpenMeds(${n})">🧾</button>`:''}
+        ${canDrugWrite()&&pat&&(name||meds.length||n>DRG_BEDS)?`<button type="button" class="drg-mini" title="Xóa bệnh nhân khỏi giường này (xóa tên và thuốc đang theo giường; các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ)" style="color:#b00020" onclick="event.stopPropagation();drgDeletePatient(${n})">🗑</button>`:''}
       </div>
       <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm trực tiếp tên thuốc để đổi trạng thái Sakura; bấm nút 🧾 để xem/sửa chi tiết">${drgBedMedsHtml(meds,n)}</div>
       <div class="drg-foot">
@@ -2338,7 +2339,7 @@ function drugHTML(){
       <div class="colHead"><h3>🛏️ Giường bệnh &amp; Y lệnh <small>(${drgShowBeds()} giường · mặc định ${DRG_BEDS} ô trống)</small></h3><button type="button" class="ghost sm" onclick="drgOpenSettings()" title="Chọn chế độ đọc ảnh y lệnh: Offline (Tesseract.js) hoặc AI Vision (Gemini)">⚙ Cài đặt AI/OCR <span class="tag" style="background:#eef2f7;color:#1f5f8b">${st.mode==='gemini'?'AI Vision':'Offline'}</span></button></div>
       ${search}
       <datalist id="drgPatDL">${patNames.map(nm=>`<option value="${esc(nm)}"></option>`).join('')}</datalist>
-      ${canDrugWrite()?'<p class="dhint">Ô trên cùng mỗi giường là <b>họ tên bệnh nhân</b>: gõ để chọn tên đã có trong gợi ý, hoặc nhập tên mới rồi bấm <b>✓ Lưu tên BN</b> ở chân ô giường đó. Mặc định hiện 10 giường — bệnh nhân nhiều hơn thì bấm <b>+ Thêm bệnh nhân</b> ở dưới lưới để thêm ô. Kéo thuốc ở cột phải vào ô giường và nhập <b>số lượng</b> trong bảng hiện ra.</p>':'<p class="dhint">Tài khoản của bạn <b>chỉ xem</b> tab Thuốc — chưa được cấp quyền kéo/thêm thuốc. Liên hệ quản trị viên để được cấp quyền.</p>'}
+      ${canDrugWrite()?'<p class="dhint">Ô trên cùng mỗi giường là <b>họ tên bệnh nhân</b>: gõ để chọn tên đã có trong gợi ý, hoặc nhập tên mới rồi bấm <b>✓ Lưu tên BN</b> ở chân ô giường đó. Mặc định hiện 10 giường — bệnh nhân nhiều hơn thì bấm <b>+ Thêm bệnh nhân</b> ở dưới lưới để thêm ô; bệnh nhân ra viện thì bấm <b>🗑</b> ở đầu ô giường để xóa bệnh nhân khỏi giường đó. Kéo thuốc ở cột phải vào ô giường và nhập <b>số lượng</b> trong bảng hiện ra.</p>':'<p class="dhint">Tài khoản của bạn <b>chỉ xem</b> tab Thuốc — chưa được cấp quyền kéo/thêm thuốc. Liên hệ quản trị viên để được cấp quyền.</p>'}
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 2px">
         <button type="button" id="drgSakFilterBtn" class="ghost sm" style="${drgSakPendingOnly?'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700':''}" onclick="drgSakuraToggleFilter()">⏳ Chỉ hiện giường chờ Sakura</button>
         <span class="drg-sak-stat" id="drgSakStat" title="Số lượt thuốc (dòng thuốc) chưa đánh dấu đã lên Sakura trên mọi giường">Chờ lên Sakura: ${esc(drgFmtDose(sakPendTotal))} lượt</span>
@@ -2368,6 +2369,26 @@ async function drgAddPatient(bedNo){
   await drgSaveName(bedNo,name);
   drgSel(bedNo);
   drgToast(`Đã thêm bệnh nhân ${name} vào giường G${bedNo}.`);
+}
+/* Nút 🗑 ở đầu ô giường: xóa bệnh nhân khỏi giường (xóa tên + các dòng thuốc đang theo giường này, ghi 1 dòng vào Lịch sử).
+   Giường ≤10 ô mặc định vẫn còn ô trống; giường thêm vượt mặc định thì biến mất nếu là giường cao nhất. Các dòng thuốc đã vào Lịch sử/bàn giao vẫn giữ nguyên. */
+async function drgDeletePatient(bedNo){
+  if(!canDrugWrite()) return;
+  const pat=drgPat(bedNo); if(!pat) return;
+  const nm=String(pat.name||'').trim(), meds=drgMeds(pat);
+  const msg=nm||meds.length
+    ?`Xóa bệnh nhân${nm?' "'+nm+'"':''} khỏi giường G${bedNo}?\n${meds.length?`Các dòng thuốc đang theo giường (${meds.length} dòng) cũng sẽ bị xóa khỏi ô giường này.\n`:''}Các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ nguyên. Giường sẽ trống để nhận bệnh nhân mới.`
+    :`Thu hồi ô giường G${bedNo} (ô trống thêm thừa)? Ô giường này sẽ biến mất khỏi lưới.`;
+  if(!confirm(msg)) return;
+  const ref=db.collection('patients').doc('bed-'+bedNo);
+  const [lref,ldata]=logRefData({id:'',name:`Xóa bệnh nhân G${bedNo}${nm?' – '+nm:''}`,kind:'drug'},`Xóa bệnh nhân khỏi giường G${bedNo}${nm?' ('+nm+')':''}${meds.length?`, xóa ${meds.length} dòng thuốc đang theo giường`:''}`,{sakura:true,bed:bedNo,patient:nm,meds:meds.map(m=>({name:m.name,dose:m.dose,unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),sakura:!!m.sakura}))});
+  try{
+    if(DEMO){ await ref.delete(); await addLog({id:'',name:ldata.itemName,kind:'drug'},ldata.text,{sakura:true,bed:bedNo,patient:nm}); }
+    else{ const b=db.batch(); b.delete(ref); b.set(lref,ldata); await b.commit(); }
+  }catch(e){ warnWriteFail(e,'Không xóa được bệnh nhân giường G'+bedNo+'.'); render(); return; }
+  if(drgSelBed===bedNo) drgSelBed=null;
+  drgToast(`Đã xóa bệnh nhân${nm?' '+nm:''} khỏi giường G${bedNo}.`);
+  render(true);
 }
 async function drgSaveName(bedNo, raw){
   if(!canDrugWrite()) return;
