@@ -384,7 +384,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v14 · 18:35</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v15 · 13:12</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -448,7 +448,7 @@ const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[];
 let drgSakuraPickId=null, drgSakuraDragId=null, drgSakPendingOnly=false, drgSakBatch=null, drgSakEdit=null;
-let logLim=1000,handLim=300,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
+let logLim=100,handLim=30,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const p2=n=>String(n).padStart(2,'0');
@@ -619,7 +619,7 @@ function startApp(){
     migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog(); scheduleAutoBeds(); scheduleReconcileBeds(); scheduleMergeLLT(); schedulePvConvert();
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
-  },e=>alert('Lỗi tải dữ liệu: '+e.message));
+  },e=>alert(isQuotaErr(e)?QUOTA_MSG:'Lỗi tải dữ liệu: '+e.message));
   subLoans();
   subLogs(); subHandovers(); subPatients();
   /* Danh sách tài khoản cần cho cả người bàn giao (chọn người nhận); nếu không đọc được thì form bàn giao tự lùi về ô nhập tay */
@@ -627,14 +627,32 @@ function startApp(){
   render();
 }
 
+/* Hết hạn mức miễn phí trong ngày của Firebase (làm mới lúc nửa đêm giờ Thái Bình Dương = 14:00 hoặc 15:00 giờ VN) */
+const isQuotaErr=e=>!!e&&e.code==='resource-exhausted';
+const QUOTA_MSG='Hệ thống đã hết hạn mức miễn phí trong ngày. Thử lại sau 15:00 (mùa hè: sau 14:00). Nếu cần bàn giao ngay: bấm "Tải về", in ra và ký tay.';
+
 /* Lịch sử được giữ toàn bộ theo thời gian (không lọc theo ngày); chỉ phân trang tải thêm khi đã chạm giới hạn nạp. */
+/* Web chỉ tải lịch sử trong histDays ngày gần nhất để đỡ tốn lượt đọc; dữ liệu cũ vẫn nằm trên Firebase, bấm "Tải thêm" để xem. */
+let histDays=10;
+const recent=c=>DEMO?db.collection(c):db.collection(c).where('at','>=',new Date(Date.now()-histDays*864e5));
 function subLogs(){
   if(unsubLog) try{ unsubLog(); }catch(e){}
-  unsubLog=db.collection('log').orderBy('at','desc').limit(logLim).onSnapshot(s=>{ logs=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='dash'||tab==='hist') render(); },e=>{});
+  const q=recent('log').orderBy('at','desc').limit(logLim), onLog=s=>{ mirrorLogs(s); logs=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='dash'||tab==='hist') render(); };
+  unsubLog=DEMO?q.onSnapshot(onLog,e=>{}):q.onSnapshot({includeMetadataChanges:true},onLog,e=>{});
+}
+/* Tự chép nhật ký sang Google Sheet trên Drive (qua DRIVE_HOOK): chỉ máy vừa ghi mới gửi, và chỉ gửi sau khi máy chủ đã nhận. Không gửi tên bệnh nhân. */
+const toMirror=new Set();
+function mirrorLogs(s){
+  if(DEMO||!DRIVE_HOOK) return;
+  for(const d of s.docs){
+    if(d.metadata.hasPendingWrites||!toMirror.delete(d.id)) continue;
+    const x=d.data(), clean=v=>{ v=String(v||''); if(x.patient) v=v.split(x.patient).join('(BN)'); return v.replace(/(G\d+) – [^:]*/,'$1'); };
+    fetch(DRIVE_HOOK,{method:'POST',mode:'no-cors',keepalive:true,headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({type:'log',id:d.id,at:x.at&&x.at.toMillis?x.at.toMillis():Date.now(),by:x.by,item:clean(x.itemName),text:clean(x.text)})}).catch(()=>{});
+  }
 }
 function subHandovers(){
   if(unsubHand) try{ unsubHand(); }catch(e){}
-  unsubHand=db.collection('handovers').orderBy('at','desc').limit(handLim).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
+  unsubHand=recent('handovers').orderBy('at','desc').limit(handLim).onSnapshot(s=>{ handovers=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='hist') render(); });
 }
 function subLoans(){
   if(unsubLoans) try{ unsubLoans(); }catch(e){}
@@ -645,7 +663,7 @@ function subPatients(){
   if(unsubPatients) try{ unsubPatients(); }catch(e){}
   unsubPatients=db.collection('patients').onSnapshot(s=>{ patients=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='drug') render(); },e=>{});
 }
-function loadMoreHist(){ logLim+=1000; handLim+=300; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
+function loadMoreHist(){ histDays+=30; logLim+=200; handLim+=30; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
 /* ---- Hiển thị ---- */
 /* Danh mục máy thở theo sổ tài sản khoa 2026 (sheet "Máy thở"): [tổng, hỏng]. Admin mở app lần đầu thì tự cập nhật một lần cho từng mục (catalogV=2), sau đó nhân viên sửa tự do. */
@@ -996,10 +1014,10 @@ function dashHTML(){
 }
 
 /* ---- Thao tác ---- */
-function addLog(item,text,extra={}){ return db.collection('log').add({itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs(),...extra}); }
+function addLog(item,text,extra={}){ const [ref,data]=logRefData(item,text,extra); return ref.set(data).then(()=>ref); }
 /* Chuẩn bị sẵn một mục nhật ký để ghi CÙNG batch với thay đổi dữ liệu: thay đổi trạng thái (Đang dùng/Hỏng/Cho mượn/Mượn...) luôn đi kèm một dòng trong Lịch sử, không bị sót nếu một lệnh lỗi. */
 function logRefData(item,text,extra={}){
-  const ref=db.collection('log').doc();
+  const ref=db.collection('log').doc(); toMirror.add(ref.id);
   return [ref,{itemId:item.id||'',itemName:item.name,kind:item.kind,text,by:me.name,at:serverTs(),...extra}];
 }
 /* Lỗi ghi Firestore (mất mạng/AdBlock chặn firestore.googleapis.com/không có quyền): luôn báo rõ cho người dùng, không im lặng hoàn tác */
@@ -1724,6 +1742,7 @@ async function confirmHand(){
         pendingHand.lockConflict=msg; showHandLockWarn(msg,true); return alert('Chưa lưu được bàn giao:\n'+msg); }
     }catch(e){
       console.error('[confirmHand] Kiểm tra trạng thái bàn giao thất bại:', {code:e&&e.code,message:e&&e.message}, e);
+      if(isQuotaErr(e)) return alert('Chưa lưu bàn giao.\n'+QUOTA_MSG);
       return alert(`Không kiểm tra được trạng thái bàn giao: ${(e&&(e.code||e.message))||e}\nChưa lưu bàn giao để tránh bị trùng. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi bấm Lưu lại.`);
     }
   }
@@ -2042,7 +2061,7 @@ function histHTML(){
     body+=e.html;
   }
   if(curDay) body+='</div>';
-  const more=(logs.length>=logLim||handovers.length>=handLim||loans.length>=loanLim)?`<div class="row" style="margin-top:10px"><span class="muted">Đang hiện ${logs.length} dòng nhật ký · ${handovers.length} phiếu bàn giao · ${loans.length} phiếu mượn/trả gần nhất</span><button class="btn" onclick="loadMoreHist()">Tải thêm lịch sử cũ</button></div>`:'';
+  const more=(!DEMO||logs.length>=logLim||handovers.length>=handLim||loans.length>=loanLim)?`<div class="row" style="margin-top:10px"><span class="muted">Đang hiện ${logs.length} dòng nhật ký · ${handovers.length} phiếu bàn giao · ${loans.length} phiếu mượn/trả · lịch sử ${histDays} ngày gần nhất</span><button class="btn" onclick="loadMoreHist()">Tải thêm lịch sử cũ</button></div>`:'';
   return `<div style="margin-bottom:8px"><input type="search" placeholder="Tìm trong lịch sử (máy, thuốc, khoa, người...) — để trống để xem tất cả" oninput="histFilter(this.value)">
     <p class="hint" style="margin-top:4px">Mọi sự việc theo thứ tự thời gian, mới nhất ở trên. Lịch sử được giữ nguyên, không bị xóa khi sang ngày mới.</p></div>
     ${body||'<p class="muted">Chưa có lịch sử nào.</p>'}${more}`;
