@@ -457,8 +457,11 @@ const p2=n=>String(n).padStart(2,'0');
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;};
 const days=d=>Math.round((new Date(d)-new Date(today()))/864e5);
 const canWrite=()=>role==='staff'||role==='admin';
-/* Quyền riêng của tab Thuốc: chỉ người được admin cấp cờ drugWrite (ở tab Người dùng) — hoặc admin — mới kéo/thêm/sửa thuốc trong tab Thuốc; người khác chỉ xem */
-const canDrugWrite=()=>canWrite()&&(role==='admin'||!!(me&&me.drugWrite));
+/* Quyền riêng của tab Thuốc:
+   - Admin (role: admin) luôn có quyền kéo/thêm/sửa thuốc — không cần cờ drugWrite
+   - Staff chỉ được quyền khi được admin cấp cờ drugWrite (ở tab Người dùng)
+   - Các tab khác (Mô hình, Vật tư) vẫn dùng canWrite() để ẩn/hiện nút sửa/mượn/trả */
+const canDrugWrite=()=>role==='admin'||!!(me&&me.drugWrite);
 const byId=id=>items.find(x=>x.id===id);
 const num=v=>(v===null||v===undefined||v==='')?null:Number(v);
 const fmt=t=>(t?(t.toDate?t.toDate():new Date(t)):new Date()).toLocaleString('vi-VN');
@@ -626,7 +629,7 @@ function startApp(){
   subLoans();
   subLogs(); subHandovers(); subPatients();
   /* Danh sách tài khoản cần cho cả người bàn giao (chọn người nhận); nếu không đọc được thì form bàn giao tự lùi về ô nhập tay */
-  if(canWrite()) db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); const own=users.find(x=>x.id===me.uid); if(own&&!!own.drugWrite!==!!me.drugWrite){ me.drugWrite=!!own.drugWrite; if(tab==='drug') drgToast(me.drugWrite?'Bạn vừa được cấp quyền kéo thuốc trong tab Thuốc.':'Quyền kéo thuốc của bạn vừa bị thu hồi — tab Thuốc chuyển sang chỉ xem.'); } render(); },e=>{});
+  if(canWrite()) db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); const own=users.find(x=>x.id===me.uid); if(own&&!!own.drugWrite!==!!me.drugWrite){ me.drugWrite=!!own.drugWrite; if(tab==='drug') drgToast(me.drugWrite?'Bạn vừa được cấp quyền quản lý thuốc trong tab Thuốc.':'Quyền quản lý thuốc của bạn vừa bị thu hồi — tab Thuốc chuyển sang chỉ xem.'); } render(); },e=>{});
   render();
 }
 
@@ -801,14 +804,14 @@ function usersHTML(){
     const self=u.id===me.uid;
     return `<div class="row" style="padding:8px 0;border-top:1px solid #eee;align-items:flex-start;gap:8px"><div style="flex:1;min-width:0">
       <b>${esc(u.name||'(chưa có tên)')}</b>${self?' <span class="muted">(bạn)</span>':''}<br><span class="muted">${esc(u.email||'')}</span><br>
-      <span class="${u.role==='pending'?'':'muted'}"${u.role==='pending'?' style="color:#b45309;font-weight:500"':''}>${esc(ROLE_NAME[u.role]||u.role||'')}</span>${u.drugWrite&&u.role==='staff'?' <span class="tag" style="background:#fef3c7;color:#92400e">💊 được kéo thuốc (tab Thuốc)</span>':''}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">${self?'':btn(u,'staff','Nhân viên')+btn(u,'admin','Quản trị')+btn(u,'leader','Chỉ xem','ghost')+btn(u,'rejected','Từ chối','ghost')+(u.role==='staff'?`<button class="${u.drugWrite?'ghost':'btn'} sm" title="Quyền riêng của tab Thuốc: kéo/thêm/sửa thuốc an thần tại giường. Chưa cấp thì chỉ xem tab Thuốc" onclick="event.stopPropagation();setDrugWrite('${u.id}',${u.drugWrite?'false':'true'})">${u.drugWrite?'Bỏ quyền kéo thuốc':'Cho kéo thuốc'}</button>`:'')+(u.role!=='admin'?`<button class="ghost sm" style="color:#b00020" onclick="event.stopPropagation();delUser('${u.id}')">Xoá</button>`:'')}</div></div>`; }).join(''):'<p class="muted">Chưa có ai.</p>'}
-    <p class="muted" style="margin-bottom:0">Nhân viên: nhập và sửa dữ liệu. Quản trị: thêm quyền duyệt người, sửa danh mục. Chỉ xem: xem tổng quan. <b>Cho kéo thuốc</b>: cấp riêng quyền kéo/thêm/sửa thuốc an thần trong tab Thuốc cho nhân viên (quản trị luôn có quyền này); chưa cấp thì người đó chỉ xem tab Thuốc.</p></div>`;
+      <span class="${u.role==='pending'?'':'muted'}"${u.role==='pending'?' style="color:#b45309;font-weight:500"':''}>${esc(ROLE_NAME[u.role]||u.role||'')}</span>${u.drugWrite&&u.role==='staff'?' <span class="tag" style="background:#fef3c7;color:#92400e">💊 quản lý thuốc (tab Thuốc)</span>':''}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">${self?'':btn(u,'staff','Nhân viên')+btn(u,'admin','Quản trị')+btn(u,'leader','Chỉ xem','ghost')+btn(u,'rejected','Từ chối','ghost')+(u.role==='staff'?`<button class="${u.drugWrite?'ghost':'btn'} sm" title="Quyền riêng của tab Thuốc: quản lý thuốc an thần tại giường. Chưa cấp thì chỉ xem tab Thuốc" onclick="event.stopPropagation();setDrugWrite('${u.id}',${u.drugWrite?'false':'true'})">${u.drugWrite?'Bỏ quyền quản lý thuốc':'Cho quản lý thuốc'}</button>`:'')+(u.role!=='admin'?`<button class="ghost sm" style="color:#b00020" onclick="event.stopPropagation();delUser('${u.id}')">Xoá</button>`:'')}</div></div>`; }).join(''):'<p class="muted">Chưa có ai.</p>'}
+    <p class="muted" style="margin-bottom:0">Nhân viên: nhập và sửa dữ liệu. Quản trị: thêm quyền duyệt người, sửa danh mục. Chỉ xem: xem tổng quan. <b>Cho quản lý thuốc</b>: cấp riêng quyền quản lý thuốc an thần trong tab Thuốc cho nhân viên (quản trị luôn có quyền này); chưa cấp thì người đó chỉ xem tab Thuốc.</p></div>`;
 }
 async function setDrugWrite(uid,on){
   const u=users.find(x=>x.id===uid); if(!u||uid===me.uid) return;
   if(!confirm(on?`Cấp quyền kéo/thêm/sửa thuốc an thần trong tab Thuốc cho ${u.name}?`:`Thu hồi quyền kéo/thêm/sửa thuốc trong tab Thuốc của ${u.name}? Người này sẽ chỉ xem được tab Thuốc.`)) return;
-  try{ await db.collection('users').doc(uid).update({drugWrite:!!on}); }catch(e){ alert('Không đổi được quyền kéo thuốc: '+e.message); }
+  try{ await db.collection('users').doc(uid).update({drugWrite:!!on}); }catch(e){ alert('Không đổi được quyền quản lý thuốc: '+e.message); }
 }
 async function setUserRole(uid,r){
   const u=users.find(x=>x.id===uid); if(!u||uid===me.uid) return;
@@ -965,7 +968,7 @@ function rowHTML(x){
     return `<div class="item g4" style="--n:6">${name}${tong}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   const sh=short(x);
   const sakDrag=(x.kind==='drug'&&canDrugWrite())?` draggable="true" ondragstart="drgSakuraDragStart(event,'${x.id}')" ondragend="drgSakuraDragEnd()"`:'';const sakData=x.kind==='drug'?` data-drgsak="${esc(x.id)}"`:'';
-  /* Thuốc: chỉ 3 số Cơ số / Dùng / Còn lại (= Nhận − Dùng); cột Dùng sửa được chỉ khi có quyền kéo thuốc */
+  /* Thuốc: chỉ 3 số Cơ số / Dùng / Còn lại (= Nhận − Dùng); cột Dùng sửa được chỉ khi có quyền quản lý thuốc */
   const cellDrug=(f,l)=>canDrugWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
   if(x.kind==='drug'){
     const base=num(x.qty)??num(x.std), conLai=base===null?'–':Math.round((base-(num(x.used)||0))*1000)/1000;
@@ -1038,7 +1041,7 @@ function logRefData(item,text,extra={}){
 function warnWriteFail(e,ctx){ alert('Không thể lưu thay đổi lên máy chủ. Vui lòng kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này.'+(ctx?`\n${ctx}${e&&e.message?' ('+e.message+')':''}`:'')); }
 async function setField(id,field,raw){
   const x=byId(id); if(!x||!canWrite()) return;
-  if(x.kind==='drug'&&['qty','used'].includes(field)&&!canDrugWrite()) return; /* thuốc: chỉ người được cấp quyền kéo thuốc mới sửa được Nhận/Dùng — còn lại chỉ xem */
+  if(x.kind==='drug'&&['qty','used'].includes(field)&&!canDrugWrite()) return; /* thuốc: chỉ người được cấp quyền quản lý thuốc mới sửa được Nhận/Dùng — còn lại chỉ xem */
   const v=num(raw), old=num(x[field]);
   if(v===old) return;
   if(v!==null&&(isNaN(v)||v<0)){ render(); return alert('Nhập số không âm.'); }
@@ -1215,7 +1218,7 @@ async function saveBedPicker(){
 
 function openItem(id,ro){
   const x=byId(id); if(!x) return;
-  const cw=canWrite()&&!ro&&!(x.kind==='drug'&&!canDrugWrite()); /* ro = chỉ xem (mở từ tab Máy thở + bơm tiêm điện): ẩn nút sửa/mượn/trả, thao tác ở tab Mô hình; thuốc: chưa cấp quyền kéo thuốc thì chỉ xem chi tiết */
+  const cw=canWrite()&&!ro&&!(x.kind==='drug'&&!canDrugWrite()); /* ro = chỉ xem (mở từ tab Máy thở + bơm tiêm điện): ẩn nút sửa/mượn/trả, thao tác ở tab Mô hình; thuốc: chưa cấp quyền quản lý thuốc thì chỉ xem chi tiết */
   const ls=openLoans().filter(l=>l.itemId===id);
   const info=[x.group,x.kind!=='equip'&&x.std!=null?'Cơ số '+x.std:'',x.kind!=='equip'&&num(x.qty)!==null?'Nhận '+x.qty:'',x.kind==='drug'&&x.expiry?'HSD '+x.expiry:'',x.location,x.note].filter(Boolean).map(esc).join(' · ');
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><div class="muted">${info||'Chưa có thông tin thêm.'}</div>${ro?`<div class="hint" style="margin-top:6px">Chỉ xem — chỉnh số liệu, mượn/trả máy ở tab <a href="#model" onclick="closeDlg();go('model');return false">Mô hình</a>.</div>`:''}
@@ -1602,7 +1605,7 @@ async function releaseHandLock(){
     await db.runTransaction(async t=>{ const s=await t.get(ref); if(s.exists&&s.data().uid===me.uid) t.delete(ref); });
   }catch(e){}
 }
-/* Chỉ bàn giao giữa những người ĐƯỢC CẤP QUYỀN: bàn giao Thuốc — cả người giao và người nhận phải có quyền kéo thuốc (admin, hoặc nhân viên được tick drugWrite);
+/* Chỉ bàn giao giữa những người ĐƯỢC CẤP QUYỀN: bàn giao Thuốc — cả người giao và người nhận phải có quyền quản lý thuốc (admin, hoặc nhân viên được tick drugWrite);
    bàn giao Vật tư/Máy — người nhận phải là nhân viên/quản trị (leader chỉ xem, pending/rejected không được nhận). */
 function handEligible(u,kind){
   if(!u) return false;
@@ -1617,7 +1620,7 @@ function handRecips(kind){
 function openHand(pre){
   releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
-  if((pre.kind||'drug')==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
+  if((pre.kind||'drug')==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
   /* Người giao: mặc định chính tài khoản đang đăng nhập (không sửa được).
      Người nhận: bắt buộc chọn một tài khoản KHÁC trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
   const isMe=r=>!!me&&((!!r.email&&!!me.email&&r.email.toLowerCase()===me.email.toLowerCase())||(!!r.name&&r.name===me.name));
@@ -1656,7 +1659,7 @@ async function previewHand(){
     /* Người nhận và người bàn giao không thể là cùng một người */
     if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
     /* Chỉ bàn giao giữa những người được cấp quyền: người giao có quyền theo loại, người nhận phải thuộc danh sách được cấp quyền (không nhận qua ô nhập tay) */
-    if(f.kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
+    if(f.kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
     if(!handRecips(f.kind).some(r=>r.name===f.nhan)) return alert('Người nhận chưa được cấp quyền nhận bàn giao loại này. Hãy chọn người trong danh sách được cấp quyền.');
     /* Không chờ kiểm tra khóa trên máy chủ ở đây: bản xem trước dựng ngay từ state hiện có trên máy (items/loans/handovers đã tải),
        việc giữ khóa bàn giao chuyển xuống chạy nền sau khi hộp xem trước đã mở, lỗi của nó chỉ thành dòng cảnh báo nhỏ */
@@ -1765,7 +1768,7 @@ async function confirmHand(){
   if(!pendingHand) return;
   const rec=pendingHand.rec, kind=rec.cats[0];
   /* Kiểm tra lại quyền ngay trước khi lưu: cả người giao và người nhận đều phải được cấp quyền theo loại bàn giao */
-  if(kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
+  if(kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
   if(!handRecips(kind).some(r=>r.name===rec.nhan)) return alert('Người nhận không còn trong danh sách được cấp quyền nhận bàn giao loại này — chưa lưu bàn giao.');
   /* Xác minh khóa bàn giao ngay trước khi lưu (bản xem trước cố ý mở không chờ bước này): trùng người khác hoặc chưa kiểm tra được với máy chủ thì dừng tại đây và giữ nguyên bản xem trước */
   if(pendingHand.lockConflict) return alert('Chưa lưu được bàn giao:\n'+pendingHand.lockConflict);
@@ -2062,7 +2065,7 @@ function logEventHTML(l){
     }
   }
   /* Nhật ký giường cũ ghi toàn bộ danh sách cũ → mới: hiện lại theo chênh lệch từ oldVal/newVal đã lưu (VD "BTĐ số 11 ra giường 3") thay vì chuỗi dài */
-  if(l.photo) extra+=`<div style="margin-top:4px"><span class="muted">Ảnh y lệnh:</span><br><img src="${esc(l.photo)}" alt="Ảnh y lệnh" style="max-width:220px;border:1px solid #cbd5e1;border-radius:8px;cursor:zoom-in" onclick="viewPhoto(this.src)" title="Bấm để xem ảnh lớn"></div>`; /* ảnh y lệnh bắt buộc lúc kéo thuốc vào giường (lưu bản nhỏ) */
+  if(l.photo) extra+=`<div style="margin-top:4px"><span class="muted">Ảnh y lệnh:</span><br><img src="${esc(l.photo)}" alt="Ảnh y lệnh" style="max-width:220px;border:1px solid #cbd5e1;border-radius:8px;cursor:zoom-in" onclick="viewPhoto(this.src)" title="Bấm để xem ảnh lớn"></div>`; /* ảnh y lệnh bắt buộc lúc quản lý thuốc vào giường (lưu bản nhỏ) */
   const dispText=(l.field==='beds'&&Array.isArray(l.oldVal)&&Array.isArray(l.newVal))?(bedDiffText(l.itemName,l.oldVal,l.newVal)||l.text):l.text;
   return `<div class="card hist-ev" data-s="${esc(nrm(`${l.itemName||''} ${dispText||''} ${l.by||''}`))}"><span class="muted">${timeOf(tmOf(l.at))}</span> · <b>${esc(l.itemName)}</b> — ${esc(dispText)} <span class="muted">(${esc(l.by||'')})</span>${extra}</div>`;
 }
@@ -2293,7 +2296,7 @@ function drgHint(){
   const el=document.getElementById('drgSelHint'); if(!el) return;
   const pickX=drgSakuraPickId?byId(drgSakuraPickId):null;
   const pickTxt=pickX?`Đang chọn thuốc <b>${esc(pickX.name)}</b> — chạm vào ô giường để ghi 1 lượt <b>chờ lên Sakura</b> (chạm lại nút ⏳ Sakura ở cột phải để hủy). `:'';
-  el.innerHTML=pickTxt+(drgSelBed?`Đang chọn <b>giường G${drgSelBed}</b> — kéo thuốc ở cột phải vào ô giường, nhập <b>số lượng</b> và <b>tải ảnh y lệnh (bắt buộc)</b> trong bảng hiện ra mới lưu được. Thuốc trên giường bấm để đổi trạng thái <b>Sakura</b> (⏳ chờ ↔ ✓ đã lên).`:`Kéo thuốc ở cột phải vào ô giường (hoặc chạm nút ⏳ Sakura rồi chạm ô giường): bảng ghi thuốc hiện ra phải nhập <b>số lượng</b> và <b>tải ảnh y lệnh</b> mới lưu được.`);
+  el.innerHTML=pickTxt+(drgSelBed?`Đang chọn <b>giường G${drgSelBed}</b> — quản lý thuốc ở cột phải vào ô giường, nhập <b>số lượng</b> và <b>tải ảnh y lệnh (bắt buộc)</b> trong bảng hiện ra mới lưu được. Thuốc trên giường bấm để đổi trạng thái <b>Sakura</b> (⏳ chờ ↔ ✓ đã lên).`:`Quản lý thuốc ở cột phải vào ô giường (hoặc chạm nút ⏳ Sakura rồi chạm ô giường): bảng ghi thuốc hiện ra phải nhập <b>số lượng</b> và <b>tải ảnh y lệnh</b> mới lưu được.`);
 }
 function drgApplyFilter(){
   const q=nameKey(drgPatQuery||'');
@@ -3011,7 +3014,7 @@ function drgSakuraDragStart(e,itemId){
 function drgSakuraDragEnd(){ drgSakuraDragId=null; if(drgSakuraPickId) drgSakuraClearPick(); }
 function drgSakuraOver(e,el){
   const types=e.dataTransfer?Array.from(e.dataTransfer.types||[]):[];
-  if(types.includes('Files')){ e.preventDefault(); return; } /* ảnh chỉ tải trong bảng ghi thuốc khi kéo thuốc vào — không thả ảnh trực tiếp lên giường */
+  if(types.includes('Files')){ e.preventDefault(); return; } /* ảnh chỉ tải trong bảng ghi thuốc khi quản lý thuốc vào — không thả ảnh trực tiếp lên giường */
   e.preventDefault(); if(el&&el.classList) el.classList.add('sakura-over');
   if(e.dataTransfer) e.dataTransfer.dropEffect='copy';
 }
@@ -3105,7 +3108,7 @@ async function drgSakBatchSave(){
   const performerRaw=pfEl?pfEl.value.trim():'';
   const performer=performerRaw||'Chưa ghi tên';
   try{ localStorage.setItem('vt_last_performer',performerRaw); }catch(e){}
-  /* Ảnh y lệnh là BẮT BUỘC khi kéo thuốc vào: chưa tải ảnh thì không lưu */
+  /* Ảnh y lệnh là BẮT BUỘC khi quản lý thuốc vào: chưa tải ảnh thì không lưu */
   if(!b.photoThumb&&!b.photo){ const fi=document.getElementById('drgSakPhoto'); if(fi) fi.focus(); return alert('Chưa tải ảnh y lệnh — đây là bước bắt buộc khi ghi thuốc. Hãy chọn/chụp ảnh y lệnh trong bảng này rồi mới Lưu.'); }
   const items=[];
   for(let i=0;i<b.rows.length;i++){
