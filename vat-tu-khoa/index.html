@@ -339,6 +339,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .drg-drop:hover{border-color:#1f5f8b;color:#1f5f8b;background:#f0f7fd}
 .drg-addm{font-size:10.5px;padding:2px 6px}
 .drg-right .g4{grid-template-columns:minmax(0,1fr) repeat(4,50px);gap:3px}
+.drg-right .item.g4[style*="--n:3"],.drg-right .hdr.g4[style*="--n:3"]{grid-template-columns:minmax(0,1fr) repeat(3,50px)}
 .drg-right .item.g4{padding:5px 7px;margin-bottom:4px}
 .drg-right .item .nm b{font-size:12.5px}
 .drg-right .item .nm .muted{font-size:11px}
@@ -384,7 +385,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v19 · 20:54</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v20 · 21:12</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -408,7 +409,7 @@ else{
   let store=JSON.parse(localStorage.getItem(KEY)||'{}');
   store.users=store.users||{}; store.users.demo={email:'demo@local',name:'Người dùng thử',role:'admin'};
   /* vài tài khoản mẫu để thử chọn người nhận khi bàn giao (chỉ trong chế độ dùng thử) */
-  store.users.dd1=store.users.dd1||{email:'dieuduong.a@demo.local',name:'Điều dưỡng A',role:'staff'};
+  store.users.dd1=store.users.dd1||{email:'dieuduong.a@demo.local',name:'Điều dưỡng A',role:'staff',drugWrite:true};
   store.users.bs2=store.users.bs2||{email:'bacsi.b@demo.local',name:'Bác sĩ B',role:'staff'};
   const subs=[], persist=()=>localStorage.setItem(KEY,JSON.stringify(store));
   const rid=()=>Math.random().toString(36).slice(2,12);
@@ -894,8 +895,8 @@ function saveReturnSel(){
   if(!ph || !ph.files || !ph.files.length){ document.getElementById('r_err').textContent='Vui lòng chụp hoặc tải lên ảnh xác nhận trước khi lưu!'; return; }
   saveReturn(c.value);
 }
-const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],other:['Cơ số','Nhận','Dùng','Thiếu']};
-const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
+const HDR={mt:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],equip:['Cơ số','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại'],other:['Cơ số','Nhận','Dùng','Thiếu'],drug:['Cơ số','Dùng','Còn lại']}; /* tab Thuốc chỉ hiện 3 số: Cơ số, Dùng, Còn lại */
+const hdr=k=>{const h=HDR[k==='mt'||k==='equip'?k:k==='drug'?'drug':'other'];return `<div class="g4 hdr" style="--n:${h.length}"><div>Tên</div>${h.map(x=>`<div>${x}</div>`).join('')}</div>`;};
 function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');}
 /* Chuẩn hoá tên để phát hiện/chặn trùng tên: bỏ dấu, khoảng trắng thừa, phân biệt hoa thường */
 function nameKey(s){return nrm(s).trim().replace(/\s+/g,' ');}
@@ -964,9 +965,13 @@ function rowHTML(x){
     return `<div class="item g4" style="--n:6">${name}${tong}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   const sh=short(x);
   const sakDrag=(x.kind==='drug'&&canDrugWrite())?` draggable="true" ondragstart="drgSakuraDragStart(event,'${x.id}')" ondragend="drgSakuraDragEnd()"`:'';const sakData=x.kind==='drug'?` data-drgsak="${esc(x.id)}"`:'';
-  /* Thuốc: cột Nhận/Dùng sửa được chỉ khi có quyền kéo thuốc (canDrugWrite); chưa cấp quyền thì chỉ hiện số để xem */
+  /* Thuốc: chỉ 3 số Cơ số / Dùng / Còn lại (= Nhận − Dùng); cột Dùng sửa được chỉ khi có quyền kéo thuốc */
   const cellDrug=(f,l)=>canDrugWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
-  return `<div class="item g4${x.kind==='drug'&&canDrugWrite()?' drg-sakdrag':''}" data-n="${nrm(x.name)}"${sakData}${sakDrag} style="--n:4">${name}${plain('Cơ số',x.std??'–')}${x.kind==='drug'?cellDrug('qty','Nhận')+cellDrug('used','Dùng'):cellIn(x,'qty','Nhận')+cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
+  if(x.kind==='drug'){
+    const base=num(x.qty)??num(x.std), conLai=base===null?'–':Math.round((base-(num(x.used)||0))*1000)/1000;
+    return `<div class="item g4${canDrugWrite()?' drg-sakdrag':''}" data-n="${nrm(x.name)}"${sakData}${sakDrag} style="--n:3">${name}${plain('Cơ số',x.std??'–')}${cellDrug('used','Dùng')}${plain('Còn lại',conLai,conLai<0?'bad':'')}</div>`;
+  }
+  return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
 }
 
 function editTuaNote(id){
@@ -1597,36 +1602,37 @@ async function releaseHandLock(){
     await db.runTransaction(async t=>{ const s=await t.get(ref); if(s.exists&&s.data().uid===me.uid) t.delete(ref); });
   }catch(e){}
 }
-/* Tài khoản đã được duyệt, dùng cho ô "Người nhận" (chọn trong danh sách, không gõ tay) */
-function handRecips(){
-  return users.filter(u=>['staff','leader','admin'].includes(u.role))
+/* Chỉ bàn giao giữa những người ĐƯỢC CẤP QUYỀN: bàn giao Thuốc — cả người giao và người nhận phải có quyền kéo thuốc (admin, hoặc nhân viên được tick drugWrite);
+   bàn giao Vật tư/Máy — người nhận phải là nhân viên/quản trị (leader chỉ xem, pending/rejected không được nhận). */
+function handEligible(u,kind){
+  if(!u) return false;
+  if(kind==='drug') return u.role==='admin'||(u.role==='staff'&&u.drugWrite===true);
+  return u.role==='staff'||u.role==='admin';
+}
+function handRecips(kind){
+  return users.filter(u=>handEligible(u,kind))
     .map(u=>({name:u.name||u.email||'?',email:u.email||''}))
     .sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
 }
 function openHand(pre){
   releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
+  if((pre.kind||'drug')==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
   /* Người giao: mặc định chính tài khoản đang đăng nhập (không sửa được).
      Người nhận: bắt buộc chọn một tài khoản KHÁC trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
   const isMe=r=>!!me&&((!!r.email&&!!me.email&&r.email.toLowerCase()===me.email.toLowerCase())||(!!r.name&&r.name===me.name));
-  const all=handRecips(), recips=all.filter(r=>!isMe(r));   // không cho chọn chính mình
-  const onlyMe=all.length>0&&!recips.length;
+  const all=handRecips(pre.kind||'drug'), recips=all.filter(r=>!isMe(r));   // không cho chọn chính mình; chỉ người được cấp quyền theo loại bàn giao
   const cur=recips.find(r=>r.name===pre.nhan||r.email===pre.nhan);
   const nhanField=recips.length
-    ? `<div><label>Người nhận</label><select id="h_nhan"><option value="">— Chọn tài khoản người nhận —</option>${recips.map(r=>`<option value="${esc(r.name)}"${cur&&cur.name===r.name?' selected':''}>${esc(r.name)}${r.email?' · '+esc(r.email):''}</option>`).join('')}</select></div>`
-    : onlyMe
-      ? `<div><label>Người nhận</label><select id="h_nhan" disabled><option value="">Chưa có tài khoản nào khác</option></select></div>`
-      : `<div><label>Người nhận</label><input id="h_nhan" value="" placeholder="Chưa tải được danh sách tài khoản"></div>`;
+    ? `<div><label>Người nhận</label><select id="h_nhan"><option value="">— Chọn người nhận —</option>${recips.map(r=>`<option value="${esc(r.name)}"${cur&&cur.name===r.name?' selected':''}>${esc(r.name)}${r.email?' · '+esc(r.email):''}</option>`).join('')}</select></div>`
+    : `<div><label>Người nhận</label><select id="h_nhan" disabled><option value="">Không có người được cấp quyền để nhận</option></select></div>`;
   openDlg(`<h3 style="margin-top:0">Kết thúc tua – bàn giao</h3>
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     ${nhanField}
-    <div class="full"><label>Bàn giao loại</label><select id="h_kind"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind" onchange="openHand({kind:this.value,nhan:(document.getElementById('h_nhan')||{}).value||'',tg:(document.getElementById('h_tg')||{}).value||'',note:(document.getElementById('h_note')||{}).value||''})"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
-    ${recips.length?`<div class="hint">Người nhận chọn trong ${recips.length} tài khoản đã duyệt (không tính tài khoản đang bàn giao). Cần thêm người thì vào mục Người dùng để duyệt tài khoản.</div>`
-      : onlyMe?`<div class="hint" style="color:#b45309">Chưa có tài khoản nào khác để nhận bàn giao. Vào mục Người dùng để duyệt thêm tài khoản, rồi mở lại form này.</div>`:''}
-    <p class="muted">Bước tiếp theo là xem lại file bàn giao. Chỉ sau khi bạn bấm đồng ý, các mục mới được lưu, Nhận/Dùng mới được đặt lại và file Word mới được gửi lên Drive.</p>
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Hủy</button> <button type="button" class="btn" id="btnPreviewHand" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
   document.getElementById('h_kind').value=pre.kind||'drug';
 }
@@ -1649,6 +1655,9 @@ async function previewHand(){
     if(!f.giao) return alert('Chưa xác định được người giao (tài khoản đăng nhập).');
     /* Người nhận và người bàn giao không thể là cùng một người */
     if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
+    /* Chỉ bàn giao giữa những người được cấp quyền: người giao có quyền theo loại, người nhận phải thuộc danh sách được cấp quyền (không nhận qua ô nhập tay) */
+    if(f.kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
+    if(!handRecips(f.kind).some(r=>r.name===f.nhan)) return alert('Người nhận chưa được cấp quyền nhận bàn giao loại này. Hãy chọn người trong danh sách được cấp quyền.');
     /* Không chờ kiểm tra khóa trên máy chủ ở đây: bản xem trước dựng ngay từ state hiện có trên máy (items/loans/handovers đã tải),
        việc giữ khóa bàn giao chuyển xuống chạy nền sau khi hộp xem trước đã mở, lỗi của nó chỉ thành dòng cảnh báo nhỏ */
     const kind=f.kind, cats=[kind];
@@ -1755,6 +1764,9 @@ function exportPreviewHand(){
 async function confirmHand(){
   if(!pendingHand) return;
   const rec=pendingHand.rec, kind=rec.cats[0];
+  /* Kiểm tra lại quyền ngay trước khi lưu: cả người giao và người nhận đều phải được cấp quyền theo loại bàn giao */
+  if(kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền kéo thuốc mới bàn giao được Thuốc.');
+  if(!handRecips(kind).some(r=>r.name===rec.nhan)) return alert('Người nhận không còn trong danh sách được cấp quyền nhận bàn giao loại này — chưa lưu bàn giao.');
   /* Xác minh khóa bàn giao ngay trước khi lưu (bản xem trước cố ý mở không chờ bước này): trùng người khác hoặc chưa kiểm tra được với máy chủ thì dừng tại đây và giữ nguyên bản xem trước */
   if(pendingHand.lockConflict) return alert('Chưa lưu được bàn giao:\n'+pendingHand.lockConflict);
   if(!myLockKind){
@@ -1776,9 +1788,9 @@ async function confirmHand(){
   await db.collection('handovers').add({date:rec.tgBG.slice(0,10),...rec,at:serverTs()});
   await addLog({id:'',name:'Bàn giao',kind:'hand'},`${rec.giao||'—'} → ${rec.nhan||'—'} (${fmtDT(rec.tgBG)}), ${rec.items.length} mục`);
   hdate=rec.tgBG.slice(0,10); closeDlg(); await releaseHandLock();
-  /* Sang tua mới: tua giao bổ sung đủ phần thiếu nên Nhận quay về Cơ số, Dùng về trống */
+  /* Sang tua mới: Nhận quay về Cơ số, Dùng về 0 (với Thuốc: xoá hết thuốc khỏi bệnh nhân ở khối dưới, tồn kho trở về cơ số ban đầu) */
   for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
-    try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:null,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
+    try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:0,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
   /* Bàn giao thuốc xong: xóa y lệnh đã dùng của các giường cho tua mới (giữ tên bệnh nhân; bản chụp đã nằm trong phiếu bàn giao/Lịch sử) */
   if(kind==='drug'){
     for(const p of patients){ if(!Array.isArray(p.meds)||!p.meds.length) continue;
@@ -2321,44 +2333,49 @@ function drugHTML(){
     beds.push(`<div class="drg-bed${drgSelBed===n?' sel':''}${sakPend?' has-sakura-pending':''}" data-bed="${n}" data-pat="${esc(nameKey(name))}" data-sakpend="${sakPend?'1':'0'}" onclick="drgBedClick(event,${n})" ${canDrugWrite()?`ondragover="drgSakuraOver(event,this)" ondragleave="this.classList.remove('sakura-over')" ondrop="drgSakuraDrop(event,${n})"`:''}>
       <div class="drg-bhead">
         <span class="drg-bcode" title="Mã giường G${n}">G${n}</span>
-        <input class="drg-pname" list="drgPatDL" value="${esc(name)}" placeholder="Họ tên bệnh nhân" ${canDrugWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}" title="Ô trên cùng của giường: nhập họ tên bệnh nhân (gõ để gợi ý tên đã có; tên mới thì bấm ✓ Lưu tên BN ở chân ô giường)">
+        <input class="drg-pname" list="drgPatDL" value="${esc(name)}" placeholder="Họ tên bệnh nhân" ${canDrugWrite()?'':'readonly'} onfocus="drgSel(${n})" onchange="drgSaveName(${n},this.value)" onclick="event.stopPropagation()" aria-label="Tên bệnh nhân giường G${n}">
+        ${canDrugWrite()?`<button type="button" class="drg-mini" style="font-size:13px;line-height:1.2;padding:2px 7px" title="Thêm bệnh nhân: lưu tên vừa nhập vào giường này; chưa nhập tên thì thêm ô giường mới" onclick="event.stopPropagation();drgAddPatientIcon(${n})">➕</button>`:''}
         ${sakPend?`<span class="drg-sak-count" title="Tổng số lượng thuốc chờ lên Sakura ở giường này">⏳ ${esc(drgFmtDose(sakPend))} Sakura</span>`:''}
         ${meds.length?`<button type="button" class="drg-mini" title="Xem / xóa y lệnh đã lưu" onclick="event.stopPropagation();drgOpenMeds(${n})">🧾</button>`:''}
         ${canDrugWrite()&&pat&&(name||meds.length||n>DRG_BEDS)?`<button type="button" class="drg-mini" title="Xóa bệnh nhân khỏi giường này (xóa tên và thuốc đang theo giường; các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ)" style="color:#b00020" onclick="event.stopPropagation();drgDeletePatient(${n})">🗑</button>`:''}
       </div>
       <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm trực tiếp tên thuốc để đổi trạng thái Sakura; bấm nút 🧾 để xem/sửa chi tiết">${drgBedMedsHtml(meds,n)}</div>
-      <div class="drg-foot">
-        ${canDrugWrite()?`<button type="button" class="drg-mini drg-addm" title="Lưu họ tên bệnh nhân vừa nhập ở ô trên cùng vào giường này (dùng khi tên chưa có trong gợi ý)" onclick="event.stopPropagation();drgAddPatient(${n})">✓ Lưu tên BN</button>`:'<span class="muted" style="font-size:11px">Chỉ xem</span>'}
-      </div>
+      <div class="drg-foot"></div>
     </div>`);
   }
   const search=`<input class="drg-search" type="search" placeholder="Tìm tên bệnh nhân..." value="${esc(drgPatQuery)}" oninput="drgTypeFilter(this.value)">`;
   const bar=`<div class="bar"><input class="srch grow" type="search" placeholder="Tìm tên thuốc..." oninput="filterRows(this.value)">${canDrugWrite()?addBtn('drug'):''}</div>`;
   return `<div class="drg"><div class="dgrid">
     <div class="dcol drg-left">
-      <div class="colHead"><h3>🛏️ Giường bệnh &amp; Y lệnh <small>(${drgShowBeds()} giường · mặc định ${DRG_BEDS} ô trống)</small></h3></div>
+      <div class="colHead"><h3>🛏️ Giường bệnh &amp; Y lệnh </h3></div>
       ${search}
       <datalist id="drgPatDL">${patNames.map(nm=>`<option value="${esc(nm)}"></option>`).join('')}</datalist>
-      ${canDrugWrite()?'<p class="dhint">Ô trên cùng mỗi giường là <b>họ tên bệnh nhân</b>: gõ để chọn tên đã có trong gợi ý, hoặc nhập tên mới rồi bấm <b>✓ Lưu tên BN</b> ở chân ô giường đó. Mặc định hiện 10 giường — bệnh nhân nhiều hơn thì bấm <b>+ Thêm bệnh nhân</b> ở dưới lưới để thêm ô; bệnh nhân ra viện thì bấm <b>🗑</b> ở đầu ô giường để xóa bệnh nhân khỏi giường đó. Kéo thuốc ở cột phải vào ô giường, nhập <b>số lượng</b> và <b>tải ảnh y lệnh (bắt buộc)</b> trong bảng hiện ra mới lưu được.</p>':'<p class="dhint">Tài khoản của bạn <b>chỉ xem</b> tab Thuốc — chưa được cấp quyền kéo/thêm thuốc. Liên hệ quản trị viên để được cấp quyền.</p>'}
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 2px">
         <button type="button" id="drgSakFilterBtn" class="ghost sm" style="${drgSakPendingOnly?'background:#fef3c7;border-color:#f59e0b;color:#92400e;font-weight:700':''}" onclick="drgSakuraToggleFilter()">⏳ Chỉ hiện giường chờ Sakura</button>
         <span class="drg-sak-stat" id="drgSakStat" title="Số lượt thuốc (dòng thuốc) chưa đánh dấu đã lên Sakura trên mọi giường">Chờ lên Sakura: ${esc(drgFmtDose(sakPendTotal))} lượt</span>
       </div>
-      <div class="dhint" id="drgSelHint"></div>
       <div class="drg-beds">${beds.join('')}</div>
-      ${canDrugWrite()?`<div style="margin-top:6px"><button type="button" class="ghost sm" title="Thêm một bệnh nhân nữa: đẩy thêm ô giường trống tiếp theo (G${drgShowBeds()+1}) khi số bệnh nhân dùng thuốc vượt quá số giường đang hiện, rồi nhập họ tên vào ô trên cùng của giường mới" onclick="drgAddBed()">+ Thêm bệnh nhân</button> <span class="muted" style="font-size:11.5px">Mặc định hiện ${DRG_BEDS} giường — nhiều hơn thì bấm nút này để thêm ô. Giường đã có bệnh nhân/thuốc luôn hiện đủ.</span></div>`:''}
       <input type="file" id="drgFile" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="drgFileChosen(this)">
     </div>
     <div class="dcol drg-right">
-      <div class="colHead"><h3>💊 Thuốc an thần / gây nghiện <small>(tủ trực · chuẩn so khớp)</small></h3></div>
+      <div class="colHead"><h3>💊 Thuốc an thần / gây nghiện </h3></div>
       ${bar}${dupBannerHTML(all)}
       ${list.length?hdr('drug')+list.map(rowHTML).join(''):(seedBtn()||'<p class="muted">Không có mục nào.</p>')}
-      <p class="hint">Chỉ hiện nhóm thuốc <b>an thần / gây nghiện</b> (morphin, fentanyl, diazepam/Seduxen, midazolam/Zodalan, haloperidol, propofol, atracurium...); các thuốc khác ẩn khỏi tab này để cài sau, chưa xoá khỏi hệ thống. Cột <b>Dùng</b> tự cộng số lượng khi xác nhận (thuốc ngoài danh mục không cộng/trừ tủ trực); <b>Thiếu</b> tự tính lại. <b>Kéo thả:</b> kéo dòng thuốc vào ô giường bên trái (chỉ người được cấp quyền kéo thuốc), rồi nhập <b>số lượng thuốc dùng</b> và <b>tải ảnh y lệnh (bắt buộc)</b> trong bảng hiện ra mới lưu được — hoặc bấm nút <b>⏳ Sakura</b> rồi chạm ô giường. Bấm thuốc trên giường để đổi ⏳ chờ ↔ ✓ đã lên Sakura.</p>
     </div>
   </div></div>`;
 }
-/* Nút "✓ Lưu tên BN" ở chân ô giường: lưu họ tên vừa nhập ở ô trên cùng (trường hợp tên chưa có trong gợi ý) vào giường đó.
-   (Nút "+ Thêm bệnh nhân" DƯỚI LƯỚI — drgAddBed — dùng khi hết ô giường trống: đẩy thêm ô giường mới.) */
+/* Biểu tượng ➕ ngay cạnh ô nhập tên (drgAddPatientIcon): lưu họ tên vừa nhập vào giường đó; chưa nhập tên thì đẩy thêm ô giường mới (drgAddBed). */
+/* Biểu tượng ➕ NGAY CẠNH ô nhập tên ở đầu ô giường: đã nhập tên mới chưa lưu thì lưu bệnh nhân này vào giường;
+   chưa nhập tên thì đẩy thêm ô giường mới (drgAddBed) rồi nhập tên ở ô mới. */
+async function drgAddPatientIcon(bedNo){
+  if(!canDrugWrite()) return;
+  const inp=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`);
+  const typed=String((inp&&inp.value)||'').trim();
+  const pat=drgPat(bedNo), saved=pat?String(pat.name||'').trim():'';
+  if(typed&&typed!==saved) return drgAddPatient(bedNo);
+  if(typed&&typed===saved) return drgToast(`Bệnh nhân ${saved} đã có ở giường G${bedNo}.`);
+  return drgAddBed();
+}
 async function drgAddPatient(bedNo){
   if(!canDrugWrite()) return;
   const inp=document.querySelector(`.drg-bed[data-bed="${bedNo}"] .drg-pname`);
@@ -3042,8 +3059,7 @@ function drgSakuraBatchOpen(bedNo,itemId){
     <div class="drg-sak-field"><label>Người thực hiện (tự nhớ cho lần sau)</label><input id="drgSakPerformer" type="text" value="${esc(performer)}" placeholder="VD: ĐD Lan / BS Toàn" autocomplete="off"></div>
     <div class="drg-sak-field"><label>Các thuốc trong lượt thực hiện này</label><div id="drgSakBatchRows"></div></div>
     <button type="button" class="ghost sm" onclick="drgSakBatchAddRow()">+ Thêm thuốc khác vào lượt này</button>
-    <div class="drg-sak-field" style="margin-top:12px"><label>📷 Ảnh y lệnh <span style="color:#b00020">(BẮT BUỘC — chưa tải ảnh thì không lưu được)</span></label><input id="drgSakPhoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="drgSakPhotoChosen(this)"><div id="drgSakPhotoPrev" style="margin-top:6px"></div><div class="muted" style="font-size:11.5px;margin-top:4px">Chụp/chọn ảnh y lệnh của lượt dùng thuốc này. Ảnh (bản nhỏ) sẽ lưu kèm dòng ghi nhận trong Lịch sử để đối chiếu.</div></div>
-    <div class="muted" style="font-size:11.5px;margin-top:8px">Mỗi thuốc lưu thành một dòng <b>chờ lên Sakura</b> với giờ hiện tại ${esc(drgHHMM())}; số lượng cộng vào cột Dùng của tủ trực.</div>
+    <div class="drg-sak-field" style="margin-top:12px"><label>📷 Ảnh y lệnh <span style="color:#b00020">(BẮT BUỘC — chưa tải ảnh thì không lưu được)</span></label><input id="drgSakPhoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="drgSakPhotoChosen(this)"><div id="drgSakPhotoPrev" style="margin-top:6px"></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="drgSakBatch=null;closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSakBatchSave()">Lưu tất cả</button></div></div>`);
   drgSakBatchDraw();
   const pf=document.getElementById('drgSakPerformer'); if(pf) setTimeout(()=>pf.focus(),30);
