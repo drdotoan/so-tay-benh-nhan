@@ -81,7 +81,7 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 .bar .btn.sm,.bar .ghost.sm{flex-shrink:0}
 .tb{width:100%;border-collapse:collapse}.tb td{padding:6px 7px;border-bottom:1px solid #eef1f4;text-align:center}.tb td:first-child{text-align:left}
 #dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:1000}
-#dlg>div{position:relative;z-index:1001;background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#dlg>div{box-sizing:border-box;position:relative;z-index:1001;background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 h3{margin:16px 0 8px;font-size:14.5px;font-weight:500}
 .g4{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,4),64px);gap:4px;align-items:center}
 .item.g4{background:#fff;border-radius:9px;padding:7px 11px;margin-bottom:6px;box-shadow:0 1px 2px #0001}
@@ -330,7 +330,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .drg-meds .drg-mn{cursor:pointer}
 .drg-meds .drg-mn:hover{text-decoration:underline}
 .drg-sak-batch-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 30px;gap:6px;margin-bottom:6px;align-items:center}
-.drg-sak-batch-row select,.drg-sak-batch-row input,.drg-sak-field input,.drg-sak-field select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;width:100%;min-width:0}
+.drg-sak-batch-row select,.drg-sak-batch-row input,.drg-sak-field input,.drg-sak-field select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:13px;width:100%;min-width:0;box-sizing:border-box}
 .drg-sak-field{margin-bottom:10px}
 .drg-sak-field label{display:block;font-size:12px;font-weight:600;color:#64748b;margin-bottom:4px}
 .drg-sak-batch-del{border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;height:30px;cursor:pointer;font-size:14px;padding:0}
@@ -380,12 +380,23 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .drg-handsum .hl{margin-left:4px}
 .drg-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:#0f172a;color:#fff;padding:8px 14px;border-radius:10px;font-size:13px;z-index:1200;box-shadow:0 6px 20px #0003;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw}
 .drg-toast.on{opacity:.95}
+/* Nút thêm thuốc và lưới biểu tượng thuốc (chạm thay cho kéo) */
+.drg-add{width:100%;min-height:38px;display:flex;align-items:center;justify-content:center;gap:4px;border:1px solid #93c5fd;background:#eff6ff;color:#1f5f8b;border-radius:8px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.drg-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}
+.drg-tile>svg{height:76px;width:38px}
+.drg-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:84px;padding:8px 4px;border:1px solid #dbe3ea;border-radius:12px;background:#fff;color:#1e293b;font:inherit;font-size:11.5px;line-height:1.25;text-align:center;word-break:break-word;cursor:pointer;touch-action:manipulation}
+.drg-tile.on{border:2px solid var(--c);background:#f8fafc}
+.drg-badge{position:absolute;top:4px;right:4px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--c);color:#fff;font-size:12px;line-height:20px}
+.drg-pick-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.drg-pick-row .nmx{flex:1;min-width:0;font-size:13px}
+.drg-pick-row input{width:54px;text-align:center;font-size:16px;padding:6px 0}
+.drg-step{flex:none;width:36px;height:36px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:8px;font-size:18px;cursor:pointer;touch-action:manipulation}
 @media(max-width:1100px){.drg .dgrid{grid-template-columns:minmax(0,60fr) minmax(0,40fr)}}
 @media(max-width:900px){.drg .dgrid{grid-template-columns:minmax(0,1fr);height:auto;gap:10px}.drg .dcol{overflow:visible}.drg .colHead{position:static}}
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v21 · 07:43</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v22 · 13:51</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -973,7 +984,7 @@ function rowHTML(x){
     const tong=x.group==='Máy thở'?plain('Cơ số',num(x.qty)??'–'):cellIn(x,'qty','Cơ số');
     return `<div class="item g4" style="--n:6">${name}${tong}${cellIn(x,'inUse','Đang dùng')}${cellIn(x,'broken','Hỏng')}${loanCell(x,'out','Cho mượn')}${loanCell(x,'in','Mượn')}${plain('Còn lại',fr,fr<0?'bad':'')}</div>`; }
   const sh=short(x);
-  const sakDrag=(x.kind==='drug'&&canDrugWrite())?` draggable="true" ondragstart="drgSakuraDragStart(event,'${x.id}')" ondragend="drgSakuraDragEnd()"`:'';const sakData=x.kind==='drug'?` data-drgsak="${esc(x.id)}"`:'';
+  const sakDrag=(x.kind==='drug'&&canDrugWrite()&&!drgTouch())?` draggable="true" ondragstart="drgSakuraDragStart(event,'${x.id}')" ondragend="drgSakuraDragEnd()"`:'';const sakData=x.kind==='drug'?` data-drgsak="${esc(x.id)}"`:'';
   /* Thuốc: chỉ 3 số Cơ số / Dùng / Còn lại (= Nhận − Dùng); cột Dùng sửa được chỉ khi có quyền quản lý thuốc */
   const cellDrug=(f,l)=>canDrugWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
   if(x.kind==='drug'){
@@ -2315,6 +2326,7 @@ function drgHint(){
   const el=document.getElementById('drgSelHint'); if(!el) return;
   const pickX=drgSakuraPickId?byId(drgSakuraPickId):null;
   const pickTxt=pickX?`Đang chọn thuốc <b>${esc(pickX.name)}</b> — chạm vào ô giường để ghi 1 lượt <b>chờ lên Sakura</b> (chạm lại nút ⏳ Sakura ở cột phải để hủy). `:'';
+  if(drgTouch()&&!pickX){ el.innerHTML='Bấm <b>Thêm thuốc</b> ở ô giường, chạm biểu tượng thuốc, rồi tải <b>ảnh y lệnh</b> và Lưu.'; return; }
   el.innerHTML=pickTxt+(drgSelBed?`Đang chọn <b>giường G${drgSelBed}</b> — quản lý thuốc ở cột phải vào ô giường, nhập <b>số lượng</b> và <b>tải ảnh y lệnh (bắt buộc)</b> trong bảng hiện ra mới lưu được. Thuốc trên giường bấm để đổi trạng thái <b>Sakura</b> (⏳ chờ ↔ ✓ đã lên).`:`Quản lý thuốc ở cột phải vào ô giường (hoặc chạm nút ⏳ Sakura rồi chạm ô giường): bảng ghi thuốc hiện ra phải nhập <b>số lượng</b> và <b>tải ảnh y lệnh</b> mới lưu được.`);
 }
 function drgApplyFilter(){
@@ -2362,7 +2374,7 @@ function drugHTML(){
         ${canDrugWrite()&&pat&&(name||meds.length||n>DRG_BEDS)?`<button type="button" class="drg-mini" title="Xóa bệnh nhân khỏi giường này (xóa tên và thuốc đang theo giường; các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ)" style="color:#b00020" onclick="event.stopPropagation();drgDeletePatient(${n})">🗑</button>`:''}
       </div>
       <div class="drg-meds${meds.length?' has':''}" onclick="drgBedMedsClick(event,${n})" title="Bấm trực tiếp tên thuốc để đổi trạng thái Sakura; bấm nút 🧾 để xem/sửa chi tiết">${drgBedMedsHtml(meds,n)}</div>
-      <div class="drg-foot"></div>
+      <div class="drg-foot">${canDrugWrite()?`<button type="button" class="drg-add" aria-label="Thêm thuốc cho giường G${n}" onclick="event.stopPropagation();drgSakuraBatchOpen(${n})">${drgIcon('ống','#1f5f8b',14,'thuốc')} Thêm thuốc</button>`:''}</div>
     </div>`);
   }
   const search=`<input class="drg-search" type="search" placeholder="Tìm tên bệnh nhân..." value="${esc(drgPatQuery)}" oninput="drgTypeFilter(this.value)">`;
@@ -3072,32 +3084,59 @@ function drgSakuraToggleFilter(){
    Lưu thì mỗi thuốc thành một dòng CHỜ lên Sakura (dose = số lượng, 1 giờ hiện tại) và cộng cột Dùng đúng số lượng. */
 function drgSakuraBatchOpen(bedNo,itemId){
   if(!canDrugWrite()) return;
-  const x=byId(itemId); if(!x||x.kind!=='drug') return;
+  const x=itemId?byId(itemId):null; if(itemId&&(!x||x.kind!=='drug')) return;
   drgSakuraClearPick(); drgSakuraDragId=null; drgSelBed=bedNo;
-  drgSakBatch={bedNo,rows:[{itemId,qty:1}],photo:'',photoThumb:'',photoName:''};
+  drgSakBatch={bedNo,rows:itemId?[{itemId,qty:1}]:[],photo:'',photoThumb:'',photoName:''};
   const pat=drgPat(bedNo), nm=(pat&&pat.name)||'';
   const performer=localStorage.getItem('vt_last_performer')||me.name||'';
   openDlg(`<h3 style="margin-top:0">Ghi nhận thuốc — Giường G${bedNo}${nm?' · '+esc(nm):''}</h3>
     <div class="drg-sak-field"><label>Người thực hiện (tự nhớ cho lần sau)</label><input id="drgSakPerformer" type="text" value="${esc(performer)}" placeholder="VD: ĐD Lan / BS Toàn" autocomplete="off"></div>
+    <div class="drg-sak-field"><label>Chạm biểu tượng thuốc để thêm (chạm nhiều lần để tăng số lượng)</label><div id="drgSakTiles" class="drg-tiles"></div></div>
     <div class="drg-sak-field"><label>Các thuốc trong lượt thực hiện này</label><div id="drgSakBatchRows"></div></div>
-    <button type="button" class="ghost sm" onclick="drgSakBatchAddRow()">+ Thêm thuốc khác vào lượt này</button>
     <div class="drg-sak-field" style="margin-top:12px"><label>📷 Ảnh y lệnh <span style="color:#b00020">(BẮT BUỘC — chưa tải ảnh thì không lưu được)</span></label><input id="drgSakPhoto" type="file" accept="image/jpeg,image/png,image/webp" onchange="drgSakPhotoChosen(this)"><div id="drgSakPhotoPrev" style="margin-top:6px"></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="drgSakBatch=null;closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSakBatchSave()">Lưu tất cả</button></div></div>`);
   drgSakBatchDraw();
-  const pf=document.getElementById('drgSakPerformer'); if(pf) setTimeout(()=>pf.focus(),30);
+  const pf=document.getElementById('drgSakPerformer'); if(pf&&!drgTouch()) setTimeout(()=>pf.focus(),30); /* điện thoại: không tự bật bàn phím che biểu tượng thuốc */
 }
+/* Biểu tượng theo dạng thuốc (đơn vị: lọ / viên / còn lại là ống), màu cố định theo hoạt chất */
+const DRG_COLORS=['#7c3aed','#dc2626','#0891b2','#0e7490','#2563eb','#b45309','#475569','#15803d','#be185d','#4d7c0f'];
+function drgColor(name){ const n=nrm(name||''), i=DRG_CONTROLLED.findIndex(k=>n.includes(k)); return DRG_COLORS[i<0?6:i]; }
+/* Dáng ống theo dung tích thường gặp: [rộng thân, cao thân, thuỷ tinh nâu?, dịch trắng sữa?]. Bao bì thực tế tuỳ hãng. */
+const DRG_AMP={morphin:[8,24],fentanyl:[10,27],seduxen:[10,27],diazepam:[10,27,1],zodalan:[12,30],midazolam:[12,30],haloperidol:[8,24,1],propofol:[22,36,0,1],atracurium:[11,28],ketamin:[12,30]};
+function drgAmpoule(name,color,size){
+  const n=nrm(name||''), k=DRG_CONTROLLED.find(k=>n.includes(k)), [w,h,amber,milk]=DRG_AMP[k]||[10,27];
+  const L=16-w/2, R=16+w/2, nk=Math.min(3,w/3), B=62, T=B-h, glass=amber?'#f3c27a':'#eef7fb', line=amber?'#92500f':'#64748b', liq=milk?'#ffffff':amber?'#c9781c':'#bfe3f2';
+  const body=`M${16-nk} ${T-8}C${16-nk-3} ${T-11} ${16-nk-2} ${T-19} 16 ${T-19}C${16+nk+2} ${T-19} ${16+nk+3} ${T-11} ${16+nk} ${T-8}C${16+nk} ${T-4} ${R} ${T-4} ${R} ${T+2}V${B-3}Q${R} ${B} ${R-3} ${B}H${L+3}Q${L} ${B} ${L} ${B-3}V${T+2}C${L} ${T-4} ${16-nk} ${T-4} ${16-nk} ${T-8}Z`;
+  return `<svg width="${size/2}" height="${size}" viewBox="0 0 32 64" aria-hidden="true" style="flex:none;vertical-align:middle"><path d="${body}" fill="${glass}" stroke="${line}" stroke-width="1.4"/><rect x="${L+1}" y="${T+5}" width="${w-2}" height="${h-6.5}" rx="1.5" fill="${liq}"/><rect x="${16-nk-.6}" y="${T-9}" width="${2*nk+1.2}" height="2" fill="${color}"/><rect x="${L}" y="${T+h*.34}" width="${w}" height="${h*.42}" fill="#fff" stroke="${line}" stroke-width=".8"/><rect x="${L}" y="${T+h*.34}" width="${w}" height="${h*.13}" fill="${color}"/><path d="M${L+2} ${T+h*.58}h${w-4}M${L+2} ${T+h*.67}h${(w-4)*.65}" stroke="#334155" stroke-width="1"/><path d="M${L+2} ${T+4}V${T+h*.28}" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+}
+function drgIcon(unit,color,size,name){
+  const u=nrm(unit||'');
+  if(name&&!/vien|lo|chai/.test(u)) return drgAmpoule(name,color,size*1.6);
+  const body=/vien/.test(u)
+    ?`<rect x="4" y="11" width="24" height="10" rx="5" fill="#fff" stroke="${color}" stroke-width="2"/><path d="M16 11h7a5 5 0 0 1 0 10h-7z" fill="${color}"/>`
+    :/lo|chai/.test(u)
+    ?`<rect x="11" y="3" width="10" height="5" rx="1" fill="${color}"/><path d="M12 8h8v3l3 3v13a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V14l3-3z" fill="#fff" stroke="${color}" stroke-width="2"/><rect x="10" y="19" width="12" height="8" fill="${color}"/>`
+    :`<path d="M14 2h4v5l-1 2 1 2 3 4v13a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2V15l3-4 1-2-1-2z" fill="#fff" stroke="${color}" stroke-width="2" stroke-linejoin="round"/><rect x="12" y="19" width="8" height="9" fill="${color}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" aria-hidden="true" style="flex:none;vertical-align:middle">${body}</svg>`;
+}
+const drgTouch=()=>!!(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches);
 function drgSakBatchDraw(){
-  const b=drgSakBatch, box=document.getElementById('drgSakBatchRows'); if(!b||!box) return;
-  const cat=drgCatalog();
-  box.innerHTML=b.rows.map((r,i)=>`<div class="drg-sak-batch-row">
-    <select class="drg-sak-batch-med" onchange="drgSakBatchSet(${i},'itemId',this.value)">${cat.map(x=>`<option value="${esc(x.id)}"${x.id===r.itemId?' selected':''}>${esc(x.name)} (${esc(x.unit||'')})</option>`).join('')}</select>
-    <input class="drg-sak-batch-qty" type="number" min="0.5" step="0.5" value="${esc(r.qty)}" aria-label="Số lượng" oninput="drgSakBatchSet(${i},'qty',this.value)">
-    <button type="button" class="drg-sak-batch-del" title="Bỏ dòng" ${b.rows.length===1?'disabled style="opacity:.4"':''} onclick="drgSakBatchDelRow(${i})">×</button>
-  </div>`).join('');
+  const b=drgSakBatch, box=document.getElementById('drgSakBatchRows'), tiles=document.getElementById('drgSakTiles'); if(!b||!box||!tiles) return;
+  const have=id=>b.rows.filter(r=>r.itemId===id).reduce((a,r)=>a+(Number(r.qty)||0),0);
+  tiles.innerHTML=drgCatalog().map(x=>{ const q=have(x.id);
+    return `<button type="button" class="drg-tile${q?' on':''}" style="--c:${drgColor(x.name)}" onclick="drgSakTap('${x.id}')">${drgIcon(x.unit,drgColor(x.name),36,x.name)}<span>${esc(x.name)}</span>${q?`<b class="drg-badge">${esc(drgFmtDose(q))}</b>`:''}</button>`; }).join('');
+  box.innerHTML=b.rows.length?b.rows.map((r,i)=>{ const x=byId(r.itemId)||{};
+    return `<div class="drg-pick-row">${drgIcon(x.unit,drgColor(x.name),24,x.name)}<span class="nmx">${esc(x.name||'')} <span class="muted">${esc(x.unit||'')}</span></span>
+    <button type="button" class="drg-step" aria-label="Bớt" onclick="drgSakStep(${i},-0.5)">−</button>
+    <input class="drg-sak-batch-qty" type="number" min="0.5" step="0.5" value="${esc(r.qty)}" aria-label="Số lượng" onchange="drgSakBatchSet(${i},'qty',this.value);drgSakBatchDraw()">
+    <button type="button" class="drg-step" aria-label="Thêm" onclick="drgSakStep(${i},0.5)">+</button>
+    <button type="button" class="drg-step" style="color:#b00020" aria-label="Bỏ thuốc" onclick="drgSakBatchDelRow(${i})">×</button></div>`; }).join('')
+    :'<span class="muted" style="font-size:12.5px">Chưa chọn thuốc.</span>';
 }
 function drgSakBatchSet(i,field,val){ const b=drgSakBatch; if(!b||!b.rows[i]) return; b.rows[i][field]=field==='qty'?(parseFloat(val)||0):val; }
-function drgSakBatchAddRow(){ const b=drgSakBatch; if(!b) return; const c=drgCatalog(); b.rows.push({itemId:c.length?c[0].id:'',qty:1}); drgSakBatchDraw(); }
-function drgSakBatchDelRow(i){ const b=drgSakBatch; if(!b||b.rows.length===1) return; b.rows.splice(i,1); drgSakBatchDraw(); }
+function drgSakTap(id){ const b=drgSakBatch; if(!b) return; const r=b.rows.find(r=>r.itemId===id); if(r) r.qty=(Number(r.qty)||0)+1; else b.rows.push({itemId:id,qty:1}); drgSakBatchDraw(); }
+function drgSakStep(i,d){ const b=drgSakBatch; if(!b||!b.rows[i]) return; b.rows[i].qty=Math.max(0.5,(Number(b.rows[i].qty)||0)+d); drgSakBatchDraw(); }
+function drgSakBatchDelRow(i){ const b=drgSakBatch; if(!b) return; b.rows.splice(i,1); drgSakBatchDraw(); }
 /* Thu nhỏ ảnh y lệnh (rộng tối đa 800px, JPEG) để lưu kèm dòng Lịch sử — tránh phình doc Firestore/localStorage */
 function drgSakThumb(dataUrl,maxW){
   return new Promise(res=>{ const im=new Image();
@@ -3848,7 +3887,7 @@ document.addEventListener('click', function (e) {
   if (!btn) return;
 
   const txt = (btn.textContent || '').trim().toLowerCase();
-  if (btn.id === 'btnPreviewHand' || /hủy|đóng|xóa|chọn ảnh|máy ảnh|chụp|xem lại/.test(txt)) return; /* nút Xem lại trước khi lưu không qua lưới bắt ảnh đính kèm này */
+  if (btn.matches('.drg-tile,.drg-step') || btn.id === 'btnPreviewHand' || /hủy|đóng|xóa|chọn ảnh|máy ảnh|chụp|xem lại/.test(txt)) return; /* nút Xem lại trước khi lưu không qua lưới bắt ảnh đính kèm này */
 
   const dialog = document.getElementById('dlgbody');
   const fileInputs = Array.from(dialog.querySelectorAll('input[type="file"]'));
