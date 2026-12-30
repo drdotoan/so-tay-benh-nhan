@@ -385,7 +385,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:640px){.drg-beds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}.drg-prev{grid-template-columns:minmax(0,1fr)}.drg-rhead{display:none}.drg-row{grid-template-columns:minmax(0,1fr) 52px 58px 26px}.drg-row .drg-f-name{grid-column:1;grid-row:1}.drg-row .drg-f-dose{grid-column:2;grid-row:1}.drg-row .drg-f-unit{grid-column:3;grid-row:1}.drg-row .drg-del{grid-column:4;grid-row:1}.drg-row .drg-f-gio{grid-column:1/5;grid-row:2}}
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v20 · 21:12</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v21 · 07:43</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -629,7 +629,13 @@ function startApp(){
   subLoans();
   subLogs(); subHandovers(); subPatients();
   /* Danh sách tài khoản cần cho cả người bàn giao (chọn người nhận); nếu không đọc được thì form bàn giao tự lùi về ô nhập tay */
-  if(canWrite()) db.collection('users').onSnapshot(s=>{ users=s.docs.map(d=>({id:d.id,...d.data()})); const own=users.find(x=>x.id===me.uid); if(own&&!!own.drugWrite!==!!me.drugWrite){ me.drugWrite=!!own.drugWrite; if(tab==='drug') drgToast(me.drugWrite?'Bạn vừa được cấp quyền quản lý thuốc trong tab Thuốc.':'Quyền quản lý thuốc của bạn vừa bị thu hồi — tab Thuốc chuyển sang chỉ xem.'); } render(); },e=>{});
+  if(canWrite()){
+    let direct=false, roster=[];
+    db.collection('users').onSnapshot(s=>{ direct=true; users=s.docs.map(d=>({id:d.id,...d.data()})); const own=users.find(x=>x.id===me.uid); if(own&&!!own.drugWrite!==!!me.drugWrite){ me.drugWrite=!!own.drugWrite; if(tab==='drug') drgToast(me.drugWrite?'Bạn vừa được cấp quyền quản lý thuốc trong tab Thuốc.':'Quyền quản lý thuốc của bạn vừa bị thu hồi — tab Thuốc chuyển sang chỉ xem.'); } render(); publishRoster(); },
+      /* Không được đọc danh sách tài khoản (không phải quản trị): dùng danh bạ bàn giao do máy quản trị công bố */
+      e=>{ direct=false; users=roster; });
+    if(!DEMO) db.collection('locks').doc('roster').onSnapshot(d=>{ roster=(d.exists&&d.data().list)||[]; if(!direct){ users=roster; render(); } },e=>{});
+  }
   render();
 }
 
@@ -1612,6 +1618,18 @@ function handEligible(u,kind){
   if(kind==='drug') return u.role==='admin'||(u.role==='staff'&&u.drugWrite===true);
   return u.role==='staff'||u.role==='admin';
 }
+/* Danh bạ bàn giao (locks/roster): chỉ gồm tài khoản đã duyệt nhận bàn giao được; máy quản trị tự cập nhật khi danh sách tài khoản đổi */
+let rosterSig='';
+function publishRoster(){
+  if(DEMO||role!=='admin') return;
+  const list=users.filter(u=>u.role==='staff'||u.role==='admin')
+    .map(u=>({id:u.id,name:u.name||u.email||'?',email:u.email||'',role:u.role,drugWrite:u.drugWrite===true}))
+    .sort((a,b)=>a.id.localeCompare(b.id));
+  const sig=JSON.stringify(list);
+  if(!list.length||sig===rosterSig) return;
+  rosterSig=sig;
+  db.collection('locks').doc('roster').set({list}).catch(e=>{ rosterSig=''; console.error('[roster]',e); });
+}
 function handRecips(kind){
   return users.filter(u=>handEligible(u,kind))
     .map(u=>({name:u.name||u.email||'?',email:u.email||''}))
@@ -1620,11 +1638,12 @@ function handRecips(kind){
 function openHand(pre){
   releaseHandLock();   // quay lại sửa: nhả khoá, bấm "Xem lại" sẽ xin khoá lại theo loại đã chọn
   pre=pre||{};
-  if((pre.kind||'drug')==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
+  /* Loại mặc định theo tab đang mở (Mô hình -> Máy), để người không có quyền thuốc vẫn bàn giao được Máy/Vật tư */
+  if(!pre.kind) pre.kind=tab==='sup'?'sup':(tab==='drug'&&canDrugWrite())?'drug':'mt';
   /* Người giao: mặc định chính tài khoản đang đăng nhập (không sửa được).
      Người nhận: bắt buộc chọn một tài khoản KHÁC trong danh sách; chỉ khi chưa tải được danh sách mới cho gõ tay. */
   const isMe=r=>!!me&&((!!r.email&&!!me.email&&r.email.toLowerCase()===me.email.toLowerCase())||(!!r.name&&r.name===me.name));
-  const all=handRecips(pre.kind||'drug'), recips=all.filter(r=>!isMe(r));   // không cho chọn chính mình; chỉ người được cấp quyền theo loại bàn giao
+  const all=handRecips(pre.kind), recips=all.filter(r=>!isMe(r));   // không cho chọn chính mình; chỉ người được cấp quyền theo loại bàn giao
   const cur=recips.find(r=>r.name===pre.nhan||r.email===pre.nhan);
   const nhanField=recips.length
     ? `<div><label>Người nhận</label><select id="h_nhan"><option value="">— Chọn người nhận —</option>${recips.map(r=>`<option value="${esc(r.name)}"${cur&&cur.name===r.name?' selected':''}>${esc(r.name)}${r.email?' · '+esc(r.email):''}</option>`).join('')}</select></div>`
@@ -1633,11 +1652,11 @@ function openHand(pre){
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     ${nhanField}
-    <div class="full"><label>Bàn giao loại</label><select id="h_kind" onchange="openHand({kind:this.value,nhan:(document.getElementById('h_nhan')||{}).value||'',tg:(document.getElementById('h_tg')||{}).value||'',note:(document.getElementById('h_note')||{}).value||''})"><option value="drug">Thuốc</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind" onchange="openHand({kind:this.value,nhan:(document.getElementById('h_nhan')||{}).value||'',tg:(document.getElementById('h_tg')||{}).value||'',note:(document.getElementById('h_note')||{}).value||''})"><option value="drug"${canDrugWrite()?'':' disabled'}>Thuốc${canDrugWrite()?'':' (cần quyền quản lý thuốc)'}</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Hủy</button> <button type="button" class="btn" id="btnPreviewHand" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
-  document.getElementById('h_kind').value=pre.kind||'drug';
+  document.getElementById('h_kind').value=pre.kind;
 }
 /* Bước 1: chỉ tính và hiện bản xem trước, chưa ghi gì */
 /* Chạy một lời gọi máy chủ với hạn chờ: quá hạn ném lỗi có code 'timeout' để cảnh báo rõ thay vì treo vô hạn */
