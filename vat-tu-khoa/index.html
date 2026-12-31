@@ -81,6 +81,7 @@ input,select{padding:7px 9px;border:1px solid #bbb;border-radius:7px;font-size:1
 .bar .btn.sm,.bar .ghost.sm{flex-shrink:0}
 .tb{width:100%;border-collapse:collapse}.tb td{padding:6px 7px;border-bottom:1px solid #eef1f4;text-align:center}.tb td:first-child{text-align:left}
 #dlg{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:12px;z-index:1000}
+@media (min-width:901px){ #dlg.wide>div{max-width:1200px!important;width:96vw!important;height:96vh;max-height:96vh!important;display:flex;flex-direction:column} #dlg.wide #docprev{flex:1;min-height:0;max-height:none!important} }
 #dlg>div{box-sizing:border-box;position:relative;z-index:1001;background:#fff;border-radius:11px;padding:16px;max-width:960px;width:95vw;max-height:90vh;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 h3{margin:16px 0 8px;font-size:14.5px;font-weight:500}
 .g4{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--n,4),64px);gap:4px;align-items:center}
@@ -420,7 +421,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.drg .dgrid{display:flex;flex-direction:column}.drg .drg-right{position:sticky;bottom:0;z-index:20;box-shadow:0 -6px 16px #0002;padding:4px 6px 6px}.drg .drg-right .colHead,.drg .drg-right .bar{display:none}.drg-cab{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.drg-ctile{font-size:10px;padding:3px 2px}.drg-ctile>svg{height:38px;width:19px}.drg-ctile .qty{font-size:10px}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v26 · 07:51</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v27 · 14:04</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -477,9 +478,9 @@ const serverTs=()=>DEMO?Date.now():firebase.firestore.FieldValue.serverTimestamp
 const SEED=[["sup", "Bộ dây thở dùng một lần 2 bẫy nước", "Bộ", "Cọc 2", "20"], ["sup", "Bộ dây truyền dịch PMH kim cánh bướm", "Bộ", "", ""], ["sup", "Bộ đo huyết áp xâm lấn 1 đường", "Bộ", "", ""], ["sup", "Bơm cho ăn MPV 50ml", "Cái", "", ""], ["sup", "Bơm tiêm ECO 5ml", "Cái", "", ""], ["sup", "Bơm tiêm ECO 10ml", "Cái", "", ""], ["sup", "Bơm tiêm ECO 50ml", "Cái", "", ""], ["sup", "Catheter chạy thận nhân tạo 2 nòng", "Cái", "Cọc 2", "5"], ["sup", "Dây hút dịch ECO", "Cái", "", ""], ["sup", "Dây nối bơm tiêm điện", "Cái", "", ""], ["sup", "Dây truyền máu", "Cái", "Cọc 2", "20"], ["sup", "Gạc phẫu thuật 10x10cm 6 lớp", "Miếng", "", ""], ["sup", "Găng tay kiểm tra", "Đôi", "", ""], ["sup", "Găng tay phẫu thuật", "Cái", "Cọc 2", "30"], ["sup", "Kim luồn tĩnh mạch", "Cái", "", ""], ["sup", "Kim tiêm Tanaphar", "Cái", "", ""], ["sup", "Kim Artline", "Cái", "Cọc 2", "3"], ["sup", "Kim chọc dò TS", "Cái", "Cọc 2", "5"], ["sup", "Mask oxy có túi", "Cái", "", ""], ["sup", "Ống thông dạ dày MPV", "Cái", "", ""], ["sup", "Ống NKQ", "Cái", "Cọc 2", "10"], ["sup", "Sonde Foley 2 nhánh", "Cái", "Cọc 2", "10"], ["sup", "Túi nước tiểu", "Cái", "Cọc 2", "10"], ["sup", "Túi camera", "Cái", "Cọc 2", "6"], ["sup", "Catheter TMTT 1 nòng", "Cái", "Cọc 2", "5"], ["sup", "Catheter TMTT 2 nòng", "Cái", "Cọc 2", "5"], ["sup", "Catheter TMTT 3 nòng", "Cái", "Cọc 2", "10"], ["sup", "Catheter động mạch", "Cái", "Cọc 2", "3"], ["sup", "Canyn MKQ", "Cái", "Cọc 2", "5"], ["sup", "Artline", "Cái", "Cọc 2", "3"], ["sup", "Trocar dẫn lưu MP", "Cái", "Cọc 2", "5"], ["sup", "Bóng bóp", "Cái", "Cọc 2", "22"], ["sup", "Lưỡi dao mổ", "Cái", "Cọc 2", "5"], ["sup", "Chỉ Nylon (số 2.0; 3.0)", "Lá", "Cọc 2", "10"], ["sup", "Bộ quả lọc máu liên tục M100", "Bộ", "Cọc 2", "4"], ["sup", "Bộ quả lọc máu liên tục Oxiris", "Bộ", "Cọc 2", "2"], ["sup", "Bộ quả lọc máu TPE 2000", "Bộ", "Cọc 2", "2"], ["equip", "Bơm tiêm điện", "", "Máy thở", null, 13], ["sup", "Huyết áp", "Cái", "Cọc 2", "9"], ["sup", "Ống thông dạ dày", "Cái", "Cọc 2", "10"], ["drug", "Morphin 10mg/ml", "Ống", "Tủ trực", "5"], ["drug", "Fentanyl 0,1mg", "Ống", "Tủ trực", "20"], ["drug", "Seduxen 5mg", "Ống", "Tủ trực", "20"], ["drug", "Diazepam 10mg", "Ống", "Tủ trực", "20"], ["drug", "Zodalan 1mg", "Ống", "Tủ trực", "50"], ["drug", "Adrenalin 1mg", "Ống", "Tủ trực", "250"], ["drug", "Noradrenalin 4mg", "Ống", "Tủ trực", "125"], ["drug", "Budesonide 0,5mg KDung", "Ống", "Tủ trực", "10"], ["drug", "Methylprednisolon 40mg", "Lọ", "Tủ trực", "10"], ["drug", "Vitamin K 1mg/ml", "Ống", "Tủ trực", "20"], ["drug", "Diphenhydramin 0,01g (Dimedrol)", "Ống", "Tủ trực", "10"], ["drug", "Dobutamin 250mg", "Lọ", "Tủ trực", "20"], ["drug", "Tranexamic Acid 250mg", "Ống", "Tủ trực", "10"], ["drug", "Furosemid 20mg", "Ống", "Tủ trực", "100"], ["drug", "Haloperidol 5mg", "Ống", "Tủ trực", "5"], ["drug", "Kali Clorid 1g", "Ống", "Tủ trực", "100"], ["drug", "Calci clorid 0,5g", "Ống", "Tủ trực", "20"], ["drug", "Adenosine 6mg", "Ống", "Tủ trực", "5"], ["drug", "Drotaverine hydrochloride 40mg", "Ống", "Tủ trực", "5"], ["drug", "Aspirin", "Viên", "Tủ trực", "10"], ["drug", "Omeprazol 40mg", "Lọ", "Tủ trực", "10"], ["drug", "Salbutamol 0,5mg/5ml", "Ống", "Tủ trực", "10"], ["drug", "Natri clorid 0,9% 500ml", "Chai", "Tủ trực", "80"], ["drug", "Vitamin B1 0,1g", "Ống", "Tủ trực", "20"], ["drug", "Salbutamol khí dung", "Ống", "Tủ trực", "10"], ["drug", "Valproate 4mg", "Lọ", "Tủ trực", "10"], ["drug", "Atropin sulfat 0,25mg", "Ống", "Tủ trực", "100"], ["drug", "Magnesi sulfat 15%", "Ống", "Tủ trực", "10"], ["drug", "Neostigmin 0,5mg/ml", "Ống", "Tủ trực", "5"], ["drug", "Metoprolol tartrate 25mg", "Viên", "Tủ trực", "10"], ["drug", "Amlodipine 5mg", "Viên", "Tủ trực", "10"], ["drug", "Duoplavin", "Viên", "Tủ trực", "10"], ["drug", "Doxycyclin", "Viên", "Tủ trực", "10"], ["drug", "Ivabradine 7,5mg", "Viên", "Tủ trực", "10"], ["drug", "Sorbitol 5g", "Gói", "Tủ trực", "20"], ["drug", "Ticarlinat 1,6g", "Lọ", "Tủ trực", "20"], ["drug", "Ceftriaxone 1g", "Lọ", "Tủ trực", "20"], ["drug", "Digoxin 0,25mg", "Ống", "Tủ trực", "5"], ["drug", "Levofloxacin 500mg", "Chai", "Tủ trực", "10"], ["drug", "Lidocain hydroclorid 40mg/2ml", "Ống", "Tủ trực", "20"], ["drug", "Paracetamol viên", "Viên", "Tủ trực", "10"], ["drug", "Lipofundin 20%", "Chai", "Tủ trực", "2"], ["drug", "Enoxaparin natri 40mg", "Bơm tiêm", "Tủ trực", "5"], ["drug", "Enoxaparin natri 60mg", "Bơm tiêm", "Tủ trực", "5"], ["drug", "Metronidazol 500mg", "Chai", "Tủ trực", "10"], ["drug", "Nicardipin 10mg/10ml", "Ống", "Tủ trực", "20"], ["drug", "Nimodipin 10mg/50ml", "Chai", "Tủ trực", "5"], ["drug", "Nitroglycerin 5mg", "Ống", "Tủ trực", "20"], ["drug", "Paracetamol 1g", "Chai", "Tủ trực", "20"], ["drug", "Volulite 6% 500ml", "Chai", "Tủ trực", "5"], ["drug", "Manitol 20% 250ml", "Chai", "Tủ trực", "5"], ["drug", "Glucose 20% 500ml", "Chai", "Tủ trực", "10"], ["drug", "Natri Bicarbonat 4,2% 250ml", "Chai", "Tủ trực", "20"], ["drug", "Glucose 5% 500ml", "Chai", "Tủ trực", "20"], ["drug", "Natri Bicarbonat 8,4% 10ml", "Ống", "Tủ trực", "30"], ["drug", "Ringer lactat 500ml", "Chai", "Tủ trực", "10"], ["drug", "Atracurium 25mg/2,5ml", "Ống", "Tủ trực", "20"], ["drug", "Dịch lọc", "Túi", "Tủ trực", "100"], ["drug", "Heparin 25.000 UI", "Lọ", "Tủ trực", "5"], ["drug", "Propofol 1% 20ml", "Ống", "Tủ trực", "20"], ["drug", "Amiodarone hydrochloride 150mg", "Ống", "Tủ trực", "20"], ["drug", "Insulin 30/70", "Lọ", "Tủ trực", "1"], ["drug", "Insulin R", "Lọ", "Tủ trực", "1"], ["equip", "Drager Evita V600", "", "Máy thở", null, 1, 0], ["equip", "Drager Savina", "", "Máy thở", null, 5, 3], ["equip", "Drager Savina 300", "", "Máy thở", null, 5, 2], ["equip", "Drager Oxylog 300", "", "Máy thở", null, 1], ["equip", "GE R860", "", "Máy thở", null, 5, 0], ["equip", "Bennet 840", "", "Máy thở", null, 2, 2], ["equip", "HT70", "", "Máy thở", null, 2, 2], ["equip", "HFNC", "", "Máy thở", null, 5, 1], ["equip", "Xquang", "", "Máy khác", null, 1], ["equip", "Máy sốc điện", "", "Máy khác", null, 1], ["equip", "Đèn mổ", "", "Máy khác", null, 1], ["equip", "Máy siêu âm", "", "Máy khác", null, 1], ["equip", "Bình oxy", "", "Máy khác", null, 3], ["equip", "Máy hút ẩm", "", "Máy khác", null, 3], ["equip", "Máy lọc KK", "", "Máy khác", null, 1], ["equip", "Khí dung", "", "Máy khác", null, 4], ["equip", "Áp lực âm", "", "Máy khác", null, 2], ["equip", "Máy hút di động", "", "Máy khác", null, 1], ["equip", "Lưu điện", "", "Máy khác", null, 3], ["equip", "SpO2 cầm tay", "", "Máy khác", null, 3], ["equip", "ECMO", "", "Máy khác", null, 1], ["equip", "Monitor", "", "Máy khác", null, 11], ["equip", "Máy lọc liên tục", "", "Máy khác", null, 3], ["equip", "Bộ mở khí quản", "", "Máy khác", null, 2], ["equip", "Đèn NKQ", "", "Máy khác", null, 4]];
 const LOANABLE=['Bơm tiêm điện','Máy thở'];
 const MTL='Máy thở + bơm tiêm điện';
-const catLabel=c=>c==='Máy thở'?'Máy thở (xâm nhập)':c;
+const catLabel=c=>c==='Thuốc'?'An thần gây nghiện':c==='Máy thở'?'Máy thở (xâm nhập)':c;
 const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
-const TABS=[['model','Mô hình'],['drug','Thuốc'],['sup','Vật tư'],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
+const TABS=[['model','Mô hình'],['drug','An thần gây nghiện'],['sup','Vật tư'],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 /* Seduxen 5mg là thuốc viên (số liệu cũ ghi là ống) */
@@ -1583,12 +1584,12 @@ async function seedAll(){
 }
 /* ---- Bàn giao ca ---- */
 const tmOf=t=>t?(t.toDate?t.toDate():new Date(t)).getTime():0;
-const CATS={drug:'Thuốc',sup:'Vật tư',mt:MTL};
+const CATS={drug:'An thần gây nghiện',sup:'Vật tư',mt:MTL};
 /* Monitor và Máy lọc liên tục (nhóm Máy khác) cũng bàn giao chung loại "Máy" cùng máy thở/bơm tiêm điện, số liệu lấy từ tab Mô hình */
 const MT_EXTRA=x=>x.kind==='equip'&&x.group!=='Máy thở'&&/monitor|lọc liên tục/i.test(x.name||'');
 const catOf=it=>it.kind==='drug'?'Thuốc':it.kind==='sup'?'Vật tư':it.group==='Máy thở'?(/bơm tiêm điện/i.test(it.name||'')?'Bơm tiêm điện':/HFNC/i.test(it.name||'')?'HFNC (không xâm nhập)':'Máy thở'):MT_EXTRA(it)?(/monitor/i.test(it.name||'')?'Monitor':'Máy lọc liên tục'):'Máy khác';
 const isMtCat=c=>c==='Máy thở'||c==='Bơm tiêm điện'||c==='HFNC (không xâm nhập)'||c==='Monitor'||c==='Máy lọc liên tục';
-const inCat=(x,c)=>c==='mt'?((x.kind==='equip'&&x.group==='Máy thở')||MT_EXTRA(x)):c==='drug'?x.kind==='drug':c==='sup'?x.kind==='sup':false;
+const inCat=(x,c)=>c==='mt'?((x.kind==='equip'&&x.group==='Máy thở')||MT_EXTRA(x)):c==='drug'?(x.kind==='drug'&&drgIsControlled(x)):c==='sup'?x.kind==='sup':false;
 const csvCell=v=>`"${String(v??'').replace(/"/g,'""')}"`;
 const HAND_COLS={other:['Cơ số','Nhận','Dùng','Thiếu'],mt:['Tổng','Đang dùng','Hỏng','Cho mượn','Mượn','Còn lại']};
 const CORD=c=>['Thuốc','Vật tư','Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy lọc liên tục','Máy khác'].indexOf(c);
@@ -1625,7 +1626,7 @@ function handHTML(){
 let pendingHand=null;
 /* Khoá bàn giao theo loại: 2 người bàn giao 2 loại khác nhau (thuốc / máy) thì song song được;
    cùng một loại thì người sau phải chờ. Khoá tự hết hạn sau 10 phút nếu người trước bỏ dở. */
-const HAND_LOCK_TTL=10*60*1000, KIND_NAME={drug:'Thuốc',sup:'Vật tư',mt:'Máy'};
+const HAND_LOCK_TTL=10*60*1000, KIND_NAME={drug:'An thần gây nghiện',sup:'Vật tư',mt:'Máy'};
 let myLockKind=null;
 async function acquireHandLock(kind){
   if(DEMO) return {ok:true};
@@ -1688,7 +1689,7 @@ function openHand(pre){
     <div class="form">
     <div><label>Người giao (theo tài khoản đăng nhập)</label><input id="h_giao" value="${esc(me&&(me.name||me.email)||'')}" readonly title="${esc(me&&me.email||'')}" style="background:var(--bg-neutral,#f3f3f3);color:#555"></div>
     ${nhanField}
-    <div class="full"><label>Bàn giao loại</label><select id="h_kind" onchange="openHand({kind:this.value,nhan:(document.getElementById('h_nhan')||{}).value||'',tg:(document.getElementById('h_tg')||{}).value||'',note:(document.getElementById('h_note')||{}).value||''})"><option value="drug"${canDrugWrite()?'':' disabled'}>Thuốc${canDrugWrite()?'':' (cần quyền quản lý thuốc)'}</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
+    <div class="full"><label>Bàn giao loại</label><select id="h_kind" onchange="openHand({kind:this.value,nhan:(document.getElementById('h_nhan')||{}).value||'',tg:(document.getElementById('h_tg')||{}).value||'',note:(document.getElementById('h_note')||{}).value||''})"><option value="drug"${canDrugWrite()?'':' disabled'}>An thần gây nghiện${canDrugWrite()?'':' (cần quyền quản lý thuốc)'}</option><option value="sup">Vật tư</option><option value="mt">Máy (máy thở, HFNC, bơm tiêm điện, monitor, máy lọc liên tục) — lấy số liệu từ tab Mô hình</option></select></div>
     <div class="full"><label>Thời gian bàn giao</label><input type="datetime-local" id="h_tg" value="${esc(pre.tg||nowDT())}"></div>
     <div class="full"><label>Ghi chú (không bắt buộc)</label><input id="h_note" value="${esc(pre.note||'')}"></div></div>
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Hủy</button> <button type="button" class="btn" id="btnPreviewHand" onclick="previewHand()">Xem lại trước khi lưu</button></div></div>`);
@@ -1714,7 +1715,7 @@ async function previewHand(){
     /* Người nhận và người bàn giao không thể là cùng một người */
     if(nrm(f.nhan)===nrm(f.giao)||nrm(f.nhan)===nrm(me&&me.email)) return alert('Người nhận không thể là người bàn giao. Chọn người khác.');
     /* Chỉ bàn giao giữa những người được cấp quyền: người giao có quyền theo loại, người nhận phải thuộc danh sách được cấp quyền (không nhận qua ô nhập tay) */
-    if(f.kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
+    if(f.kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được thuốc an thần gây nghiện.');
     if(!handRecips(f.kind).some(r=>r.name===f.nhan)) return alert('Người nhận chưa được cấp quyền nhận bàn giao loại này. Hãy chọn người trong danh sách được cấp quyền.');
     /* Không chờ kiểm tra khóa trên máy chủ ở đây: bản xem trước dựng ngay từ state hiện có trên máy (items/loans/handovers đã tải),
        việc giữ khóa bàn giao chuyển xuống chạy nền sau khi hộp xem trước đã mở, lỗi của nó chỉ thành dòng cảnh báo nhỏ */
@@ -1739,6 +1740,7 @@ async function previewHand(){
       <p class="muted">Bấm "Tải về" chỉ để xem, chưa bàn giao. Bấm "Lưu" thì bàn giao mới được ghi, Nhận/Dùng được đặt lại và file Word tự động lên Drive.</p>
       <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:6px"><button type="button" class="ghost" onclick="exportPreviewHand()">Tải về để xem (chưa bàn giao)</button><span style="flex:1"></span>
       <button type="button" class="ghost" onclick="openHand(pendingHand.form)">Sửa lại</button> <button type="button" class="btn" onclick="confirmHand()">Lưu</button></div>`);
+    document.getElementById('dlg').classList.add('wide'); /* máy tính: mở rộng để đọc trọn mẫu */
     document.getElementById('dlg').style.zIndex='1002'; /* lớp xem trước nổi trên cả modal bàn giao (overlay 1000, khung modal 1001) */
     renderDocPreview(rec); /* mở dialog trước rồi mới vẽ nội dung để ô xem trước luôn tồn tại khi render */
     /* Kiểm tra khóa bàn giao trên Firestore ở nền (sau khi bản xem trước đã mở): lỗi/timeout/trùng chỉ thành dòng cảnh báo trong hộp xem trước, kèm mã lỗi gốc qua console.error */
@@ -1780,6 +1782,8 @@ async function renderDocPreview(rec){
       .docpage h1{font-size:18px;margin:0 0 8px}.docpage h2{font-size:15px;margin:12px 0 4px}
       .docfile{font-size:11px;color:#777;margin-bottom:6px}
       .docpage table.nob td{border:none}
+      .docpage p{margin:2px 0}.docpage td p,.docpage th p{margin:0}
+      @media (min-width:901px){ .docpage{max-width:1000px;padding:34px 48px;font-size:14px} }
     </style>${html}`;
     box.querySelectorAll('table').forEach(t=>{ if(/Ký, ghi rõ họ tên/.test(t.textContent)) t.classList.add('nob'); });
   }catch(e){
@@ -1823,7 +1827,7 @@ async function confirmHand(){
   if(!pendingHand) return;
   const rec=pendingHand.rec, kind=rec.cats[0];
   /* Kiểm tra lại quyền ngay trước khi lưu: cả người giao và người nhận đều phải được cấp quyền theo loại bàn giao */
-  if(kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được Thuốc.');
+  if(kind==='drug'&&!canDrugWrite()) return alert('Chỉ người được cấp quyền quản lý thuốc mới bàn giao được thuốc an thần gây nghiện.');
   if(!handRecips(kind).some(r=>r.name===rec.nhan)) return alert('Người nhận không còn trong danh sách được cấp quyền nhận bàn giao loại này — chưa lưu bàn giao.');
   /* Xác minh khóa bàn giao ngay trước khi lưu (bản xem trước cố ý mở không chờ bước này): trùng người khác hoặc chưa kiểm tra được với máy chủ thì dừng tại đây và giữ nguyên bản xem trước */
   if(pendingHand.lockConflict) return alert('Chưa lưu được bàn giao:\n'+pendingHand.lockConflict);
@@ -1858,7 +1862,7 @@ async function confirmHand(){
     setTimeout(async()=>{ try{ for(const [n,bytes] of handFilesOf([rec])) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
 }
-const HPARTS=[['thuoc','Thuốc',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy lọc liên tục'],'mt']];
+const HPARTS=[['thuoc','An thần gây nghiện',['Thuốc'],'drug'],['vat-tu','Vật tư',['Vật tư'],'sup'],['may','Máy thở + bơm tiêm điện',['Máy thở','HFNC (không xâm nhập)','Bơm tiêm điện','Monitor','Máy lọc liên tục'],'mt']];
 const DOCX_MIME='application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 /* mỗi loại bàn giao ra một file Word: [tên file, nội dung] */
 /* mỗi lần bàn giao ra một file Word riêng, tên có giờ: ban-giao-thuoc-2026-11-29-0807.docx */
@@ -1883,7 +1887,7 @@ function handBlocks(list,only,ck){
   list.forEach(h=>{
     B.push({t:'info',date:tgOf(h).slice(0,10),time:tgOf(h).slice(11),giao:h.giao||'',nhan:h.nhan||'',note:h.note||''});
     const its=[...(h.items||[])].sort((a,b)=>CORD(catOf(a))-CORD(catOf(b))||(a.name||'').localeCompare(b.name||'','vi'));
-    const groups={}; for(const it of its) if(!only||only.includes(catOf(it))) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
+    const groups={}; for(const it of its) if((!only||only.includes(catOf(it)))&&(catOf(it)!=='Thuốc'||drgIsControlled(it))) (groups[catOf(it)]=groups[catOf(it)]||[]).push(it);
     for(const c of Object.keys(groups)){
       B.push({t:'cat',text:catLabel(c).toUpperCase()});
       const hasN=groups[c].some(it=>it.note);
@@ -1898,8 +1902,14 @@ function handBlocks(list,only,ck){
         B.push({t:'line',text:`[${p.name||'(chưa có tên)'}]`,bold:true});
         for(const ln of drgHandLines(p)) B.push({t:'line',text:ln});
       }
-      const du=drgSurplusLines(h.patientMeds.map(p=>p.meds));
-      if(du.length){ B.push({t:'cat',text:'THUỐC DÙNG DƯ'}); for(const ln of du) B.push({t:'line',text:ln}); }
+    }
+    /* Mẫu bàn giao an thần gây nghiện luôn có bảng thuốc dùng dư (không có thì ghi rõ) */
+    if(ck==='drug'){
+      const du=drgSurplusRows(h.patientMeds||[]);
+      B.push({t:'cat',text:'THUỐC DÙNG DƯ'});
+      B.push({t:'head',cells:['Tên thuốc','Mức dư','Số lượng','Bệnh nhân']});
+      if(du.length) for(const o of du) B.push({t:'row',cells:[o.name,o.part,`${o.n} ${o.unit}`,o.whoText]});
+      else B.push({t:'row',cells:['Không có','','','']});
     }
     B.push({t:'sign',giao:h.giao||'',nhan:h.nhan||''});
   });
@@ -1939,7 +1949,7 @@ function wtable(head,rows){
     w=[first,...Array(n-1).fill(rest)]; w[n-1]+=DOC_W-w.reduce((x,y)=>x+y,0);
   }
   const bd=['top','left','bottom','right','insideH','insideV'].map(x=>`<w:${x} w:val="single" w:sz="4" w:space="0" w:color="999999"/>`).join('');
-  const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1&&head[i]!=='Ghi chú'?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
+  const cell=(t,i,hd)=>`<w:tc><w:tcPr><w:tcW w:w="${w[i]}" w:type="dxa"/>${hd?'<w:shd w:val="clear" w:color="auto" w:fill="D9E2F3"/>':''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/>${i>1&&head[i]!=='Ghi chú'&&head[i]!=='Bệnh nhân'?'<w:jc w:val="right"/>':''}</w:pPr>${wrun(t,{b:hd,sz:18})}</w:p></w:tc>`;
   const tr=(cells,hd)=>`<w:tr><w:trPr><w:cantSplit/>${hd?'<w:tblHeader/>':''}</w:trPr>${cells.map((c,i)=>cell(c,i,hd)).join('')}</w:tr>`;
   return `<w:tbl><w:tblPr><w:tblW w:w="${DOC_W}" w:type="dxa"/><w:tblBorders>${bd}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(x=>`<w:gridCol w:w="${x}"/>`).join('')}</w:tblGrid>${tr(head,true)}${rows.map(r=>tr([...r,...Array(n).fill('')].slice(0,n),false)).join('')}</w:tbl>`;
 }
@@ -2318,19 +2328,22 @@ function drgNeedName(n){
   return true;
 }
 /* Thống kê thuốc dư: đếm số ống theo từng mức dư, KHÔNG cộng dồn các phần dư với nhau */
-function drgSurplusLines(medLists){
+function drgSurplusRows(pats){
   const map=new Map();
-  const add=(m,part,k)=>{ const key=m.name+'|'+part; const o=map.get(key)||{name:m.name,unit:String(m.unit||'ống').toLowerCase(),part,n:0}; o.n+=k; map.set(key,o); };
-  for(const meds of medLists) for(const m of (meds||[])){
+  const add=(m,part,k,who)=>{ const key=m.name+'|'+part; const o=map.get(key)||{name:m.name,unit:String(m.unit||'ống').toLowerCase(),part,n:0,who:new Map()}; o.n+=k; o.who.set(who,(o.who.get(who)||0)+k); map.set(key,o); };
+  for(const p of pats) for(const m of ((p&&p.meds)||[])){
+    const who=String(p.name||'').trim()||'(chưa có tên)';
     const du=Number(m.du)||0; if(du<=0.001||drgWhole(m.unit)) continue;
     const full=Math.floor(du+1e-3), r=du-full;
-    if(r>0.002) add(m,drgFmtFrac(r),1);
-    if(full) add(m,'nguyên',full);
+    if(r>0.002) add(m,drgFmtFrac(r),1,who);
+    if(full) add(m,'nguyên',full,who);
   }
-  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'vi')||a.part.localeCompare(b.part)).map(o=>`${o.name}: ${o.part} × ${o.n} ${o.unit}`);
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'vi')||a.part.localeCompare(b.part))
+    .map(o=>({...o,whoText:[...o.who].map(([w,k])=>k>1?`${w} (${k} ${o.unit})`:w).join(', ')}));
 }
-function drgSurplusHTML(medLists){
-  const lines=drgSurplusLines(medLists);
+const drgSurplusLines=pats=>drgSurplusRows(pats).map(o=>`${o.name}: ${o.part} × ${o.n} ${o.unit} – BN: ${o.whoText}`);
+function drgSurplusHTML(pats){
+  const lines=drgSurplusLines(pats);
   return lines.length?`<div class="drg-surplus"><div class="h">Thuốc dùng dư</div>${lines.map(l=>`<div>${esc(l)}</div>`).join('')}</div>`:'';
 }
 function drgHandLines(p){
@@ -2353,7 +2366,7 @@ function drgHandSnap(){
 function drgHandSumHTML(pm){
   if(!Array.isArray(pm)||!pm.length) return '';
   const sorted=[...pm].sort((a,b)=>(a.bedNo||0)-(b.bedNo||0)||String(a.bed||'').localeCompare(String(b.bed||'')));
-  return `<div class="drg-handsum"><div style="font-weight:600;color:#1f5f8b;margin-bottom:2px">Tổng hợp sử dụng thuốc theo bệnh nhân</div>${sorted.map(p=>`<div class="hp">[${esc(p.name||'(chưa có tên)')}]</div>${drgHandLines(p).map(ln=>`<div class="hl">${esc(ln)}</div>`).join('')}`).join('')}${drgSurplusHTML(sorted.map(p=>p.meds))}</div>`;
+  return `<div class="drg-handsum"><div style="font-weight:600;color:#1f5f8b;margin-bottom:2px">Tổng hợp sử dụng thuốc theo bệnh nhân</div>${sorted.map(p=>`<div class="hp">[${esc(p.name||'(chưa có tên)')}]</div>${drgHandLines(p).map(ln=>`<div class="hl">${esc(ln)}</div>`).join('')}`).join('')}${drgSurplusHTML(sorted)}</div>`;
 }
 
 /* ---- Cài đặt AI/OCR (localStorage của trình duyệt này) ---- */
@@ -2467,7 +2480,7 @@ function drugHTML(){
       <div class="colHead"><h3>💊 Thuốc an thần / gây nghiện </h3></div>
       ${bar}${dupBannerHTML(all)}
       ${list.length?`<div class="drg-cab">${list.map(drgCabTile).join('')}</div>`:(seedBtn()||'<p class="muted">Không có mục nào.</p>')}
-      ${drgSurplusHTML((patients||[]).map(drgMeds))}
+      ${drgSurplusHTML((patients||[]).map(p=>({name:p.name,meds:drgMeds(p)})))}
     </div>
   </div></div>`;
 }
@@ -3985,7 +3998,7 @@ function mdlResize(e,sp){
   };
   sp.onpointerup=sp.onpointercancel=()=>{ sp.onpointermove=null; sp.classList.remove('active'); };
 }
-function openDlg(html){ mdlPopKind=null; const d=document.getElementById('dlg'); document.getElementById('dlgbody').innerHTML=html; d.classList.remove('hidden'); d.style.zIndex=''; d.style.display='flex'; }
+function openDlg(html){ mdlPopKind=null; const d=document.getElementById('dlg'); document.getElementById('dlgbody').innerHTML=html; d.classList.remove('hidden','wide'); d.style.zIndex=''; d.style.display='flex'; }
 function closeDlg(){ document.getElementById('dlg').style.display='none'; mdlPopKind=null; if(myLockKind) releaseHandLock(); }
 /* Chỉ popover nhóm trạng thái ở tab Mô hình mới đóng bằng Esc / bấm ra ngoài; các form khác giữ nguyên hành vi cũ */
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&mdlPopKind&&document.getElementById('dlg').style.display==='flex') closeDlg(); });
