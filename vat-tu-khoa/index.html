@@ -420,7 +420,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.drg .dgrid{display:flex;flex-direction:column}.drg .drg-right{position:sticky;bottom:0;z-index:20;box-shadow:0 -6px 16px #0002;padding:4px 6px 6px}.drg .drg-right .colHead,.drg .drg-right .bar{display:none}.drg-cab{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.drg-ctile{font-size:10px;padding:3px 2px}.drg-ctile>svg{height:38px;width:19px}.drg-ctile .qty{font-size:10px}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v25 · 07:45</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v26 · 07:51</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -482,6 +482,8 @@ const KIND={sup:'Vật tư',drug:'Thuốc',equip:'Máy khác',mt:MTL};
 const TABS=[['model','Mô hình'],['drug','Thuốc'],['sup','Vật tư'],['equip','Máy khác'],['hist','Lịch sử'],['dash','Tổng quan']];
 const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',pending:'Chờ duyệt',rejected:'Từ chối'};
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
+/* Seduxen 5mg là thuốc viên (số liệu cũ ghi là ống) */
+const fixDrugForm=x=>x.kind==='drug'&&/seduxen\s*5\s*mg/i.test(x.name||'')&&!/ml/i.test(x.name)?{...x,unit:'Viên'}:x;
 let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[];
 let drgSakuraPickId=null, drgSakuraDragId=null, drgSakPendingOnly=false, drgSakBatch=null, drgSakEdit=null;
 let logLim=100,handLim=30,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
@@ -656,7 +658,7 @@ function startApp(){
   document.getElementById('who').textContent=DEMO?'Chế độ dùng thử · chưa bật đăng nhập · dữ liệu chỉ lưu trên máy này':`${me.name} · ${ROLE_NAME[role]}${canWrite()?'':' (chỉ xem)'}`;
   if(role==='leader'){ tab='dash'; saveTab(tab); } else restoreTab();
   db.collection('items').onSnapshot(s=>{
-    items=s.docs.map(d=>({id:d.id,...d.data()}));
+    items=s.docs.map(d=>({id:d.id,...d.data()})).map(fixDrugForm);
     migrateBom(); migrateEquip(); migrateSup(); syncMtCatalog(); scheduleAutoBeds(); scheduleReconcileBeds(); scheduleMergeLLT(); schedulePvConvert();
     if(DEMO&&!items.length&&!seeded){ seeded=true; seedAll(); return; }
     render();
@@ -2295,6 +2297,8 @@ function drgFmtFrac(n){
   for(const d of [2,3,4,5,6,8,10]){ const k=Math.round(r*d); if(Math.abs(r-k/d)<2e-3) return (w?w+' ':'')+k+'/'+d; }
   return String(Math.round(n*100)/100).replace('.',',');
 }
+/* Thuốc viên uống nguyên viên: không tính lượng dư */
+const drgWhole=u=>/vien/.test(nrm(u||''));
 function drgUseText(m){
   if(!m||!m.duong) return '';
   const u=m.unit?' '+String(m.unit).toLowerCase():'';
@@ -2318,7 +2322,7 @@ function drgSurplusLines(medLists){
   const map=new Map();
   const add=(m,part,k)=>{ const key=m.name+'|'+part; const o=map.get(key)||{name:m.name,unit:String(m.unit||'ống').toLowerCase(),part,n:0}; o.n+=k; map.set(key,o); };
   for(const meds of medLists) for(const m of (meds||[])){
-    const du=Number(m.du)||0; if(du<=0.001) continue;
+    const du=Number(m.du)||0; if(du<=0.001||drgWhole(m.unit)) continue;
     const full=Math.floor(du+1e-3), r=du-full;
     if(r>0.002) add(m,drgFmtFrac(r),1);
     if(full) add(m,'nguyên',full);
@@ -3246,10 +3250,10 @@ function drgSakBatchDraw(){
     <input class="drg-sak-batch-qty" type="number" min="1" step="1" value="${esc(r.qty)}" aria-label="Số ống lấy ra" onchange="drgSakBatchSet(${i},'qty',this.value);drgSakBatchDraw()">
     <button type="button" class="drg-step" aria-label="Thêm" onclick="drgSakStep(${i},1)">+</button>
     <button type="button" class="drg-step" style="color:#b00020" aria-label="Bỏ thuốc" onclick="drgSakBatchDelRow(${i})">×</button></div>
-    <div class="drg-use"><select aria-label="Cách dùng" onchange="drgSakBatchSet(${i},'duong',this.value)">${drgRouteOptions(r.duong||'')}</select>
-    <label>Dùng <input type="text" value="${esc(r.used??String(r.qty))}" aria-label="Lượng dùng" oninput="drgSakBatchSet(${i},'used',this.value);drgSakLeft(${i})"></label></div>
-    <div class="drg-fracs">${['1/4','1/3','1/2','2/3'].map(f=>`<button type="button" class="drg-step" onclick="drgSakUse(${i},'${f}')">${f}</button>`).join('')}<button type="button" class="drg-step" onclick="drgSakUse(${i},null)">Hết</button></div>
-    <div id="drgSakLeft_${i}" class="drg-left-txt"></div></div>`; }).join('')
+    <div class="drg-use"><select aria-label="Cách dùng" onchange="drgSakBatchSet(${i},'duong',this.value)">${drgRouteOptions(r.duong||(r.duong=/vien/.test(nrm(x.unit||''))?'Uống':''))}</select>
+    ${drgWhole(x.unit)?'':`<label>Dùng <input type="text" value="${esc(r.used??String(r.qty))}" aria-label="Lượng dùng" oninput="drgSakBatchSet(${i},'used',this.value);drgSakLeft(${i})"></label>`}</div>
+    ${drgWhole(x.unit)?'':`<div class="drg-fracs">${['1/4','1/3','1/2','2/3'].map(f=>`<button type="button" class="drg-step" onclick="drgSakUse(${i},'${f}')">${f}</button>`).join('')}<button type="button" class="drg-step" onclick="drgSakUse(${i},null)">Hết</button></div>
+    <div id="drgSakLeft_${i}" class="drg-left-txt"></div>`}</div>`; }).join('')
     :'<span class="muted" style="font-size:12.5px">Chưa chọn thuốc.</span>';
   b.rows.forEach((_,i)=>drgSakLeft(i));
 }
@@ -3303,7 +3307,7 @@ async function drgSakBatchSave(){
     const qty=Number(r.qty);
     if(!qty||qty<=0) return alert(`Dòng ${i+1}: số lượng phải lớn hơn 0.`);
     if(!r.duong) return alert(`${x.name}: chưa chọn cách dùng.`);
-    const used=drgFrac(r.used??String(qty));
+    const used=drgWhole(x.unit)?qty:drgFrac(r.used??String(qty));
     if(used===null||used<=0||used>qty+0.001) return alert(`${x.name}: lượng dùng không hợp lệ (VD 1/3, 0,5; không quá ${qty}).`);
     items.push({x,qty,duong:r.duong,luong:Math.round(used*10000)/10000,du:Math.round(Math.max(0,qty-used)*10000)/10000});
   }
@@ -3349,7 +3353,7 @@ function drgSakEditOpen(bedNo,idx){
     <div class="drg-sak-field"><label>Tên thuốc</label><select id="drgSakEditMed">${opts}</select></div>
     <div class="drg-sak-field"><label>Số lượng (tổng${(Array.isArray(m.gio)&&m.gio.length>1)?' cho '+m.gio.length+' giờ dùng':''})</label><input id="drgSakEditQty" type="number" min="0.5" step="0.5" value="${esc(drgFmtDose(drgMedTotal(m)))}"></div>
     <div class="drg-sak-field"><label>Cách dùng</label><select id="drgSakEditRoute">${drgRouteOptions(m.duong||'')}</select></div>
-    <div class="drg-sak-field"><label>Lượng dùng cho bệnh nhân (VD 1/3; phần còn lại tính là dư)</label><input id="drgSakEditUsed" type="text" value="${esc(drgFmtFrac(m.luong??drgMedTotal(m)))}" autocomplete="off"></div>
+    <div class="drg-sak-field"${drgWhole(m.unit)?' style="display:none"':''}><label>Lượng dùng cho bệnh nhân (VD 1/3; phần còn lại tính là dư)</label><input id="drgSakEditUsed" type="text" value="${esc(drgFmtFrac(m.luong??drgMedTotal(m)))}" autocomplete="off"></div>
     <div class="drg-sak-field"><label>Người thực hiện</label><input id="drgSakEditPerformer" type="text" value="${esc(m.performer||'')}" placeholder="Nhập tên người thực hiện" autocomplete="off"></div>
     <div class="row" style="margin-top:14px"><div><button type="button" class="ghost" style="color:#b00020" onclick="drgSakEditDelete()">Xóa dòng này</button></div><div><button type="button" class="ghost" onclick="drgSakEdit=null;closeDlg()">Hủy</button> <button type="button" class="btn" onclick="drgSakEditSave()">Cập nhật</button></div></div>`);
 }
@@ -3363,7 +3367,7 @@ async function drgSakEditSave(){
   const performer=pfEl?pfEl.value.trim():'';
   const done=doneEl?doneEl.checked:!!m.sakura, now=Date.now();
   const newItem=sel&&sel.value?byId(sel.value):null;
-  const duong=(document.getElementById('drgSakEditRoute')||{}).value||'', used=drgFrac((document.getElementById('drgSakEditUsed')||{}).value);
+  const duong=(document.getElementById('drgSakEditRoute')||{}).value||'', used=drgWhole(newItem?newItem.unit:m.unit)?qty:drgFrac((document.getElementById('drgSakEditUsed')||{}).value);
   if(!duong) return alert('Chưa chọn cách dùng.');
   if(used===null||used<=0||used>qty+0.001) return alert('Lượng dùng không hợp lệ (VD 1/3, 0,5; không quá số lượng).');
   const gioLen=(Array.isArray(m.gio)&&m.gio.length)?m.gio.length:1;
