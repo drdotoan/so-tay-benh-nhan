@@ -192,10 +192,13 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .splitter{cursor:col-resize;touch-action:none;position:relative}
 .mdl .splitter::after{content:'';position:absolute;left:4px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:#cbd5e1}
 .mdl .splitter:hover::after,.mdl .splitter.active::after{background:var(--brand);height:100%;top:0;margin-top:0}
-.mdl .kmap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.05fr) minmax(0,1.05fr);gap:7px;align-items:start}
-.mdl .kcol{display:flex;flex-direction:column;gap:8px;min-width:0}
+.mdl .kmap{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.05fr) minmax(0,1.05fr);gap:7px;align-items:stretch}
+.mdl .kcol{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+/* Mỗi phòng flex:1 trong cột + lưới giường stretch theo hàng 1fr: 3 cột giường (107–109 | Hành lang | 106/LM/110)
+   luôn có cùng chiều cao, cạnh dưới HL6 / Phòng 110 / Phòng 109 phẳng nhau */
+.mdl .kroom{display:flex;flex-direction:column;flex:1;min-height:0}
 .mdl .kroom>b{display:block;font-size:12px;font-weight:600;color:#9ca3af;margin-bottom:2px;white-space:nowrap}
-.mdl .krg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px}
+.mdl .krg{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px;flex:1;align-content:stretch;grid-auto-rows:minmax(74px,1fr)}
 .mdl .bed{background:#f7f8fa;border:1.5px solid #eceef2;border-radius:9px;min-height:74px;min-width:0;padding:4px 5px;display:flex;flex-direction:column;gap:3px}
 .mdl .bed.over{background:#eef4ff;border-color:#2563eb}
 .mdl .bn{font-size:14px;font-weight:800;color:#374151;padding-left:2px;line-height:1.25}
@@ -211,6 +214,14 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 .mdl .kcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:6px;grid-auto-flow:dense}
 .mdl .kcard{display:flex;overflow:hidden;background:#fff;border:1px solid #eef0f3;border-radius:10px;box-shadow:0 1px 3px #0000000f;min-width:0}
 .mdl .kcard.wide{grid-column:1/-1}
+/* Hàng 3 card: Máy điện tim (Monitor) | Máy lọc liên tục | Máy sốc điện — cùng một hàng, stretch nên cao bằng nhau;
+   thẻ wide (>12 máy) vẫn nằm gọn trong ô của mình, tên máy trong thẻ được xuống dòng nên không tràn chữ */
+.mdl .ktrio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch;margin-bottom:6px}
+.mdl .ktrio.ktN2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mdl .ktrio.ktN1{grid-template-columns:minmax(0,1fr)}
+.mdl .ktrio .kcard{height:100%}
+.mdl .ktrio .kcard.wide{grid-column:auto}
+.mdl .ktrio .knm>span{min-width:0;overflow-wrap:anywhere}
 .mdl .kside{flex:none;width:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;line-height:1}
 .mdl .kside b{font-size:22px;font-weight:800}.mdl .kside small{font-size:10px;font-weight:600;opacity:.85;margin-top:3px}
 .mdl .kside.g0{background:#2563eb}.mdl .kside.g1{background:#059669}.mdl .kside.g2{background:#e11d48}.mdl .kside.g3{background:#d97706}
@@ -271,7 +282,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:860px){.mdl .mgrid{grid-template-columns:minmax(0,1fr);grid-template-rows:none;height:auto;min-height:0;gap:10px}.mdl .splitter{display:none}.mdl .mcol{overflow:visible}.mdl .colHead{position:static}
   .mdl .mcol.kbeds{position:sticky;top:0;z-index:10;max-height:52vh;overflow-y:auto;box-shadow:0 8px 18px #0000001f}.mdl .kbeds .colHead{padding:6px 0 4px}
   .mdl .bm{font-size:11.5px;line-height:19px;padding:0 0 0 2px;border-left-width:3px}.mdl .bmX{font-size:12px;line-height:19px;padding:0 1px}.mdl .bed{padding:3px}
-  .mdl .kcards{grid-template-columns:minmax(0,1fr)}.mdl .ktiles{grid-template-columns:repeat(auto-fill,32px)}.mdl .ku{width:32px;height:32px;font-size:11.5px}}
+  .mdl .kcards{grid-template-columns:minmax(0,1fr)}.mdl .ktiles{grid-template-columns:repeat(auto-fill,32px)}.mdl .ku{width:32px;height:32px;font-size:11.5px}.mdl .ktrio,.mdl .ktrio.ktN2{grid-template-columns:minmax(0,1fr)}}
 /* ===== Tab Thuốc: 2 cột — giường bệnh nhân & y lệnh (trái ~65%) + danh mục thuốc tủ trực (phải ~35%) ===== */
 .drg .dgrid{display:grid;grid-template-columns:minmax(0,65fr) minmax(0,35fr);gap:10px;height:calc(100vh - 100px);min-height:560px}
 .drg .dcol{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:0 10px 10px;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden}
@@ -405,7 +416,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.drg .dgrid{display:flex;flex-direction:column}.drg .drg-right{position:sticky;bottom:0;z-index:20;box-shadow:0 -6px 16px #0002;padding:4px 6px 6px}.drg .drg-right .colHead,.drg .drg-right .bar{display:none}.drg-cab{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.drg-ctile{font-size:10px;padding:3px 2px}.drg-ctile>svg{height:38px;width:19px}.drg-ctile .qty{font-size:10px}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v28 · 20:41</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v29 · 10:54</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -3948,8 +3959,18 @@ function modelHTML(){
     const stats=ST.map(([t,c,f])=>[t==='mượn về'?'mượn':t,c,us.filter(f).length]).filter(a=>a[2]).map(([t,c,v])=>`<span>${dot(c)}${v} ${t}</span>`).join('');
     const edit=canWrite()&&mdlEdit;
     return `<div class="kcard${us.length>12?' wide':''}"><div class="kside g${g}"><b>${us.length}</b><small>máy</small></div><div class="kbody"><div class="knm"${edit?` style="cursor:pointer" title="Sửa số liệu loại máy" onclick="mdlOpen('${r.x.id}')"`:''}><span>${esc(k&&k[1]==='BomTiem'?'Bơm tiêm điện':mdlShort(r.x.name))}</span>${edit?`<button class="rowEdit" title="Sửa số liệu loại máy" onclick="event.stopPropagation();mdlOpen('${r.x.id}')">✏️</button>`:''}</div><div class="kst">${stats}</div><div class="ktiles">${tiles.map(mdlCell).join('')}</div></div></div>`; };
-  const store=['Máy thở','Bơm tiêm điện','Theo dõi','Lọc máu · cấp cứu'].map((name,g)=>{ const rs=L.rows.filter(r=>groupOf(r.x)===g); if(!rs.length) return '';
-    return `<div class="kgroup">${name} · ${rs.reduce((a,r)=>a+r.units.length,0)} máy</div><div class="kcards">${rs.map(r=>card(r,g)).join('')}</div>`; }).join('');
+  /* Hàng 3 card: Máy điện tim (Monitor) | Máy lọc liên tục | Máy sốc điện — rút đúng 1 thẻ của mỗi loại khỏi nhóm
+     của nó (Monitor ở nhóm Theo dõi, 2 loại kia ở nhóm Lọc máu · cấp cứu) và xếp cùng hàng tại vị trí nhóm Theo dõi.
+     Chỉ đổi cách hiển thị: thẻ vẫn dùng card() cũ (đủ icon/số liệu/nút Sửa/ô máy kéo-thả), thứ tự L.rows giữ nguyên.
+     Loại nào chưa có dữ liệu thì vắng trong hàng, các thẻ cùng loại còn lại vẫn hiện ở nhóm cũ phía dưới. */
+  const trioKey=r=>/monitor|theo dõi|điện tim/i.test(r.x.name)?0:/lọc liên tục|lọc máu|prisma/i.test(r.x.name)?1:/sốc điện|defib/i.test(r.x.name)?2:-1;
+  const trioIdx=[0,1,2].map(k=>L.rows.findIndex(r=>trioKey(r)===k)).filter(i=>i>=0);
+  const trioSet=new Set(trioIdx), trioRows=trioIdx.map(i=>L.rows[i]);
+  const groupHtml=(name,g,rs)=>!rs.length?'':`<div class="kgroup">${name} · ${rs.reduce((a,r)=>a+r.units.length,0)} máy</div><div class="kcards">${rs.map(r=>card(r,g)).join('')}</div>`;
+  const store=['Máy thở','Bơm tiêm điện','Theo dõi','Lọc máu · cấp cứu'].map((name,g)=>{
+    const rs=L.rows.filter((r,i)=>groupOf(r.x)===g&&!trioSet.has(i));
+    if(g===2&&trioRows.length) return `<div class="ktrio ktN${trioRows.length}">${trioRows.map(r=>card(r,trioKey(r)===0?2:3)).join('')}</div>`+groupHtml(name,g,rs);
+    return groupHtml(name,g,rs); }).join('');
   const split='<div class="splitter" title="Kéo để chỉnh bề rộng cột · bấm đúp để về mặc định" onpointerdown="mdlResize(event,this)" ondblclick="mdlReset()"></div>';
   return `<div class="mdl" style="${w}"><div class="mgrid">
     <div class="mcol kbeds"><div class="colHead"><h3>🛏️ Giường bệnh <small>(${MDL_BEDS} giường)</small></h3></div><div class="kmap">${beds}</div>
