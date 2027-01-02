@@ -420,7 +420,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.drg .dgrid{display:flex;flex-direction:column}.drg .drg-right{position:sticky;bottom:0;z-index:20;box-shadow:0 -6px 16px #0002;padding:4px 6px 6px}.drg .drg-right .colHead,.drg .drg-right .bar{display:none}.drg-cab{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.drg-ctile{font-size:10px;padding:3px 2px}.drg-ctile>svg{height:38px;width:19px}.drg-ctile .qty{font-size:10px}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v31 · 20:58</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v32 · 21:15</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -1619,7 +1619,7 @@ function handCard(h,open){
   const ds=esc(nrm(`Bàn giao tua ${h.giao||''} ${h.nhan||''} ${h.note||''} ${its.map(i=>i.name).join(' ')} ${pmTxt}`));
   return `<details class="card hist-ev" data-s="${ds}" ${open?'open':''}><summary>${chips} ${fmtDT(tgOf(h))} · giao <b>${esc(h.giao||'—')}</b> → nhận <b>${esc(h.nhan||'—')}</b></summary>
     ${h.note?`<p class="muted">${esc(h.note)}</p>`:''}<div class="muted">Ghi bởi ${esc(h.by||'')}</div>
-    ${tables}${drgHandSumHTML(h.patientMeds)}<div class="row" style="margin-top:8px"><span></span><button class="ghost sm" onclick="exportOneHand('${h.id}')">Xuất file Word bàn giao này</button></div></details>`;
+    ${tables}${drgHandSumHTML(h.patientMeds,h.tuaTu)}<div class="row" style="margin-top:8px"><span></span><button class="ghost sm" onclick="exportOneHand('${h.id}')">Xuất file Word bàn giao này</button></div></details>`;
 }
 function handHTML(){
   const d=hdate||today();
@@ -1910,8 +1910,7 @@ function handBlocks(list,only,ck){
     if(ck==='drug'&&Array.isArray(h.patientMeds)&&h.patientMeds.length){
       B.push({t:'cat',text:'TỔNG HỢP SỬ DỤNG THUỐC THEO BỆNH NHÂN'});
       for(const p of [...h.patientMeds].sort((a,b)=>(a.bedNo||0)-(b.bedNo||0)||String(a.bed||'').localeCompare(String(b.bed||'')))){
-        B.push({t:'line',text:`[${p.name||'(chưa có tên)'}]`,bold:true});
-        for(const ln of drgHandLines(p)) B.push({t:'line',text:ln});
+        for(const ln of drgHandDrugLines(p,h.tuaTu)) B.push({t:'line',text:ln});
       }
     }
     /* Mẫu bàn giao an thần gây nghiện luôn có bảng thuốc dùng dư (không có thì ghi rõ) */
@@ -2363,19 +2362,34 @@ function drgHandLines(p){
   }
   return out;
 }
+/* Dòng trên mẫu bàn giao: gộp theo bệnh nhân + thuốc, "Tên: Thuốc × 5 ống (10h 11h)"; giờ xếp theo tua, bắt đầu từ lúc bàn giao trước xong (tuaTu; chưa có phiếu trước thì lấy 8h) */
+const drgHourTxt=t=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/); return m?Number(m[1])+'h'+(m[2]==='00'?'':m[2]):'--'; };
+const drgTuaRank=(t,tuaTu)=>{ const m=String(t||'').match(/^(\d{1,2}):(\d{2})$/); if(!m) return 9999;
+  const b=String(tuaTu||'').match(/T(\d{2}):(\d{2})/), start=b?Number(b[1])*60+Number(b[2]):8*60;
+  return (Number(m[1])*60+Number(m[2])-start+1440)%1440; };
+function drgHandDrugLines(p,tuaTu){
+  const by=new Map();
+  for(const m of (p&&p.meds)||[]){
+    const k=m.name+'|'+(m.unit||''), o=by.get(k)||{name:m.name,unit:m.unit||'',q:0,gio:[]};
+    o.q+=drgMedTotal(m); o.gio.push(...(m.gio||[])); by.set(k,o);
+  }
+  const who=(p&&p.name)||'(chưa có tên)';
+  return [...by.values()].map(o=>{ const g=o.gio.sort((a,b)=>drgTuaRank(a,tuaTu)-drgTuaRank(b,tuaTu)).map(drgHourTxt).join(' ');
+    return `${who}: ${o.name} × ${drgFmtDose(o.q)}${o.unit?' '+o.unit.toLowerCase():''}${g?` (${g})`:''}`; });
+}
 function drgHandSnap(){
   const out=[];
   for(const n of drgActiveBeds()){
     const pat=drgPat(n), meds=drgMeds(pat);
     if(!meds.length) continue;
-    out.push({bedNo:n, bed:'G'+n, name:(pat&&pat.name)||'', meds:meds.map(m=>({name:m.name,dose:drgDoseVal(m.dose),unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),ngoai:!!m.ngoai,sakura:!!m.sakura,luong:m.luong??null,du:m.du??null}))});
+    out.push({bedNo:n, bed:'G'+n, name:(pat&&pat.name)||'', meds:meds.map(m=>({name:m.name,dose:drgDoseVal(m.dose),tong:drgMedTotal(m),unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),ngoai:!!m.ngoai,sakura:!!m.sakura,luong:m.luong??null,du:m.du??null}))});
   }
   return out;
 }
-function drgHandSumHTML(pm){
+function drgHandSumHTML(pm,tuaTu){
   if(!Array.isArray(pm)||!pm.length) return '';
   const sorted=[...pm].sort((a,b)=>(a.bedNo||0)-(b.bedNo||0)||String(a.bed||'').localeCompare(String(b.bed||'')));
-  return `<div class="drg-handsum"><div style="font-weight:600;color:#1f5f8b;margin-bottom:2px">Tổng hợp sử dụng thuốc theo bệnh nhân</div>${sorted.map(p=>`<div class="hp">[${esc(p.name||'(chưa có tên)')}]</div>${drgHandLines(p).map(ln=>`<div class="hl">${esc(ln)}</div>`).join('')}`).join('')}${drgSurplusHTML(sorted)}</div>`;
+  return `<div class="drg-handsum"><div style="font-weight:600;color:#1f5f8b;margin-bottom:2px">Tổng hợp sử dụng thuốc theo bệnh nhân</div>${sorted.flatMap(p=>drgHandDrugLines(p,tuaTu)).map(ln=>`<div class="hl">${esc(ln)}</div>`).join('')}${drgSurplusHTML(sorted)}</div>`;
 }
 
 /* ---- Cài đặt AI/OCR (localStorage của trình duyệt này) ---- */
