@@ -416,7 +416,7 @@ input.c{width:100%;padding:7px 0;text-align:center;font-size:15px;box-sizing:bor
 @media(max-width:390px){.drg-beds{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.drg .dgrid{display:flex;flex-direction:column}.drg .drg-right{position:sticky;bottom:0;z-index:20;box-shadow:0 -6px 16px #0002;padding:4px 6px 6px}.drg .drg-right .colHead,.drg .drg-right .bar{display:none}.drg-cab{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.drg-ctile{font-size:10px;padding:3px 2px}.drg-ctile>svg{height:38px;width:19px}.drg-ctile .qty{font-size:10px}}
 </style></head><body>
-<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v29 · 10:54</span><div id="who" class="muted" style="color:#dfe"></div></div>
+<header><div class="htitle"><b>Vật tư &amp; Máy móc khoa</b> <span id="appver" title="Phiên bản đang hiển thị — mỗi lần sửa vat-tu-khoa/ tăng lên 1 nấc kèm giờ cập nhật (xem AGENTS.md)" style="font-size:11px;background:#ffffff2e;border-radius:8px;padding:1px 7px;vertical-align:middle;white-space:nowrap">v30 · 20:29</span><div id="who" class="muted" style="color:#dfe"></div></div>
 <nav id="tabs"></nav>
 <div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><button class="ghost sm" id="btnNewMt" style="display:none" onclick="openForm(null,tab==='equip'?'equip':'mt')">+ Máy mới</button><button class="ghost sm" id="btnLoan" style="display:none;font-weight:500;color:#1f5f8b" onclick="loanDialog(null,'out')">+ Mượn/cho mượn</button><button class="btn" id="btnHand" style="display:none;background:#f59e0b;color:#1a1a1a;font-weight:500;border:0" onclick="openHand()">Bàn giao tua</button><button class="ghost" id="logout" style="display:none" onclick="auth.signOut()">Đăng xuất</button></div></div></header>
 <div id="gate" style="padding:30px;text-align:center;display:none"></div>
@@ -463,6 +463,7 @@ else{
   db={collection:c=>({...mkQuery(c),
       doc:id=>docRef(c,id||rid()),
       add:async d=>{const id=rid(); await docRef(c,id).set(d); return {id};}}),
+    runTransaction:async fn=>{ const ops=[]; const r=await fn({get:ref=>ref.get(), set:(ref,d)=>ops.push(()=>ref.set(d)), update:(ref,d)=>ops.push(()=>ref.update(d)), delete:ref=>ops.push(()=>ref.delete())}); for(const o of ops) await o(); return r; },
     batch:()=>{const ops=[]; return {set:(r,d)=>ops.push([r,d,0]), update:(r,d)=>ops.push([r,d,1]), commit:async()=>{for(const [r,d,u] of ops) await (u?r.update(d):r.set(d));}};}};
   auth={onAuthStateChanged:cb=>setTimeout(()=>cb({uid:'demo',email:'demo@local',displayName:'Người dùng thử'}),0),
         getRedirectResult:()=>Promise.resolve(), signOut:()=>location.reload()};
@@ -480,7 +481,7 @@ const ROLE_NAME={staff:'Nhân viên',leader:'Lãnh đạo',admin:'Quản trị',
 const F={drug:'all',sup:'all',equip:'all',mt:'all'};
 /* Seduxen 5mg là thuốc viên (số liệu cũ ghi là ống) */
 const fixDrugForm=x=>x.kind==='drug'&&/seduxen\s*5\s*mg/i.test(x.name||'')&&!/ml/i.test(x.name)?{...x,unit:'Viên'}:x;
-let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[];
+let me=null,role=null,tab='model',items=[],logs=[],loans=[],handovers=[],hdate=null,pending=false,seeded=false,users=[],patients=[],patientsLoaded=false;
 let drgSakuraPickId=null, drgSakuraDragId=null, drgSakPendingOnly=false, drgSakBatch=null, drgSakEdit=null;
 let logLim=100,handLim=30,loanLim=300,unsubLog=null,unsubHand=null,unsubLoans=null,unsubPatients=null;
 
@@ -706,7 +707,7 @@ function subLoans(){
 /* Bệnh nhân theo giường của tab Thuốc (tên bệnh nhân + y lệnh đã xác nhận) — đồng bộ Firestore như các collection khác */
 function subPatients(){
   if(unsubPatients) try{ unsubPatients(); }catch(e){}
-  unsubPatients=db.collection('patients').onSnapshot(s=>{ patients=s.docs.map(d=>({id:d.id,...d.data()})); if(tab==='drug') render(); },e=>{});
+  unsubPatients=db.collection('patients').onSnapshot(s=>{ patients=s.docs.map(d=>({id:d.id,...d.data()})); patientsLoaded=true; if(tab==='drug') render(); },e=>{});
 }
 function loadMoreHist(){ histDays+=30; logLim+=200; handLim+=30; loanLim+=300; subLogs(); subHandovers(); subLoans(); }
 
@@ -1009,8 +1010,8 @@ function rowHTML(x){
   /* Thuốc: chỉ 3 số Cơ số / Dùng / Còn lại (= Nhận − Dùng); cột Dùng sửa được chỉ khi có quyền quản lý thuốc */
   const cellDrug=(f,l)=>canDrugWrite()?`<label class="cell"><span class="lb2">${l}</span><input class="c" type="number" inputmode="numeric" min="0" value="${x[f]??''}" placeholder="–" onchange="setField('${x.id}','${f}',this.value)"></label>`:`<div class="cell"><span class="lb2">${l}</span><b class="cc">${x[f]??'–'}</b></div>`;
   if(x.kind==='drug'){
-    const base=num(x.qty)??num(x.std), conLai=base===null?'–':Math.round((base-(num(x.used)||0))*1000)/1000;
-    return `<div class="item g4${canDrugWrite()?' drg-sakdrag':''}" data-n="${nrm(x.name)}"${sakData}${sakDrag} style="--n:3">${name}${plain('Cơ số',x.std??'–')}${cellDrug('used','Dùng')}${plain('Còn lại',conLai,conLai<0?'bad':'')}</div>`;
+    const conLai=drgLeft(x)??'–';
+    return `<div class="item g4${canDrugWrite()?' drg-sakdrag':''}" data-n="${nrm(x.name)}"${sakData}${sakDrag} style="--n:3">${name}${plain('Cơ số',x.std??'–')}${(drgIsCab(x)?plain('Dùng',(drgStockRow(x)||{}).daDung??'–'):cellDrug('used','Dùng'))}${plain('Còn lại',conLai,conLai<0?'bad':'')}</div>`;
   }
   return `<div class="item g4" data-n="${nrm(x.name)}" style="--n:4">${name}${plain('Cơ số',x.std??'–')}${cellIn(x,'qty','Nhận')}${cellIn(x,'used','Dùng')}${plain('Thiếu',sh||'–',sh?'bad':'')}</div>`;
 }
@@ -1079,7 +1080,7 @@ function logRefData(item,text,extra={}){
 function warnWriteFail(e,ctx){ alert('Không thể lưu thay đổi lên máy chủ. Vui lòng kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này.'+(ctx?`\n${ctx}${e&&e.message?' ('+e.message+')':''}`:'')); }
 async function setField(id,field,raw){
   const x=byId(id); if(!x||!canWrite()) return;
-  if(x.kind==='drug'&&['qty','used'].includes(field)&&!canDrugWrite()) return; /* thuốc: chỉ người được cấp quyền quản lý thuốc mới sửa được Nhận/Dùng — còn lại chỉ xem */
+  if(x.kind==='drug'&&['qty','used'].includes(field)&&!canDrugWrite()) return; if(field==='used'&&drgIsCab(x)) return; /* tủ an thần gây nghiện: used chỉ do drgStockTx ghi */ /* thuốc: chỉ người được cấp quyền quản lý thuốc mới sửa được Nhận/Dùng — còn lại chỉ xem */
   const v=num(raw), old=num(x[field]);
   if(v===old) return;
   if(v!==null&&(isNaN(v)||v<0)){ render(); return alert('Nhập số không âm.'); }
@@ -1262,7 +1263,7 @@ function openItem(id,ro){
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3><div class="muted">${info||'Chưa có thông tin thêm.'}</div>${ro?`<div class="hint" style="margin-top:6px">Chỉ xem — chỉnh số liệu, mượn/trả máy ở tab <a href="#model" onclick="closeDlg();go('model');return false">Máy móc</a>.</div>`:''}
     <h3>Đang cho / mượn</h3>${ls.map(l=>`<div class="card row"><span>${l.dir==='out'?'Cho':'Mượn của'} <b>${pname(l)}</b> · SL ${esc(l.qty)}${photoLinks(l)}</span>${cw?`<button class="ghost" onclick="returnLoan('${l.id}')">Đã trả</button>`:''}</div>`).join('')||'<p class="muted">Không có.</p>'}
     ${x.kind==='equip'?`<h3>Giường đang dùng</h3><div class="muted">${num(x.inUse)||0} máy${bedsOf(x).length?': '+bedsOf(x).map(b=>mdlBedShort(b)).join(', '):': chưa gán giường'}</div>${cw?`<div style="margin-top:6px"><button class="ghost sm" onclick="openBedPicker('${id}')">Chọn giường</button></div>`:''}`:''}
-    <div class="row" style="margin-top:12px"><div>${cw?`${x.kind!=='equip'?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}${role==='admin'?`<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
+    <div class="row" style="margin-top:12px"><div>${cw?`${x.kind!=='equip'&&!drgIsCab(x)?`<button class="btn" style="background:#2e7d32" onclick="openRestock('${id}')">Lĩnh bù</button> `:''}${x.loanable?`<button class="btn" onclick="openLoan('${id}','out')">Cho mượn</button> <button class="btn" onclick="openLoan('${id}','in')">Mượn</button> `:''}${role==='admin'?`<button class="ghost" onclick="openForm('${id}')">Sửa</button>`:''}`:''}</div><button class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
 function openRestock(id){
   const x=byId(id), u=num(x.used)||0;
@@ -1274,6 +1275,7 @@ async function saveRestock(id){
   const x=byId(id); if(!x) return;
   const n=Number(document.getElementById('f_n').value||0);
   if(!(n>0)) return alert('Nhập số lượng.');
+  if(drgIsCab(x)) return alert('Thuốc an thần gây nghiện không dùng Lĩnh bù: tủ trở về cơ số khi bàn giao.');
   const u=num(x.used)||0, q=num(x.qty)||0;
   await db.collection('items').doc(id).update({qty:q+n,used:Math.max(0,u-n),updatedBy:me.name,updatedAt:serverTs()});
   await addLog(x,`Lĩnh bù ${n} (thực nhận ${q} → ${q+n})`);
@@ -1721,6 +1723,7 @@ async function previewHand(){
     if(kind==='mt'){ try{ mdlSnap=mdlHandSnapAll(); }catch(e){ console.error('[previewHand] Không đọc được số liệu từ tab Máy móc, dùng số liệu tab Máy thở:',e); } }
     const snap=items.filter(x=>inCat(x,kind)).map(x=>{
       const base={id:x.id,name:x.name,kind:x.kind,group:x.group||'',unit:x.unit||'',std:num(x.std),qty:num(x.qty),used:num(x.used),inUse:num(x.inUse),broken:num(x.broken),beds:Array.isArray(x.beds)?x.beds.slice():[],out:loanSum(x.id,'out'),in:loanSum(x.id,'in'),free:x.kind==='equip'?free(x):null,short:short(x),note:noteOf(x)};
+      if(drgIsCab(x)){ const used=(drgStockRow(x)||{}).daDung||0; Object.assign(base,{used,short:short({...x,used})}); }
       const m=mdlSnap&&mdlSnap.get(x.id); if(!m) return base;
       return {...base,inUse:m.inUse,broken:m.broken,out:m.out,in:m.in,free:m.free,beds:m.beds,note:[base.note,m.note].filter(Boolean).join(' · ')};
     });
@@ -1838,21 +1841,23 @@ async function confirmHand(){
       return alert(`Không kiểm tra được trạng thái bàn giao: ${(e&&(e.code||e.message))||e}\nChưa lưu bàn giao để tránh bị trùng. Kiểm tra kết nối mạng hoặc tắt trình chặn quảng cáo (AdBlock) cho trang này rồi bấm Lưu lại.`);
     }
   }
-  pendingHand=null;
+  const ph=pendingHand; pendingHand=null;
   /* Kết nối Drive ngay trong lúc bấm (lần đầu Google hỏi quyền); lỗi Drive không chặn việc ghi bàn giao */
   let driveErr=null;
   if(!DEMO&&!DRIVE_HOOK&&!gTok){ try{ await driveConnect(); }catch(e){ driveErr=e; } }
-  await db.collection('handovers').add({date:rec.tgBG.slice(0,10),...rec,at:serverTs()});
+  const handData={date:rec.tgBG.slice(0,10),...rec,at:serverTs()};
+  if(kind==='drug'){
+    /* Phiếu bàn giao, xóa y lệnh và đặt tủ về cơ số đi chung một transaction: hoặc xong cả, hoặc không đổi gì */
+    try{
+      await drgStockTx(pats=>{ const ids=[]; for(const [id,p] of pats) if((p.meds||[]).length){ pats.set(id,{...p,meds:[]}); ids.push(id); }
+        return {ids,extra:[[db.collection('handovers').doc(),handData]],items:x=>({qty:num(x.std)===null?x.qty??null:num(x.std),used:0,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[]})}; });
+    }catch(e){ pendingHand=ph; return warnWriteFail(e,'Chưa lưu bàn giao, tủ thuốc giữ nguyên.'); }
+  } else await db.collection('handovers').add(handData);
   await addLog({id:'',name:'Bàn giao',kind:'hand'},`${rec.giao||'—'} → ${rec.nhan||'—'} (${fmtDT(rec.tgBG)}), ${rec.items.length} mục`);
   hdate=rec.tgBG.slice(0,10); closeDlg(); await releaseHandLock();
   /* Sang tua mới: Nhận quay về Cơ số, Dùng về 0 (với Thuốc: xoá hết thuốc khỏi bệnh nhân ở khối dưới, tồn kho trở về cơ số ban đầu) */
-  for(const x of items){ if(kind==='mt'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
+  for(const x of items){ if(kind==='mt'||kind==='drug'||!inCat(x,kind)) continue; const std=num(x.std); if(std===null&&num(x.used)===null&&!x.tuaNote&&!(x.tuaPhotoNames||[]).length) continue;
     try{ await db.collection('items').doc(x.id).update({qty:std===null?x.qty:std,used:0,tuaNote:'',tuaPhotos:[],tuaPhotoNames:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
-  /* Bàn giao thuốc xong: xóa y lệnh đã dùng của các giường cho tua mới (giữ tên bệnh nhân; bản chụp đã nằm trong phiếu bàn giao/Lịch sử) */
-  if(kind==='drug'){
-    for(const p of patients){ if(!Array.isArray(p.meds)||!p.meds.length) continue;
-      try{ await db.collection('patients').doc(p.id).update({meds:[],updatedBy:me.name,updatedAt:serverTs()}); }catch(e){} }
-  }
   if(gTok||(DRIVE_HOOK&&!DEMO)){
     setTimeout(async()=>{ try{ for(const [n,bytes] of handFilesOf([rec])) await driveSaveFile(n,bytes,DOCX_MIME); }catch(e){ alert('Đã ghi bàn giao nhưng chưa lưu được lên Drive: '+e.message); } },1500);
   } else if(driveErr&&!DEMO) alert('Đã ghi bàn giao. Chưa lưu được lên Drive: '+driveErr.message);
@@ -2473,12 +2478,98 @@ function drugHTML(){
       <div class="colHead"><h3>💊 Thuốc an thần / gây nghiện </h3></div>
       ${bar}${dupBannerHTML(all)}
       ${list.length?`<div class="drg-cab">${list.map(drgCabTile).join('')}</div>`:(seedBtn()||'<p class="muted">Không có mục nào.</p>')}
+      ${role==='admin'?`<button type="button" class="ghost sm" style="margin:6px 0" onclick="drgSyncStock()" title="Tính lại số đã dùng từ y lệnh đang ghi">🔄 Đồng bộ / Tính lại kho</button>`:''}
       ${drgSurplusHTML((patients||[]).map(p=>({name:p.name,meds:drgMeds(p)})))}
     </div>
   </div></div>`;
 }
+/* ===== TỒN KHO TỦ THUỐC AN THẦN GÂY NGHIỆN — MỘT NGUỒN SỰ THẬT =====
+   Không cộng/trừ dồn: "đã dùng" LUÔN tính lại từ các y lệnh đang hiệu lực, còn = cơ số − đã dùng, ép 0 ≤ còn ≤ cơ số.
+   Trường items.used chỉ là bản lưu của kết quả (cho bàn giao/báo cáo), mọi lần ghi đi qua drgStockTx. */
+const drgRound=n=>Math.round(n*1000)/1000;
+const drgMedActive=m=>!!m&&!m.ngoai&&!m.huy&&!m.hoanTra&&!['huy','hoantra'].includes(m.status);
+const drgMedKey=m=>String(m.id||[m.name,m.thoiGianUpload??m.thoi_gian_upload,m.dose].join('|'));
+function recalcDrugStock(drugs,patients){
+  const ids=new Set(drugs.map(x=>x.id)), used=new Map(), seen=new Set();
+  for(const p of patients||[]) for(const m of (p&&Array.isArray(p.meds)?p.meds:[])){
+    if(!drgMedActive(m)) continue;
+    if(m.id){ if(seen.has(m.id)) continue; seen.add(m.id); } /* một y lệnh chỉ tính một lần */
+    let id=m.itemId; if(!ids.has(id)){ const c=drgMatchCatalog(m.name); id=c&&ids.has(c.id)?c.id:null; }
+    const q=drgMedTotal(m); if(!id||!(q>0)) continue;
+    used.set(id,(used.get(id)||0)+q);
+  }
+  return drugs.map(x=>{
+    const coSo=num(x.std)??num(x.qty), daDung=drgRound(used.get(x.id)||0), base={id:x.id,name:x.name,coSo,daDung};
+    if(coSo===null) return {...base,con:null,vuot:0};
+    return {...base,con:Math.min(coSo,Math.max(0,drgRound(coSo-daDung))),vuot:Math.max(0,drgRound(daDung-coSo))};
+  });
+}
+function drgWarnOver(rows){
+  const over=rows.filter(r=>r.vuot>0);
+  for(const r of over) console.warn(`[kho thuốc] ${r.name}: y lệnh đang dùng ${r.daDung} VƯỢT cơ số ${r.coSo} (vượt ${r.vuot})`);
+  return over;
+}
+/* change(pats: Map id->bệnh nhân đọc mới từ máy chủ) sửa Map và trả {ids:[id đã đổi], items:patch thêm cho từng thuốc, extra:[[ref,data]]};
+   trả null = không còn gì để làm (ví dụ y lệnh đã được hoàn trả trước đó) -> không ghi gì. */
+async function drgStockTx(change,logArgs,opt={}){
+  let done=null;
+  const out=await db.runTransaction(async tx=>{
+    const cat=drgCatalog();
+    const max=Math.max(0,...patients.map(drgBedNoOf));
+    const ids=[...new Set([...patients.map(p=>p.id),...(opt.ids||[]),...Array.from({length:max+5},(_,i)=>'bed-'+(i+1))])];
+    const pref=id=>db.collection('patients').doc(id), iref=id=>db.collection('items').doc(id);
+    const [pdocs,idocs]=await Promise.all([Promise.all(ids.map(id=>tx.get(pref(id)))),Promise.all(cat.map(x=>tx.get(iref(x.id))))]);
+    const pats=new Map(); pdocs.forEach((d,i)=>{ if(d.exists) pats.set(ids[i],{...d.data(),id:ids[i]}); });
+    const drugs=idocs.flatMap((d,i)=>d.exists?[{...d.data(),id:cat[i].id}]:[]);
+    const before=recalcDrugStock(drugs,[...pats.values()]);
+    const res=change(pats); if(!res){ done=null; return null; }
+    const after=recalcDrugStock(drugs,[...pats.values()]);
+    /* Không cho lấy quá tủ: chỉ chặn thao tác làm TĂNG phần vượt; xóa/hoàn trả trên dữ liệu đang vượt vẫn làm được */
+    const bad=after.find((a,i)=>a.vuot>0&&a.daDung>before[i].daDung+0.001);
+    if(bad){ const e=new Error(`${bad.name}: trong tủ chỉ còn ${before.find(b=>b.id===bad.id).con}, không đủ để lấy.`); e.drgOver=true; throw e; }
+    const stamp={updatedBy:me.name,updatedAt:serverTs()};
+    done=[];
+    for(const id of res.ids||[]){ const p=pats.get(id);
+      if(!p){ tx.delete(pref(id)); done.push([id,null]); continue; }
+      const {id:_i,...data}=p; tx.set(pref(id),{...data,...stamp}); done.push([id,{...p,...stamp}]); }
+    after.forEach((a,i)=>{ const x=drugs[i], patch={...(res.items?res.items(x):{})};
+      if(num(x.used)!==a.daDung) patch.used=a.daDung;
+      if(Object.keys(patch).length) tx.update(iref(x.id),{...patch,...stamp}); });
+    for(const [ref,data] of res.extra||[]) tx.set(ref,data);
+    if(logArgs){ const [lref,ldata]=logRefData(...logArgs); tx.set(lref,ldata); }
+    return after;
+  });
+  /* Cập nhật ngay bản trên máy, không chờ snapshot */
+  for(const [id,p] of done||[]){ const i=patients.findIndex(q=>q.id===id);
+    if(!p){ if(i>=0) patients.splice(i,1); } else if(i>=0) patients[i]=p; else patients.push(p); }
+  if(out) drgWarnOver(out);
+  return out;
+}
+const drgFail=(e,msg)=>e&&e.drgOver?alert(e.message):warnWriteFail(e,msg);
+/* Quản trị: đồng bộ 1 lần dữ liệu cũ đang lệch (used tính lại từ y lệnh, số nhận trở về cơ số) */
+async function drgSyncStock(){
+  if(role!=='admin'||drgSaving) return;
+  if(!patientsLoaded) return alert('Chưa tải xong danh sách bệnh nhân, chờ vài giây rồi bấm lại.');
+  const cat=drgCatalog(), rows=recalcDrugStock(cat,patients);
+  const diff=rows.map((r,i)=>{ const x=cat[i], q=num(x.qty), u=num(x.used)||0, old=(q??num(x.std)??0)-u;
+    return r.coSo!==null&&(u!==r.daDung||q!==r.coSo)?`• ${r.name}: còn ${drgRound(old)}/${r.coSo} → ${r.con}/${r.coSo}`:''; }).filter(Boolean);
+  const over=drgWarnOver(rows).map(r=>`⚠ ${r.name}: y lệnh đang dùng ${r.daDung}, vượt cơ số ${r.coSo}. Cần kiểm tra y lệnh và đếm lại tủ.`);
+  if(!diff.length) return alert(['Số liệu tủ thuốc đã khớp, không có gì cần sửa.',...over].join('\n'));
+  if(!confirm(['Tính lại kho theo y lệnh đang hiệu lực:',...diff,...over,'','Hãy đếm tủ thực tế trước khi đồng ý.'].join('\n'))) return;
+  drgSaving=true;
+  try{
+    await drgStockTx(()=>({items:x=>{ const std=num(x.std); return std!==null&&num(x.qty)!==std?{qty:std}:{}; }}),
+      [{id:'',name:'Đồng bộ tủ thuốc',kind:'drug'},diff.join('; ')+(over.length?' | '+over.join(' '):'')]);
+    drgToast('Đã tính lại kho thuốc');
+  }catch(e){ drgFail(e,'Không đồng bộ được kho thuốc.'); }
+  drgSaving=false; render(true);
+}
 /* Tủ thuốc dạng biểu tượng: kéo (ngón tay hoặc chuột) thả vào ô giường; chạm để chọn rồi chạm giường; ⋯ xem/sửa số liệu */
-const drgLeft=x=>{ const base=num(x.qty)??num(x.std); return base===null?null:Math.round((base-(num(x.used)||0))*1000)/1000; };
+const drgIsCab=x=>!!x&&x.kind==='drug'&&drgIsControlled(x);
+const drgStockRow=x=>recalcDrugStock(drgCatalog(),patients).find(r=>r.id===x.id);
+const drgLeft=x=>{
+  if(drgIsCab(x)){ const r=patientsLoaded&&drgStockRow(x); return r?r.con:null; } /* chưa tải xong bệnh nhân thì để “–”, không hiện tủ đầy giả */
+  const base=num(x.qty)??num(x.std); return base===null?null:drgRound(base-(num(x.used)||0)); };
 /* Không cho âm tủ: true (và báo) nếu lấy thêm quá số còn lại */
 function drgOverStock(id,need){
   const x=byId(id); if(!x||need<=0.001) return false;
@@ -2487,18 +2578,18 @@ function drgOverStock(id,need){
   return true;
 }
 function drgCabTile(x){
-  const c=drgColor(x.name), left=drgLeft(x), can=canDrugWrite();
+  const c=drgColor(x.name), left=drgLeft(x), can=canDrugWrite(), vuot=patientsLoaded&&drgIsCab(x)?(drgStockRow(x)||{}).vuot||0:0;
   const warn=expSoon(x)||x.tuaNote||(x.tuaPhotoNames||[]).length||openLoans().some(l=>l.itemId===x.id);
   return `<div class="drg-citem" style="--c:${c}">
     <button type="button" class="drg-ctile drg-sak-pick${drgSakuraPickId===x.id?' on':''}${can?' can':''}" data-sakpick="${esc(x.id)}" ${can?`onpointerdown="drgDragDown(event,'${x.id}')" onclick="drgCabClick('${x.id}')"`:`onclick="drgCabInfo('${x.id}')"`} oncontextmenu="return false">
-      ${drgIcon(x.unit,c,30,x.name)}<span class="nmc">${esc(x.name)}</span><span class="qty${left!==null&&left<0?' bad':''}">còn ${left??'–'}/${esc(x.std??'–')}</span></button>
+      ${drgIcon(x.unit,c,30,x.name)}<span class="nmc">${esc(x.name)}</span><span class="qty${vuot?' bad':''}">còn ${left??'–'}/${esc(x.std??'–')}${vuot?` · vượt ${vuot}`:''}</span></button>
     <button type="button" class="drg-cmore" aria-label="Số liệu ${esc(x.name)}" onclick="drgCabInfo('${x.id}')">${warn?'⚠':'⋯'}</button></div>`;
 }
 function drgCabInfo(id){
   const x=byId(id); if(!x) return;
   openDlg(`<h3 style="margin-top:0">${esc(x.name)}</h3>
     <p>Cơ số: <b>${esc(x.std??'–')}</b> · Còn lại: <b>${drgLeft(x)??'–'}</b> ${esc(x.unit||'')}</p>
-    <div class="drg-sak-field"><label>Đã dùng</label><input type="number" inputmode="decimal" min="0" step="0.5" value="${esc(x.used??'')}" ${canDrugWrite()?'':'disabled'} onchange="setField('${x.id}','used',this.value);closeDlg()"></div>
+    <p class="muted">Đã dùng (tính từ y lệnh đang ghi): <b>${(patientsLoaded&&drgStockRow(x)||{}).daDung??'–'}</b></p>
     ${noteLine(x)}
     <div class="row" style="margin-top:12px"><button type="button" class="ghost" onclick="openItem('${x.id}')">Chi tiết</button><button type="button" class="ghost" onclick="closeDlg()">Đóng</button></div>`);
 }
@@ -2554,15 +2645,13 @@ async function drgDeletePatient(bedNo){
   const pat=drgPat(bedNo); if(!pat) return;
   const nm=String(pat.name||'').trim(), meds=drgMeds(pat);
   const msg=nm||meds.length
-    ?`Xóa bệnh nhân${nm?' "'+nm+'"':''} khỏi danh sách?\n${meds.length?`Các dòng thuốc đang theo giường (${meds.length} dòng) cũng sẽ bị xóa khỏi ô này.\n`:''}Các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ nguyên. Giường sẽ trống để nhận bệnh nhân mới.`
+    ?`Xóa bệnh nhân${nm?' "'+nm+'"':''} khỏi danh sách?\n${meds.length?`Các dòng thuốc đang theo giường (${meds.length} dòng) cũng sẽ bị xóa và TÍNH TRẢ LẠI TỦ. Nếu thuốc đã thực sự dùng cho bệnh nhân thì đừng xóa trước khi bàn giao.\n`:''}Các dòng đã ghi vào Lịch sử/bàn giao vẫn giữ nguyên. Giường sẽ trống để nhận bệnh nhân mới.`
     :`Thu hồi ô trống này? Ô này sẽ biến mất khỏi lưới.`;
   if(!confirm(msg)) return;
-  const ref=db.collection('patients').doc('bed-'+bedNo);
-  const [lref,ldata]=logRefData({id:'',name:`Xóa bệnh nhân${nm?' – '+nm:''}`,kind:'drug'},`Xóa bệnh nhân${nm?' '+nm:''}${meds.length?`, xóa ${meds.length} dòng thuốc đang theo giường`:''}`,{sakura:true,bed:bedNo,patient:nm,meds:meds.map(m=>({name:m.name,dose:m.dose,unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),sakura:!!m.sakura}))});
+  const logArgs=[{id:'',name:`Xóa bệnh nhân${nm?' – '+nm:''}`,kind:'drug'},`Xóa bệnh nhân${nm?' '+nm:''}${meds.length?`, xóa ${meds.length} dòng thuốc đang theo giường`:''}`,{sakura:true,bed:bedNo,patient:nm,meds:meds.map(m=>({name:m.name,dose:m.dose,unit:m.unit||'',gio:(Array.isArray(m.gio)?m.gio.slice():[]),sakura:!!m.sakura}))}];
   try{
-    if(DEMO){ await ref.delete(); await addLog({id:'',name:ldata.itemName,kind:'drug'},ldata.text,{sakura:true,bed:bedNo,patient:nm}); }
-    else{ const b=db.batch(); b.delete(ref); b.set(lref,ldata); await b.commit(); }
-  }catch(e){ warnWriteFail(e,'Không xóa được bệnh nhân giường G'+bedNo+'.'); render(); return; }
+    await drgStockTx(pats=>pats.delete(pat.id)?{ids:[pat.id]}:null,logArgs,{ids:[pat.id]});
+  }catch(e){ drgFail(e,'Không xóa được bệnh nhân giường G'+bedNo+'.'); render(); return; }
   if(drgSelBed===bedNo) drgSelBed=null;
   drgToast(`Đã xóa bệnh nhân${nm?' '+nm:''} khỏi danh sách.`);
   render(true);
@@ -3143,18 +3232,14 @@ async function drgConfirmPreview(){
   for(const r of rows){ if(r.ngoai||!r.itemId) continue; const t=r.dose*r.gio.length; addMap.set(r.itemId,(addMap.get(r.itemId)||0)+t); }
   for(const [id,q] of addMap) if(drgOverStock(id,q)) return;
   const summaryTxt=saved.map(m=>`${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''}) ${m.gio.join(', ')}`).join('; ');
-  const [lref,ldata]=logRefData({id:'',name:`Y lệnh${patName?' – '+patName:''}`,kind:'drug'},summaryTxt,{ylenh:true,bed:bedNo,patient:patName,meds:saved.map(m=>({name:m.name,dose:m.dose,unit:m.unit,gio:m.gio.slice(),ngoai:m.ngoai,sakura:false})),thoiGianUpload:now,thoi_gian_upload:now});
   drgSaving=true;
   try{
-    const b=db.batch();
-    b.set(db.collection('patients').doc('bed-'+bedNo),{bed:String(bedNo),name:patName,meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    for(const [id,add] of addMap){ const x=byId(id); if(!x) continue; const cur=num(x.used)||0; b.update(db.collection('items').doc(id),{used:Math.round((cur+add)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
-    b.set(lref,ldata);
-    await b.commit();
+    await drgStockTx(pats=>{ const id='bed-'+bedNo, p=pats.get(id)||{id,bed:String(bedNo),name:patName,meds:[]};
+      pats.set(id,{...p,name:p.name||patName,meds:[...(p.meds||[]),...saved]}); return {ids:[id]}; },[{id:'',name:`Y lệnh${patName?' – '+patName:''}`,kind:'drug'},summaryTxt,{ylenh:true,bed:bedNo,patient:patName,meds:saved.map(m=>({name:m.name,dose:m.dose,unit:m.unit,gio:m.gio.slice(),ngoai:m.ngoai,sakura:false})),thoiGianUpload:now,thoi_gian_upload:now}],{ids:['bed-'+bedNo]});
     drgSaving=false; drgPreview=null; closeDlg();
     const nOut=saved.filter(m=>m.ngoai).length;
     drgToast(`Đã lưu ${saved.length} thuốc cho bệnh nhân${nOut?` (${nOut} ngoài danh mục)`:''}`);
-  }catch(e){ drgSaving=false; warnWriteFail(e,'Không lưu được y lệnh cho giường G'+bedNo+'.'); }
+  }catch(e){ drgSaving=false; drgFail(e,'Không lưu được y lệnh cho giường G'+bedNo+'.'); }
 }
 /* ---- Sakura: thuốc tủ trực chờ lên Sakura ↔ đã lên — gắn vào chính các dòng thuốc đã lưu của bệnh nhân (patients[].meds[].sakura) ---- */
 function drgSakuraClearPick(){ drgSakuraPickId=null; document.querySelectorAll('.drg-sak-pick.on').forEach(b=>b.classList.remove('on')); drgHint(); }
@@ -3329,18 +3414,14 @@ async function drgSakBatchSave(){
   const addMap=new Map();
   for(const {x,qty} of items) addMap.set(x.id,(addMap.get(x.id)||0)+qty);
   const txt=entries.map(e=>`${e.name} (${drgFmtDose(e.dose)}${e.unit?' '+e.unit:''})${drgUseSuffix(e)} · ${hm} · ${performer}`).join('; ');
-  const [lref,ldata]=logRefData({id:'',name:`Ghi thuốc${patName?' – '+patName:''}`,kind:'drug'},txt,{sakura:true,bed:bedNo,patient:patName,performer,photo:b.photoThumb||b.photo||'',meds:entries.map(e=>({name:e.name,dose:e.dose,unit:e.unit,gio:e.gio.slice(),ngoai:false,sakura:false,performer,luong:e.luong,du:e.du}))});
   drgSaving=true;
   try{
-    const batch=db.batch();
-    batch.set(db.collection('patients').doc('bed-'+bedNo),{bed:String(bedNo),name:patName,meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    for(const [id,add] of addMap){ const x=byId(id); if(!x) continue; const cur=num(x.used)||0; batch.update(db.collection('items').doc(id),{used:Math.round((cur+add)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
-    batch.set(lref,ldata);
-    await batch.commit();
+    await drgStockTx(pats=>{ const id='bed-'+bedNo, p=pats.get(id)||{id,bed:String(bedNo),name:patName,meds:[]};
+      pats.set(id,{...p,name:p.name||patName,meds:[...(p.meds||[]),...entries]}); return {ids:[id]}; },[{id:'',name:`Ghi thuốc${patName?' – '+patName:''}`,kind:'drug'},txt,{sakura:true,bed:bedNo,patient:patName,performer,photo:b.photoThumb||b.photo||'',meds:entries.map(e=>({name:e.name,dose:e.dose,unit:e.unit,gio:e.gio.slice(),ngoai:false,sakura:false,performer,luong:e.luong,du:e.du}))}],{ids:['bed-'+bedNo]});
     drgSaving=false; drgSakBatch=null; closeDlg(); drgSelBed=bedNo;
     drgToast(`Đã ghi ${entries.length} thuốc cho ${patName}`);
     render(true);
-  }catch(e){ drgSaving=false; warnWriteFail(e,'Không ghi được thuốc cho giường G'+bedNo+'.'); }
+  }catch(e){ drgSaving=false; drgFail(e,'Không ghi được thuốc cho giường G'+bedNo+'.'); }
 }
 /* Giữ tên gọi cũ: mở bảng nhập lượt thuốc (thay cho ghi thẳng 1 thuốc như bản trước) */
 function drgSakuraAdd(bedNo,itemId){ drgSakuraBatchOpen(bedNo,itemId); }
@@ -3380,40 +3461,33 @@ async function drgSakEditSave(){
   const newEntry={...m,luong:Math.round(used*10000)/10000,du:Math.round(Math.max(0,qty-used)*10000)/10000,name:nm,unit:nu,itemId:newId,ngoai:!newId,dose:Math.round(qty/gioLen*1000)/1000,tong:Math.round(qty*1000)/1000,performer,sakura:done,sakuraTs:done?(m.sakura&&m.sakuraTs?m.sakuraTs:now):null};
   const newMeds=meds.map((x,i)=>i===ed.idx?newEntry:x);
   if(newId&&drgOverStock(newId,qty-(oldId===newId?oldTong:0))) return;
-  const delta=new Map();
-  if(oldId) delta.set(oldId,(delta.get(oldId)||0)-oldTong);
-  if(newId) delta.set(newId,(delta.get(newId)||0)+qty);
-  const [lref,ldata]=logRefData({id:'',name:`Sửa thuốc${pat.name?' – '+pat.name:''}`,kind:'drug'},`${m.name} -> ${nm} ×${drgFmtDose(qty)}${nu?' '+nu:''}${drgUseSuffix(newEntry)} · ${performer||'Chưa ghi tên'}`,{sakura:true,bed:ed.bedNo,patient:pat.name||'',performer});
+  const logArgs=[{id:'',name:`Sửa thuốc${pat.name?' – '+pat.name:''}`,kind:'drug'},`${m.name} -> ${nm} ×${drgFmtDose(qty)}${nu?' '+nu:''}${drgUseSuffix(newEntry)} · ${performer||'Chưa ghi tên'}`,{sakura:true,bed:ed.bedNo,patient:pat.name||'',performer}];
   drgSaving=true;
   try{
-    const b=db.batch();
-    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    for(const [id,d] of delta){ if(!d) continue; const x=byId(id); if(!x) continue; const cur=num(x.used)||0; b.update(db.collection('items').doc(id),{used:Math.round(Math.max(0,cur+d)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
-    b.set(lref,ldata);
-    await b.commit();
-    drgSaving=false; drgSakEdit=null; pat.meds=newMeds;
+    const ok=await drgStockTx(pats=>{ const p=pats.get(pat.id); if(!p||!(p.meds||[]).some(q=>drgMedKey(q)===drgMedKey(m))) return null;
+      pats.set(pat.id,{...p,meds:p.meds.map(q=>drgMedKey(q)===drgMedKey(m)?newEntry:q)}); return {ids:[pat.id]}; },logArgs,{ids:[pat.id]});
+    if(!ok){ drgSaving=false; drgSakEdit=null; closeDlg(); return alert('Dòng thuốc này đã được xóa ở máy khác, không sửa được.'); }
+    drgSaving=false; drgSakEdit=null; 
     drgOpenMeds(ed.bedNo);
     drgToast(`Đã cập nhật ${nm} `);
-  }catch(e){ drgSaving=false; warnWriteFail(e,'Không cập nhật được dòng thuốc.'); }
+  }catch(e){ drgSaving=false; drgFail(e,'Không cập nhật được dòng thuốc.'); }
+}
+/* Hoàn trả = bỏ đúng 1 y lệnh theo mã trên dữ liệu mới nhất; bấm lần 2 (hoặc máy khác đã xóa) thì không ghi gì, không cộng trả 2 lần */
+function drgReturnMed(patId,med,logArgs){
+  return drgStockTx(pats=>{ const p=pats.get(patId); if(!p) return null;
+    const meds=(p.meds||[]).filter(q=>drgMedKey(q)!==drgMedKey(med)); if(meds.length===(p.meds||[]).length) return null;
+    pats.set(patId,{...p,meds}); return {ids:[patId]}; },logArgs,{ids:[patId]});
 }
 async function drgSakEditDelete(){
   const ed=drgSakEdit; if(!ed||drgSaving||!canDrugWrite()) return;
   const pat=drgPat(ed.bedNo); if(!pat) return;
-  const meds=drgMeds(pat), m=meds[ed.idx]; if(!m) return;
-  const bedNo=ed.bedNo, total=drgMedTotal(m), cid=drgSakResolveItemId(m);
-  const newMeds=meds.filter((_,i)=>i!==ed.idx);
-  const [lref,ldata]=logRefData({id:'',name:`Xóa thuốc${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa: ${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''})${drgUseSuffix(m)}${(m.gio||[]).length?' · '+m.gio.join(', '):''}`,{sakura:true,bed:bedNo,patient:pat.name||''});
+  const m=drgMeds(pat)[ed.idx]; if(!m) return;
   drgSaving=true;
   try{
-    const b=db.batch();
-    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    if(cid&&total>0){ const x=byId(cid); if(x){ const cur=num(x.used)||0; b.update(db.collection('items').doc(cid),{used:Math.round(Math.max(0,cur-total)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); } }
-    b.set(lref,ldata);
-    await b.commit();
-    drgSaving=false; drgSakEdit=null; pat.meds=newMeds; closeDlg();
-    drgToast('Đã xóa dòng thuốc '+m.name);
-    render(true);
-  }catch(e){ drgSaving=false; warnWriteFail(e,'Không xóa được dòng thuốc.'); }
+    const ok=await drgReturnMed(pat.id,m,[{id:'',name:`Xóa thuốc${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa: ${m.name} (${drgFmtDose(m.dose)}${m.unit?' '+m.unit:''})${drgUseSuffix(m)}${(m.gio||[]).length?' · '+m.gio.join(', '):''}`,{sakura:true,bed:ed.bedNo,patient:pat.name||''}]);
+    drgSakEdit=null; closeDlg(); drgToast(ok?'Đã xóa dòng thuốc '+m.name:'Dòng thuốc này đã được xóa trước đó'); render(true);
+  }catch(e){ drgFail(e,'Không xóa được dòng thuốc.'); }
+  drgSaving=false;
 }
 function drgOpenMeds(bedNo){
   const pat=drgPat(bedNo), meds=drgMeds(pat), nm=(pat&&pat.name)||'';
@@ -3428,31 +3502,21 @@ function drgOpenMeds(bedNo){
     </div>`;
   }).join('');
   openDlg(`<h3 style="margin-top:0">Y lệnh đã lưu${nm?' — '+esc(nm):''}</h3>
-    <p class="muted">Các thuốc đã xác nhận cho bệnh nhân này (dùng để tổng hợp khi bàn giao và tra cứu Lịch sử). Xóa dòng sẽ trừ lại đúng số lượng vào cột Dùng của thuốc trong danh mục (trừ thuốc ngoài danh mục).</p>
+    <p class="muted">Các thuốc đã xác nhận cho bệnh nhân này (dùng để tổng hợp khi bàn giao và tra cứu Lịch sử). Xóa dòng là hoàn trả: số lượng được tính trả lại tủ (trừ thuốc ngoài danh mục).</p>
     ${rows}
     <div class="row" style="margin-top:12px"><span></span><div><button type="button" class="ghost" onclick="closeDlg()">Đóng</button></div></div>`);
 }
 async function drgDelMed(bedNo, medId){
-  if(!canDrugWrite()) return;
-  const pat=drgPat(bedNo), meds=drgMeds(pat);
-  const med=meds.find(m=>String(m.id)===String(medId)); if(!med) return;
-  const total=drgMedTotal(med);
-  if(!confirm(`Xóa y lệnh "${med.name}" ?${!med.ngoai?'\nSố lượng '+drgFmtDose(total)+' '+med.unit+' sẽ được trừ lại vào cột Dùng của thuốc trong danh mục.':''}`)) return;
-  const newMeds=meds.filter(m=>String(m.id)!==String(medId));
+  if(!canDrugWrite()||drgSaving) return;
+  const pat=drgPat(bedNo), med=drgMeds(pat).find(m=>String(m.id)===String(medId)); if(!med) return;
+  if(!confirm(`Xóa y lệnh "${med.name}" ?${!med.ngoai?'\n'+drgFmtDose(drgMedTotal(med))+' '+med.unit+' sẽ được tính trả lại tủ.':''}`)) return;
+  const delTs=Date.now();
+  drgSaving=true;
   try{
-    const b=db.batch();
-    b.update(db.collection('patients').doc(pat.id),{meds:newMeds,updatedBy:me.name,updatedAt:serverTs()});
-    if(!med.ngoai&&total>0){
-      let cid=med.itemId; if(!byId(cid)){ const c=drgMatchCatalog(med.name); cid=c?c.id:''; }
-      const x=cid?byId(cid):null;
-      if(x){ const cur=num(x.used)||0; b.update(db.collection('items').doc(cid),{used:Math.round(Math.max(0,cur-total)*1000)/1000,updatedBy:me.name,updatedAt:serverTs()}); }
-    }
-    const delTs=Date.now();
-    const [lref,ldata]=logRefData({id:'',name:`Xóa y lệnh${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa y lệnh: ${med.name} (${drgFmtDose(med.dose)} ${med.unit||''})${(med.gio||[]).length?' · '+med.gio.join(', '):''}`,{ylenh:true,bed:bedNo,patient:pat.name||'',thoiGianUpload:delTs,thoi_gian_upload:delTs});
-    b.set(lref,ldata);
-    await b.commit();
-    closeDlg(); drgToast('Đã xóa y lệnh '+med.name);
-  }catch(e){ warnWriteFail(e,'Không xóa được y lệnh.'); }
+    const ok=await drgReturnMed(pat.id,med,[{id:'',name:`Xóa y lệnh${pat.name?' – '+pat.name:''}`,kind:'drug'},`Xóa y lệnh: ${med.name} (${drgFmtDose(med.dose)} ${med.unit||''})${(med.gio||[]).length?' · '+med.gio.join(', '):''}`,{ylenh:true,bed:bedNo,patient:pat.name||'',thoiGianUpload:delTs,thoi_gian_upload:delTs}]);
+    closeDlg(); drgToast(ok?'Đã xóa y lệnh '+med.name:'Y lệnh này đã được xóa trước đó'); render(true);
+  }catch(e){ drgFail(e,'Không xóa được y lệnh.'); }
+  drgSaving=false;
 }
 /* Kéo thả tệp vào trang Thuốc không mở tệp; dán ảnh (Ctrl+V) khi đang chọn ô giường */
 document.addEventListener('dragover',e=>{ if(tab==='drug'&&e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files')) e.preventDefault(); });
